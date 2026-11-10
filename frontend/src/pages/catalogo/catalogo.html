@@ -1,0 +1,304 @@
+<section class="catalog-hero" aria-labelledby="catalog-title">
+  <div class="catalog-intro">
+    <p class="eyebrow">La selección de ESIBuy</p>
+    <h1 id="catalog-title">
+      Hola, {{ sesionService.usuario()?.nombre }}. ¿Qué te apetece descubrir?
+    </h1>
+    <p class="page-description">Explora productos elegidos para acompañarte en tu día a día.</p>
+  </div>
+</section>
+
+<section class="catalog-section" aria-labelledby="catalog-products-title">
+  <div class="catalog-section-heading">
+    <div>
+      <p class="eyebrow">Para ti</p>
+      <h2 id="catalog-products-title">Descubre el catálogo</h2>
+    </div>
+    @if (!cargando() && !mensajeError()) {
+      <span class="result-count">{{ productos().length }} productos</span>
+    }
+  </div>
+
+  <!-- HU-16: búsqueda y filtros del catálogo (filtrado dinámico: cada cambio busca al momento) -->
+  <form
+    class="catalog-filters"
+    role="search"
+    aria-label="Buscar y filtrar productos"
+    (submit)="$event.preventDefault()"
+  >
+    <div class="filter-field filter-search">
+      <label for="filtro-nombre">Buscar</label>
+      <input
+        id="filtro-nombre"
+        type="search"
+        placeholder="Buscar por nombre"
+        [value]="busquedaNombre()"
+        (input)="alEscribirNombre($any($event.target).value)"
+      />
+    </div>
+
+    <div class="filter-field">
+      <label for="filtro-categoria">Categoría</label>
+      <select
+        id="filtro-categoria"
+        [value]="categoriaSeleccionada()"
+        (change)="alCambiarCategoria($any($event.target).value)"
+      >
+        <option value="">Todas</option>
+        @for (categoria of categorias(); track categoria.id) {
+          <option [value]="categoria.nombre">{{ categoria.nombre }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="filtro-precio-min">Precio mín. (€)</label>
+      <input
+        id="filtro-precio-min"
+        type="number"
+        min="0"
+        step="0.01"
+        inputmode="decimal"
+        [value]="precioMin()"
+        (change)="alCambiarPrecio('min', $any($event.target).value)"
+      />
+    </div>
+
+    <div class="filter-field">
+      <label for="filtro-precio-max">Precio máx. (€)</label>
+      <input
+        id="filtro-precio-max"
+        type="number"
+        min="0"
+        step="0.01"
+        inputmode="decimal"
+        [value]="precioMax()"
+        (change)="alCambiarPrecio('max', $any($event.target).value)"
+      />
+    </div>
+
+    <div class="filter-field">
+      <label for="filtro-valoracion">Valoración</label>
+      <select
+        id="filtro-valoracion"
+        [value]="valoracionMin() ?? ''"
+        (change)="alCambiarValoracion($any($event.target).value)"
+      >
+        <option value="">Cualquiera</option>
+        <option value="4">4★ o más</option>
+        <option value="3">3★ o más</option>
+        <option value="2">2★ o más</option>
+        <option value="1">1★ o más</option>
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="filtro-disponibilidad">Disponibilidad</label>
+      <select
+        id="filtro-disponibilidad"
+        [value]="disponibilidad()"
+        (change)="alCambiarDisponibilidad($any($event.target).value)"
+      >
+        <option value="">Cualquiera</option>
+        <option value="HOLGADO">Con stock</option>
+        <option value="POCO">Pocas unidades</option>
+      </select>
+    </div>
+
+    <label class="filter-favoritos">
+      <input
+        type="checkbox"
+        [checked]="soloFavoritos()"
+        (change)="alCambiarSoloFavoritos($any($event.target).checked)"
+      />
+      Solo favoritos
+    </label>
+
+    <button class="secondary-button filter-submit" type="button" (click)="limpiarFiltros()">
+      Quitar filtros
+    </button>
+  </form>
+
+  @if (avisoCesta(); as aviso) {
+    @if (aviso.tipo === 'exito') {
+      <output class="catalog-aviso catalog-aviso-exito">
+        <span>{{ aviso.texto }}</span>
+        <a class="catalog-aviso-enlace" routerLink="/cesta">Ver cesta</a>
+        <button
+          class="catalog-aviso-cerrar"
+          type="button"
+          aria-label="Cerrar aviso"
+          (click)="cerrarAviso()"
+        >
+          ×
+        </button>
+      </output>
+    } @else {
+      <div class="catalog-aviso catalog-aviso-error" role="alert">
+        <span>{{ aviso.texto }}</span>
+        <button
+          class="catalog-aviso-cerrar"
+          type="button"
+          aria-label="Cerrar aviso"
+          (click)="cerrarAviso()"
+        >
+          ×
+        </button>
+      </div>
+    }
+  }
+
+  @if (cargando()) {
+    <output class="catalog-message">Cargando catálogo...</output>
+  } @else if (mensajeError(); as mensaje) {
+    <div class="catalog-message catalog-error" role="alert">
+      <p>{{ mensaje }}</p>
+      <button class="secondary-button" type="button" (click)="cargarCatalogo()">Reintentar</button>
+    </div>
+  } @else if (productos().length === 0) {
+    @if (hayFiltrosActivos()) {
+      <output class="catalog-message">
+        <p>No hay productos que coincidan con tu búsqueda.</p>
+        <button class="secondary-button" type="button" (click)="limpiarFiltros()">
+          Quitar filtros
+        </button>
+      </output>
+    } @else {
+      <output class="catalog-message">No hay productos disponibles en este momento.</output>
+    }
+  } @else {
+    <div class="product-grid">
+      @for (producto of productos(); track producto.id) {
+        <article class="product-card" [class.product-card-bloqueado]="producto.requierePremium">
+          <div class="product-image-wrap">
+            <a
+              class="product-image-link"
+              [routerLink]="['/catalogo/detalle-producto', producto.id]"
+              [attr.aria-label]="
+                'Ver detalle de ' +
+                producto.nombre +
+                (producto.requierePremium ? ' (exclusivo Premium)' : '')
+              "
+            >
+              @if (producto.imagen) {
+                <img
+                  class="product-image"
+                  [src]="urlImagen(producto.imagen)"
+                  [alt]="producto.nombre"
+                />
+              } @else {
+                <span>Imagen no disponible</span>
+              }
+              @if (producto.pocoStock) {
+                <span class="stock-warning">
+                  <span class="material-symbols-outlined" aria-hidden="true">priority_high</span>
+                  ¡Poco stock!
+                </span>
+              }
+              @if (producto.requierePremium) {
+                <span class="premium-lock">
+                  <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                  Premium
+                </span>
+              }
+            </a>
+            <button
+              class="favorite-button"
+              type="button"
+              [class.favorite-active]="esFavorito(producto.id)"
+              [attr.aria-label]="
+                esFavorito(producto.id)
+                  ? 'Quitar ' + producto.nombre + ' de favoritos'
+                  : 'Añadir ' + producto.nombre + ' a favoritos'
+              "
+              [attr.aria-pressed]="esFavorito(producto.id)"
+              [disabled]="!favoritosCargados() || favoritoGuardando() !== null"
+              title="Favoritos"
+              (click)="alternarFavorito(producto)"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ esFavorito(producto.id) ? 'favorite' : 'favorite_border' }}
+              </span>
+            </button>
+          </div>
+
+          <div class="product-info">
+            <span class="product-category">{{
+              producto.categorias.join(' · ') || 'Sin categoría'
+            }}</span>
+            <h3 class="product-name">
+              <a [routerLink]="['/catalogo/detalle-producto', producto.id]">{{
+                producto.nombre
+              }}</a>
+            </h3>
+
+            <div class="product-meta">
+              <span
+                class="product-rating"
+                [attr.aria-label]="
+                  producto.mediaValoracion !== null
+                    ? 'Valoración media ' +
+                      (producto.mediaValoracion | number: '1.1-1' : 'es') +
+                      ' de 5'
+                    : 'Sin valoraciones'
+                "
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">star</span>
+                @if (producto.mediaValoracion !== null) {
+                  <span>{{ producto.mediaValoracion | number: '1.1-1' : 'es' }}</span>
+                } @else {
+                  <span>Sin valoraciones</span>
+                }
+              </span>
+            </div>
+
+            <div class="product-purchase">
+              <span class="product-price">{{
+                producto.precio | currency: 'EUR' : 'symbol' : '1.2-2' : 'es'
+              }}</span>
+              @if (producto.requierePremium) {
+                <div
+                  class="premium-cta premium-cta-catalog"
+                  role="note"
+                  aria-label="Producto exclusivo para clientes Premium"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">military_tech</span>
+                  <span>Exclusivo</span>
+                </div>
+              } @else {
+                <div class="product-actions">
+                  <button
+                    class="list-button"
+                    type="button"
+                    [attr.aria-label]="'Añadir ' + producto.nombre + ' a una lista'"
+                    title="Añadir a una lista"
+                    (click)="abrirSelectorLista(producto)"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">playlist_add</span>
+                  </button>
+
+                  <button
+                    class="cart-button"
+                    type="button"
+                    [attr.aria-label]="'Añadir ' + producto.nombre + ' a la cesta'"
+                    title="Añadir a la cesta"
+                    [disabled]="productoAnadiendoId() === producto.id"
+                    (click)="anadirACesta(producto)"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true"
+                      >add_shopping_cart</span
+                    >
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
+
+@if (productoParaLista(); as productoSeleccionado) {
+  <app-selector-lista [producto]="productoSeleccionado" (cerrar)="cerrarSelectorLista()" />
+}

@@ -1,0 +1,134 @@
+.producto-seleccionado {
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border-radius: 6px;
+  background: var(--color-surface-muted);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ayuda {
+  margin-bottom: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.estado {
+  display: block;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.estado-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-danger);
+}
+
+.listas {
+  display: grid;
+  max-height: 320px;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.lista {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lista:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
+
+.lista:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.lista-anadida {
+  border-color: var(--color-success);
+  background: #e3f4f1;
+}
+
+.lista-anadida:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background: #fdecef;
+}
+
+.icono {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+}
+
+.icono-favoritos {
+  color: var(--color-danger);
+}
+
+.datos {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.datos strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.datos span {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.estado-lista {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.estado-lista .material-symbols-outlined {
+  font-size: 1.125rem;
+}
+
+.lista-anadida .estado-lista {
+  color: var(--color-danger);
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-5);
+}

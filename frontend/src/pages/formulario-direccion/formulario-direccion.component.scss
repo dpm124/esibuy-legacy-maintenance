@@ -1,0 +1,94 @@
+/*
+ * Estilos del formulario "Añadir dirección" (HU-05). Siguen los de "Crear producto" y los del
+ * formulario de categorías: etiqueta encima, cajas de 40 px, asterisco y errores en rojo.
+ */
+
+.descripcion {
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+/* Rejilla de dos columnas: calle, provincia, errores y botones ocupan las dos */
+.formulario-direccion {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.campo-ancho {
+  grid-column: 1 / -1;
+}
+
+.campo {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+
+  input,
+  select {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    /* El desplegable no hereda la letra Manrope por sí solo */
+    font: inherit;
+    font-weight: 400;
+  }
+
+  /* Hueco a la derecha para la flecha del desplegable */
+  select {
+    padding-right: var(--space-10);
+  }
+
+  /* Foco visible con el teclado, como el resto de campos de la aplicación */
+  select:focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Campo con error: borde rojo además del mensaje (el color nunca va solo) */
+  [aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+}
+
+.obligatorio,
+.error-campo {
+  color: var(--color-danger);
+}
+
+.error-campo {
+  font-size: 0.8125rem;
+}
+
+.aviso {
+  margin-top: 0;
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* Móvil: una sola columna y botones a lo ancho de la pantalla */
+@media (max-width: 639px) {
+  .formulario-direccion {
+    grid-template-columns: 1fr;
+  }
+
+  .acciones {
+    flex-direction: column-reverse;
+
+    button {
+      width: 100%;
+    }
+  }
+}

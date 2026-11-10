@@ -1,0 +1,218 @@
+<section class="cesta" [attr.aria-busy]="cargando()">
+  <header class="cesta-cabecera">
+    <app-enlace-volver texto="Seguir comprando" />
+    <p class="eyebrow">Paso 1 de 3</p>
+
+    <h1>Mi cesta</h1>
+
+    <p class="subtitulo">Revisa los productos y elige la tienda con la que quieres comprar.</p>
+
+    @if (!cargando() && !mensajeError() && !sinPermisos()) {
+      <span class="result-count">
+        {{ cesta().numeroArticulos }}
+        {{ cesta().numeroArticulos === 1 ? 'artículo' : 'artículos' }}
+      </span>
+    }
+
+    <app-pasos-compra [pasoActual]="1" />
+  </header>
+
+  @if (mensajeAviso()) {
+    <div class="state-message state-error" role="alert">
+      <p class="state-title">{{ mensajeAviso() }}</p>
+    </div>
+  }
+
+  @if (cargando()) {
+    <output class="skeleton" aria-label="Cargando la cesta">
+      @for (fila of [1, 2, 3]; track fila) {
+        <span class="skeleton-row"></span>
+      }
+    </output>
+  } @else if (sinPermisos()) {
+    <div class="state-message" role="alert">
+      <p class="state-title">No tienes permisos para ver esta sección.</p>
+      <p>Inicia sesión con una cuenta de cliente.</p>
+    </div>
+  } @else if (mensajeError()) {
+    <div class="state-message state-error" role="alert">
+      <p class="state-title">{{ mensajeError() }}</p>
+      <button type="button" class="secondary-button" (click)="cargarCesta()">Reintentar</button>
+    </div>
+  } @else if (cesta().tiendas.length === 0) {
+    <div class="state-message">
+      <p class="state-title">Tu cesta está vacía.</p>
+      <a class="primary-button" routerLink="/catalogo">Seguir comprando</a>
+    </div>
+  } @else {
+    <div class="cesta-contenido">
+      @if (cesta().tiendas.length > 1) {
+        <p class="aviso-tiendas">
+          Tienes {{ cesta().tiendas.length }} tiendas: elige con cuál comprar ahora.
+        </p>
+      }
+
+      <fieldset class="selector-tienda">
+        <legend class="visually-hidden">Elige la tienda con la que quieres comprar</legend>
+
+        @for (tienda of cesta().tiendas; track tienda.pedidoId) {
+          <div class="tienda" [class.tienda-seleccionada]="tienda.pedidoId === tiendaSeleccionadaId()">
+            <div class="tienda-cabecera">
+              <h2 class="tienda-titulo">
+                <label class="tienda-etiqueta">
+                  <input
+                    type="radio"
+                    name="tienda"
+                    class="tienda-radio"
+                    [value]="tienda.pedidoId"
+                    [checked]="tienda.pedidoId === tiendaSeleccionadaId()"
+                    (change)="seleccionarTienda(tienda.pedidoId)" />
+                  <span class="tienda-marca" aria-hidden="true"></span>
+                  <svg class="tienda-icono" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 9l1.5-5h15L21 9" />
+                    <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+                    <path d="M5 12v8h14v-8" />
+                    <path d="M10 20v-4h4v4" />
+                  </svg>
+                  {{ tienda.nombreTienda }}
+                </label>
+              </h2>
+
+              @if (cesta().tiendas.length > 1) {
+                <span class="tienda-contador">
+                  {{ tienda.numeroArticulos }} {{ tienda.numeroArticulos === 1 ? 'artículo' : 'artículos' }}
+                </span>
+              }
+            </div>
+
+            <ul class="lineas">
+              @for (linea of tienda.lineas; track linea.productoId) {
+                <li class="linea">
+                  @if (linea.imagen) {
+                    <img class="linea-imagen" [src]="linea.imagen" [alt]="linea.nombre" />
+                  } @else {
+                    <div class="linea-imagen linea-imagen-vacia" aria-hidden="true">Sin imagen</div>
+                  }
+
+                  <div class="linea-datos">
+                    <h3 class="linea-nombre">{{ linea.nombre }}</h3>
+                    <p class="linea-precio">
+                      @if (linea.descuentoAplicado > 0) {
+                        <span class="precio-original">
+                          {{ linea.precioUnitario | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
+                        </span>
+
+                        <span class="precio-final">
+                          {{
+                            linea.precioUnitario * (1 - linea.descuentoAplicado / 100)
+                              | currency: 'EUR' : 'symbol' : '1.2-2' : 'es'
+                          }}
+                        </span>
+
+                        <span class="etiqueta-descuento">
+                          -{{ linea.descuentoAplicado | number: '1.0-2' : 'es' }} %
+                        </span>
+                      } @else {
+                        {{ linea.precioUnitario | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
+                      }
+                    </p>
+                    @if (superaStock(linea)) {
+                      <p class="linea-aviso">
+                        Stock insuficiente: quedan {{ linea.stockDisponible }}. Reduce la cantidad o quita el producto.
+                      </p>
+                    }
+                  </div>
+
+                  <div class="selector-cantidad">
+                    <button
+                      type="button"
+                      class="icon-button"
+                      title="Reducir cantidad"
+                      [attr.aria-label]="'Reducir la cantidad de ' + linea.nombre"
+                      [disabled]="linea.cantidad <= 1"
+                      (click)="disminuirCantidad(linea)">
+                      −
+                    </button>
+
+                    <span class="cantidad" aria-live="polite">{{ linea.cantidad }}</span>
+
+                    <button
+                      type="button"
+                      class="icon-button"
+                      title="Aumentar cantidad"
+                      [attr.aria-label]="'Aumentar la cantidad de ' + linea.nombre"
+                      [disabled]="linea.cantidad >= linea.stockDisponible"
+                      (click)="aumentarCantidad(linea)">
+                      +
+                    </button>
+                  </div>
+
+                  <p class="linea-subtotal">
+                    {{ linea.subtotal | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
+                  </p>
+
+                  <button
+                    type="button"
+                    class="icon-button icon-button-peligro"
+                    title="Quitar de la cesta"
+                    [attr.aria-label]="'Quitar ' + linea.nombre + ' de la cesta'"
+                    (click)="eliminarProducto(linea)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M3 6h18" />
+                      <path d="M8 6V4h8v2" />
+                      <path d="M19 6l-1 14H6L5 6" />
+                      <path d="M10 11v6" />
+                      <path d="M14 11v6" />
+                    </svg>
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </fieldset>
+
+      <aside class="resumen" aria-label="Resumen de la compra">
+        <h2>Resumen</h2>
+
+        @if (tiendaSeleccionada(); as tienda) {
+          <dl class="resumen-filas">
+            <div class="resumen-fila">
+              <dt>Tienda</dt>
+              <dd>{{ tienda.nombreTienda }}</dd>
+            </div>
+            <div class="resumen-fila">
+              <dt>Artículos</dt>
+              <dd>{{ tienda.numeroArticulos }}</dd>
+            </div>
+          </dl>
+
+          <div class="resumen-total">
+            <span>Total</span>
+            <strong>{{ tienda.total | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</strong>
+          </div>
+
+          <p class="resumen-ayuda">
+            Los descuentos ya están aplicados. El precio final se confirma al realizar el pedido.
+          </p>
+
+          @if (tieneProblemasDeStock(tienda)) {
+            <p class="linea-aviso">Ajusta las cantidades marcadas para poder comprar.</p>
+          }
+        } @else {
+          <p class="resumen-ayuda">Marca la tienda con la que quieres comprar para ver su resumen.</p>
+        }
+
+        @if (puedeComprar()) {
+          <a class="primary-button" [routerLink]="['/pedido', tiendaSeleccionadaId(), 'detalles']">Comprar</a>
+        } @else {
+          <button type="button" class="primary-button" disabled>Comprar</button>
+        }
+
+        @if (cesta().tiendas.length > 1) {
+          <p class="resumen-ayuda">Los productos de las demás tiendas seguirán en tu cesta.</p>
+        }
+      </aside>
+    </div>
+  }
+</section>

@@ -1,0 +1,10 @@
+.mensaje {
+  color: var(--color-text-muted);
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}

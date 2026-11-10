@@ -1,0 +1,135 @@
+<section class="pedidos" [attr.aria-busy]="cargando()">
+  <header class="pedidos-cabecera">
+    <div>
+      <app-enlace-volver ruta="/vendedor/productos" texto="Volver a mis productos" />
+      <p class="eyebrow">Vendedor</p>
+      <h1>Pedidos por tramitar</h1>
+      <p class="subtitulo">
+        Pedidos ya pagados de tu tienda. Al tramitar un pedido, el cliente ya no podrá cancelarlo.
+      </p>
+    </div>
+
+    @if (!cargando() && !mensajeError() && !sinPermisos()) {
+      <span class="result-count">
+        {{ pedidos().length }} {{ pedidos().length === 1 ? 'pedido' : 'pedidos' }}
+      </span>
+    }
+  </header>
+
+  @if (mensajeExito()) {
+    <output class="state-message state-exito">
+      <p class="state-title">{{ mensajeExito() }}</p>
+    </output>
+  }
+
+  @if (mensajeAviso()) {
+    <div class="state-message state-error" role="alert">
+      <p class="state-title">{{ mensajeAviso() }}</p>
+    </div>
+  }
+
+  @if (cargando()) {
+    <output class="skeleton" aria-label="Cargando los pedidos">
+      @for (fila of [1, 2, 3]; track fila) {
+        <span class="skeleton-row"></span>
+      }
+    </output>
+  } @else if (sinPermisos()) {
+    <div class="state-message" role="alert">
+      <p class="state-title">No tienes permisos para ver esta sección.</p>
+      <p>Inicia sesión con una cuenta de vendedor.</p>
+    </div>
+  } @else if (mensajeError()) {
+    <div class="state-message state-error" role="alert">
+      <p class="state-title">{{ mensajeError() }}</p>
+      <button type="button" class="secondary-button" (click)="cargarPedidos()">Reintentar</button>
+    </div>
+  } @else if (pedidos().length === 0) {
+    <div class="state-message">
+      <p class="state-title">No tienes pedidos pendientes de tramitar.</p>
+      <a class="primary-button" routerLink="/vendedor/productos">Ver mis productos</a>
+    </div>
+  } @else {
+    <ul class="lista-pedidos">
+      @for (pedido of pedidos(); track pedido.id) {
+        <li class="pedido">
+          <div class="pedido-cuerpo">
+            <div class="pedido-cabecera">
+              <div>
+                <h2 class="pedido-titulo">Pedido {{ referencia(pedido) }}</h2>
+                <p class="pedido-fecha">
+                  Pagado el {{ pedido.fechaPago | date: 'dd/MM/yyyy HH:mm' }}
+                  · {{ articulos(pedido) }} {{ articulos(pedido) === 1 ? 'artículo' : 'artículos' }}
+                </p>
+              </div>
+
+              <span class="estado">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="6" width="18" height="12" rx="2" />
+                  <path d="M3 10h18" />
+                </svg>
+                Pagado
+              </span>
+            </div>
+
+            <ul class="pedido-lineas">
+              @for (linea of pedido.lineas; track linea.productoId) {
+                <li>
+                  <span>{{ linea.cantidad }} × {{ linea.nombre }}</span>
+                  <span>{{ linea.subtotal | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</span>
+                </li>
+              }
+            </ul>
+
+            <dl class="pedido-datos">
+              <div class="pedido-dato">
+                <dt>Enviar a</dt>
+                <dd>{{ pedido.direccionEnvio ?? 'Sin dirección' }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="pedido-pie">
+            <p class="pedido-total">
+              <span>Total</span>
+              <strong>{{ pedido.total | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</strong>
+            </p>
+
+            <button
+              type="button"
+              class="primary-button"
+              [disabled]="tramitando()"
+              (click)="pedirConfirmacion(pedido)">
+              Tramitar pedido
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<dialog
+  #dialogoTramitar
+  class="dialogo"
+  aria-labelledby="titulo-dialogo"
+  (close)="pedidoPorTramitar.set(null)">
+  <h2 id="titulo-dialogo">¿Tramitar este pedido?</h2>
+
+  @if (pedidoPorTramitar(); as pedido) {
+    <p class="ayuda">
+      Vas a tramitar el pedido {{ referencia(pedido) }} para enviarlo a
+      {{ pedido.direccionEnvio ?? 'la dirección indicada' }}.
+      Una vez tramitado, el cliente ya no podrá cancelarlo.
+    </p>
+  }
+
+  <div class="dialogo-acciones">
+    <button type="button" class="secondary-button" [disabled]="tramitando()" (click)="cerrarDialogo()">
+      Volver
+    </button>
+    <button type="button" class="primary-button" [disabled]="tramitando()" (click)="confirmarTramitacion()">
+      {{ tramitando() ? 'Tramitando...' : 'Sí, tramitar pedido' }}
+    </button>
+  </div>
+</dialog>

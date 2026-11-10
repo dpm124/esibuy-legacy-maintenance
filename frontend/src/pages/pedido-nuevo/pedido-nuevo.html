@@ -1,0 +1,201 @@
+<section class="pedido" [attr.aria-busy]="cargando()">
+  <header class="pedido-cabecera">
+    <app-enlace-volver ruta="/cesta" texto="Volver a la cesta" />
+    <p class="eyebrow">{{ pedidoCreado() ? 'Paso 3 de 3' : 'Paso 2 de 3' }}</p>
+    <h1>Detalles del pedido</h1>
+    <p class="subtitulo">Revisa tu pedido y elige dónde y cómo quieres recibirlo.</p>
+
+    <app-pasos-compra [pasoActual]="pedidoCreado() ? 3 : 2" />
+  </header>
+
+  @if (pedidoCreado(); as pedido) {
+    <output class="exito">
+      <span class="exito-icono exito-icono-pedido" aria-hidden="true">
+        <!-- Paquete -->
+        <svg viewBox="0 0 24 24">
+          <path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z" />
+          <path d="m3 7.5 9 4.5 9-4.5" />
+          <path d="M12 12v9" />
+          <path d="m7.5 5.25 9 4.5" />
+        </svg>
+
+        <!-- Confirmación del registro -->
+        <span class="pedido-confirmado">
+          <svg viewBox="0 0 24 24">
+            <path d="m5 12 4 4L19 6" />
+          </svg>
+        </span>
+      </span>
+      <h2>Pedido creado correctamente</h2>
+      <p class="ayuda">
+        Continúa al pago para completar la compra.
+      </p>
+      <a class="accent-button" [routerLink]="['/pedido', pedido.id, 'pago']">Continuar al pago</a>
+    </output>
+  } @else if (cargando()) {
+    <output class="skeleton" aria-label="Cargando el pedido">
+      @for (fila of [1, 2, 3]; track fila) {
+        <span class="skeleton-row"></span>
+      }
+    </output>
+  } @else if (mensajeError()) {
+    <div class="state-message state-error" role="alert">
+      <p class="state-title">{{ mensajeError() }}</p>
+      <button type="button" class="secondary-button" (click)="cargarDatos()">Reintentar</button>
+    </div>
+  } @else if (!tienda()) {
+    <div class="state-message">
+      <p class="state-title">Esta cesta ya no existe o está vacía.</p>
+      <a class="primary-button" routerLink="/catalogo">Seguir comprando</a>
+    </div>
+  } @else {
+    @if (mensajeAviso()) {
+      <div class="state-message state-error" role="alert">
+        <p class="state-title">{{ mensajeAviso() }}</p>
+        <a class="secondary-button" routerLink="/cesta">Volver a la cesta</a>
+      </div>
+    }
+
+    <div class="pedido-contenido">
+      <div class="pedido-datos">
+        <section class="panel" aria-labelledby="titulo-productos">
+          <div class="panel-cabecera">
+            <h2 id="titulo-productos">Tus productos de {{ tienda()?.nombreTienda }}</h2>
+            <a class="enlace" routerLink="/cesta">Editar cesta</a>
+          </div>
+
+          <ul class="lineas-resumen">
+            @for (linea of tienda()?.lineas ?? []; track linea.productoId) {
+              <li class="linea">
+                @if (linea.imagen) {
+                  <img class="linea-imagen" [src]="linea.imagen" [alt]="linea.nombre" />
+                } @else {
+                  <div class="linea-imagen linea-imagen-vacia" aria-hidden="true">Sin imagen</div>
+                }
+
+                <div class="linea-datos">
+                  <p class="linea-nombre">{{ linea.nombre }}</p>
+                  <p class="linea-detalle">
+                    {{ linea.cantidad }} ×
+
+                    @if (linea.descuentoAplicado > 0) {
+                        <span class="precio-original">
+                        {{ linea.precioUnitario | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
+                        </span>
+
+                        <span class="precio-final">
+                        {{
+                            (linea.subtotal / linea.cantidad)
+                            | currency: 'EUR' : 'symbol' : '1.2-2' : 'es'
+                        }}
+                        </span>
+
+                        <span class="etiqueta-descuento">
+                        -{{ linea.descuentoAplicado | number: '1.0-2' : 'es' }} %
+                        </span>
+                    } @else {
+                        <span class="precio-final">
+                        {{ linea.precioUnitario | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
+                        </span>
+                    }
+                    </p>
+
+                  @if (linea.cantidad > linea.stockDisponible) {
+                    <p class="aviso">Stock insuficiente: quedan {{ linea.stockDisponible }}.</p>
+                  }
+                </div>
+
+                <p class="linea-subtotal">
+                  {{ linea.subtotal | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
+                </p>
+              </li>
+            }
+          </ul>
+
+          @if (hayProblemasDeStock()) {
+            <p class="aviso">Ajusta las cantidades en tu cesta para poder continuar.</p>
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="titulo-entrega">
+          <h2 id="titulo-entrega">Entrega y pago</h2>
+
+          <div class="grupos-entrega">
+            <div class="grupo">
+              <label class="campo">
+                <span class="campo-etiqueta">Dirección de envío</span>
+                <span class="selector">
+                  <select [value]="direccionSeleccionada()" (change)="seleccionarDireccion($event)">
+                    <option value="">Selecciona una dirección</option>
+                    @for (direccion of opciones().direcciones; track direccion.id) {
+                      <option [value]="direccion.id">{{ direccion.descripcion }}</option>
+                    }
+                  </select>
+                </span>
+              </label>
+              @if (opciones().direcciones.length === 0) {
+                <p class="ayuda">No tienes direcciones guardadas. Añade una en tu perfil.</p>
+              }
+            </div>
+
+            <div class="grupo">
+              <label class="campo">
+                <span class="campo-etiqueta">Método de pago</span>
+                                <span class="selector" [class.selector-con-logo]="logoMetodoElegido() !== null">
+                  @if (logoMetodoElegido(); as logo) {
+                    <img class="selector-logo" [src]="urlLogo(logo)" alt="" (error)="logoNoDisponible(logo)" />
+                  }
+                  <select [value]="metodoPagoSeleccionado()" (change)="seleccionarMetodoPago($event)">
+                    <option value="">Selecciona un método de pago</option>
+                    @for (metodo of opciones().metodosPago; track metodo.id) {
+                      <option [value]="metodo.id">{{ metodo.descripcion }}</option>
+                    }
+                  </select>
+                </span>
+              </label>
+              @if (opciones().metodosPago.length === 0) {
+                <p class="ayuda">No tienes métodos de pago guardados. Añade uno en tu perfil.</p>
+              }
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="resumen" aria-label="Resumen del pedido">
+        <h2>Resumen</h2>
+
+        <dl class="resumen-filas">
+          <div class="resumen-fila">
+            <dt>Artículos</dt>
+            <dd>{{ tienda()?.numeroArticulos }}</dd>
+          </div>
+          <div class="resumen-fila">
+            <dt>Envío a</dt>
+            <dd>{{ direccionElegida() ?? 'Sin elegir' }}</dd>
+          </div>
+          <div class="resumen-fila">
+            <dt>Pago</dt>
+            <dd>{{ metodoPagoElegido() ?? 'Sin elegir' }}</dd>
+          </div>
+        </dl>
+
+        <div class="resumen-total">
+          <span>Total</span>
+          <strong>{{ tienda()?.total | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</strong>
+        </div>
+
+        <button
+          type="button"
+          class="accent-button"
+          [disabled]="!puedeConfirmar()"
+          (click)="confirmarPedido()">
+          {{ enviando() ? 'Creando pedido...' : 'Confirmar pedido' }}
+        </button>
+
+        <p class="ayuda">
+          Los descuentos ya están aplicados y el precio se vuelve a comprobar al confirmar.
+        </p>
+      </aside>
+    </div>
+  }
+</section>

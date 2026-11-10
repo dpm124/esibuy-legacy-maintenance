@@ -1,0 +1,79 @@
+.formulario {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.campo {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+
+  label {
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  input,
+  select {
+    width: 100%;
+    height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  [aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+}
+
+.obligatorio {
+  color: var(--color-danger);
+}
+
+.error-campo {
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.nota {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.estado {
+  display: block;
+  padding: var(--space-6) 0;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.aviso {
+  margin-top: 0;
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 639px) {
+  .fila {
+    grid-template-columns: 1fr;
+  }
+
+  .acciones {
+    flex-wrap: wrap;
+  }
+}

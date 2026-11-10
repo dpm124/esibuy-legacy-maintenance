@@ -1,0 +1,131 @@
+
+<div class="pagina">
+  <main class="contenido">
+    <section
+      class="formulario"
+      aria-labelledby="titulo-recuperacion"
+    >
+
+      <div class="formulario__encabezado">
+        <p class="formulario__sobrelinea">
+          Seguridad de tu cuenta
+        </p>
+
+        <h1 id="titulo-recuperacion">
+          Recuperar contraseña
+        </h1>
+
+        <p class="formulario__descripcion">
+          Introduce tu correo electrónico para recibir
+          un enlace con el que establecer una nueva contraseña.
+        </p>
+      </div>
+
+      @if (!solicitudEnviada) {
+
+        <form
+          #formulario="ngForm"
+          (ngSubmit)="solicitarRecuperacion(formulario)"
+          novalidate
+        >
+
+          <div class="campo">
+            <label for="correo">
+              Correo electrónico
+            </label>
+
+            <input
+              #correoControl="ngModel"
+              id="correo"
+              name="correo"
+              type="email"
+              autocomplete="email"
+              placeholder="nombre@ejemplo.com"
+              [(ngModel)]="correo"
+              required
+              email
+              [attr.aria-invalid]="
+                correoControl.invalid &&
+                (correoControl.touched || enviado)
+              "
+              [attr.aria-describedby]="
+                correoControl.invalid &&
+                (correoControl.touched || enviado)
+                  ? 'correo-error'
+                  : null
+              "
+            >
+
+            @if (
+              correoControl.invalid &&
+              (correoControl.touched || enviado)
+            ) {
+              <p
+                class="campo__error"
+                id="correo-error"
+              >
+                @if (correoControl.errors?.['required']) {
+                  Escribe tu correo electrónico.
+                } @else {
+                  Introduce un correo electrónico válido.
+                }
+              </p>
+            }
+          </div>
+
+          @if (mensajeError) {
+            <p class="aviso aviso--error" role="alert">
+              {{ mensajeError }}
+            </p>
+          }
+
+          <button
+            class="boton"
+            type="submit"
+            [disabled]="cargando"
+          >
+            @if (cargando) {
+              <span
+                class="indicador-carga"
+                aria-hidden="true"
+              ></span>
+              Enviando solicitud…
+            } @else {
+              Enviar enlace de recuperación
+            }
+          </button>
+
+        </form>
+
+      } @else {
+
+        <output class="aviso">
+          <p><strong>Solicitud recibida</strong></p>
+
+          <p>
+            Si existe una cuenta asociada a ese correo electrónico,
+            recibirás un enlace para restablecer tu contraseña.
+          </p>
+
+          <p>
+            Revisa tu bandeja de entrada y la carpeta de correo no deseado.
+          </p>
+        </output>
+
+      }
+
+      <p
+        class="formulario__nota
+               formulario__nota--secundaria"
+      >
+        <a
+          class="enlace"
+          routerLink="/iniciar-sesion"
+        >
+          Volver al inicio de sesión
+        </a>
+      </p>
+
+    </section>
+  </main>
+</div>

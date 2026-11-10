@@ -1,0 +1,81 @@
+trigger:
+  branches:
+    include:
+      - "*"
+  paths:
+    include:
+      - backend/**
+      - azure-pipelines-backend.yml
+
+pr:
+  branches:
+    include:
+      - "*"
+  paths:
+    include:
+      - backend/**
+      - azure-pipelines-backend.yml
+
+variables:
+  - group: Backend
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: JavaToolInstaller@0
+    displayName: "Use Java 21"
+    inputs:
+      versionSpec: "21"
+      jdkArchitectureOption: x64
+      jdkSourceOption: PreInstalled
+
+  - script: |
+      set -e
+      docker run --name esibuy-ci-mongodb -d -p 27017:27017 mongo:7.0 \
+        --replSet rs-ci --bind_ip_all
+      for attempt in {1..30}; do
+        if bash -c 'echo > /dev/tcp/localhost/27017' 2>/dev/null; then
+          break
+        fi
+        sleep 2
+      done
+      docker exec esibuy-ci-mongodb mongosh --quiet 'mongodb://localhost:27017/?directConnection=true' --eval \
+        'rs.initiate({_id:"rs-ci",members:[{_id:0,host:"localhost:27017"}]})'
+      for attempt in {1..30}; do
+        if docker exec esibuy-ci-mongodb mongosh --quiet 'mongodb://localhost:27017/?directConnection=true' \
+          --eval 'if (!db.hello().isWritablePrimary) quit(1)' >/dev/null 2>&1; then
+          echo "MongoDB replica set is ready."
+          exit 0
+        fi
+        sleep 2
+      done
+      echo "MongoDB replica set did not become primary within 60 seconds."
+      docker logs esibuy-ci-mongodb
+      exit 1
+    displayName: "Start MongoDB replica set"
+
+  - script: bash ./mvnw --batch-mode clean verify
+    displayName: "Compile, test, and generate coverage"
+    workingDirectory: backend
+    env:
+      MONGODB_URI: mongodb://localhost:27017/?replicaSet=rs-ci
+      SPRING_MONGODB_DATABASE: esibuy_test
+      ESIBUY_RUN_MONGO_IT: "true"
+
+  - script: |
+      if docker inspect esibuy-ci-mongodb >/dev/null 2>&1; then
+        docker rm -f esibuy-ci-mongodb
+      fi
+    displayName: "Remove temporary MongoDB"
+    condition: always()
+
+  - script: |
+      curl --fail-with-body --silent --show-error --get \
+        --data-urlencode "ref=${BUILD_SOURCEVERSION}" \
+        "${RENDER_DEPLOY_HOOK_URL}"
+    displayName: "Deploy backend to Render"
+    env:
+      RENDER_DEPLOY_HOOK_URL: $(RENDER_DEPLOY_HOOK_URL)
+      BUILD_SOURCEVERSION: $(Build.SourceVersion)
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main'))

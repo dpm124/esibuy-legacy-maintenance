@@ -1,0 +1,157 @@
+/* Menú de la cuenta de la cabecera: botón redondeado con la inicial, el nombre y el rol, y un desplegable
+   flotante debajo, alineado a la derecha (como el de Gmail). Colores y medidas de las variables del equipo. */
+.menu-cuenta {
+  position: relative;
+}
+
+.boton-cuenta {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-muted);
+  }
+
+  &[aria-expanded='true'] {
+    border-color: var(--color-border);
+    background: var(--color-primary-soft);
+  }
+}
+
+/* La flecha gira al abrir el menú */
+.flecha {
+  color: var(--color-text-muted);
+  transition: transform 0.15s;
+}
+
+[aria-expanded='true'] .flecha {
+  transform: rotate(180deg);
+}
+
+/* Círculo con la inicial del usuario (el mismo de antes en la cabecera) */
+.inicial {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.inicial-grande {
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--space-1);
+  font-size: 1.5rem;
+}
+
+.datos-usuario {
+  display: grid;
+  line-height: 1.2;
+}
+
+.rol {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.panel-cuenta {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  width: 280px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 32px rgb(16 42 46 / 16%);
+}
+
+.panel-identidad {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  text-align: center;
+}
+
+.panel-correo {
+  max-width: 100%;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.panel-rol {
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.panel-opciones {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cada opción ocupa todo el ancho y mide 44 px de alto, para pulsarla bien también en el móvil */
+.opcion {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-muted);
+  }
+}
+
+.opcion-cerrar-sesion {
+  color: var(--color-danger);
+}
+
+.inicial-foto {
+  padding: 0;
+  object-fit: cover;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Móvil: en el botón solo queda la inicial y la flecha, para que quepa la ruta "Inicio / …" */
+@media (max-width: 639px) {
+  .datos-usuario {
+    display: none;
+  }
+}

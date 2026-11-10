@@ -1,0 +1,52 @@
+
+package esibuy.exception;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import com.mongodb.MongoException;
+
+class ManejadorGlobalExcepcionesTest {
+
+    private final ManejadorGlobalExcepciones manejador =
+            new ManejadorGlobalExcepciones();
+
+    @Test
+    void conflictoConcurrenteMongoDevuelve409() {
+        MongoException mongo = new MongoException(
+                112, "WriteConflict");
+
+        mongo.addLabel("TransientTransactionError");
+
+        DataIntegrityViolationException excepcion =
+                new DataIntegrityViolationException(
+                        "Error de concurrencia", mongo);
+
+        ResponseEntity<RespuestaError> respuesta =
+                manejador.manejarIntegridadDeDatos(excepcion);
+
+        assertEquals(HttpStatus.CONFLICT,
+                respuesta.getStatusCode());
+
+        assertNotNull(respuesta.getBody());
+    }
+
+    @Test
+    void errorIntegridadNormalSigueDevolviendo400() {
+        DataIntegrityViolationException excepcion =
+                new DataIntegrityViolationException(
+                        "Datos inválidos");
+
+        ResponseEntity<RespuestaError> respuesta =
+                manejador.manejarIntegridadDeDatos(excepcion);
+
+        assertEquals(HttpStatus.BAD_REQUEST,
+                respuesta.getStatusCode());
+
+        assertNotNull(respuesta.getBody());
+    }
+}

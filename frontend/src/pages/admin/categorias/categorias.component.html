@@ -1,0 +1,168 @@
+<section class="panel-section categories-panel" aria-labelledby="titulo-categorias">
+  <div class="section-heading">
+    <div>
+      <h2 id="titulo-categorias">Categorías</h2>
+      <p>Gestiona las categorías en las que los vendedores clasifican sus productos.</p>
+    </div>
+    <div class="acciones-categorias">
+      <span class="result-count">
+        @if (busqueda()) {
+          {{ categoriasVisibles().length }} de {{ categorias().length }}
+        } @else {
+          {{ categorias().length }} {{ categorias().length === 1 ? 'categoría' : 'categorías' }}
+        }
+      </span>
+      <button type="button" class="primary-button boton-anadir" (click)="abrirAlta()">Añadir categoría</button>
+    </div>
+  </div>
+
+  @if (mensajeExito()) {
+    <output class="aviso aviso-exito">{{ mensajeExito() }}</output>
+  }
+  @if (mensajeError()) {
+    <p class="aviso aviso-error" role="alert">{{ mensajeError() }}</p>
+  }
+
+  <div class="filters">
+    <label class="search-field">
+      <span class="visually-hidden">Buscar categoría por nombre</span>
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input
+        type="search"
+        class="buscador"
+        placeholder="Buscar por nombre…"
+        [value]="busqueda()"
+        (input)="buscar($any($event.target).value)"
+      />
+    </label>
+  </div>
+
+  @if (cargando()) {
+    <p class="estado-vacio">Cargando categorías…</p>
+  } @else if (categoriasVisibles().length > 0) {
+    <div class="table-wrapper">
+      <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col" [attr.aria-sort]="ordenAccesible('nombre')">
+                <button
+                  type="button"
+                  class="sort-button"
+                  [class.sort-active]="orden().campo === 'nombre'"
+                  [class.sort-desc]="orden().campo === 'nombre' && orden().direccion === 'desc'"
+                  (click)="ordenarPor('nombre')"
+                >
+                  Nombre
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="ordenAccesible('descripcion')">
+                <button
+                  type="button"
+                  class="sort-button"
+                  [class.sort-active]="orden().campo === 'descripcion'"
+                  [class.sort-desc]="orden().campo === 'descripcion' && orden().direccion === 'desc'"
+                  (click)="ordenarPor('descripcion')"
+                >
+                  Descripción
+                </button>
+              </th>
+              <th scope="col" class="columna-acciones">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (categoria of categoriasVisibles(); track categoria.id) {
+              <tr>
+                <td class="celda-nombre">{{ categoria.nombre }}</td>
+                <td class="celda-descripcion">{{ categoria.descripcion || '—' }}</td>
+                <td class="celda-acciones">
+                  <button
+                    type="button"
+                    class="icon-button"
+                    title="Ver categoría"
+                    [attr.aria-label]="'Ver categoría ' + categoria.nombre"
+                    (click)="verDetalle(categoria)"
+                  >
+                      <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    title="Editar categoría"
+                    [attr.aria-label]="'Editar categoría ' + categoria.nombre"
+                    (click)="abrirEdicion(categoria)"
+                  >
+                      <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-button icon-button-peligro"
+                    title="Borrar categoría"
+                    [attr.aria-label]="'Borrar categoría ' + categoria.nombre"
+                    (click)="pedirBorrado(categoria)"
+                  >
+                      <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+      </table>
+    </div>
+  } @else if (busqueda()) {
+    <p class="estado-vacio">Ninguna categoría coincide con «{{ busqueda() }}».</p>
+  } @else {
+    <p class="estado-vacio">Todavía no hay categorías. Pulsa «Añadir categoría» para crear la primera.</p>
+  }
+</section>
+
+@switch (ventana()) {
+  @case ('formulario') {
+    <app-ventana-modal [titulo]="seleccionada() ? 'Editar categoría' : 'Añadir categoría'" (cerrar)="cerrarVentana()">
+      <app-formulario-categoria
+        [categoria]="seleccionada()"
+        [guardando]="enviando()"
+        [errorServidor]="errorFormulario()"
+        (guardar)="guardar($event)"
+        (cancelar)="cerrarVentana()"
+      />
+    </app-ventana-modal>
+  }
+  @case ('detalle') {
+    @if (seleccionada(); as categoria) {
+      <app-ventana-modal titulo="Detalle de la categoría" (cerrar)="cerrarVentana()">
+        <dl class="detalle">
+          <dt>Nombre</dt>
+          <dd>{{ categoria.nombre }}</dd>
+          <dt>Descripción</dt>
+          <dd>{{ categoria.descripcion || 'Sin descripción' }}</dd>
+          <dt>Fecha de creación</dt>
+          <dd>{{ categoria.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          @if (categoria.fechaModificacion) {
+            <dt>Última modificación</dt>
+            <dd>{{ categoria.fechaModificacion | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          }
+        </dl>
+        <div class="acciones-ventana">
+          <button type="button" class="secondary-button" (click)="cerrarVentana()">Cerrar</button>
+          <button type="button" class="primary-button" (click)="abrirEdicion(categoria)">
+            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+            Editar
+          </button>
+        </div>
+      </app-ventana-modal>
+    }
+  }
+  @case ('borrado') {
+    @if (seleccionada(); as categoria) {
+      <app-dialogo-confirmacion
+        titulo="Borrar categoría"
+        [mensaje]="'¿Seguro que quieres borrar la categoría «' + categoria.nombre + '»? Esta acción no se puede deshacer.'"
+        textoConfirmar="Sí, borrar"
+        [peligroso]="true"
+        [ocupado]="enviando()"
+        (confirmar)="confirmarBorrado()"
+        (cancelar)="cerrarVentana()"
+      />
+    }
+  }
+}

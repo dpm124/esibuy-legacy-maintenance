@@ -1,0 +1,140 @@
+<!-- HU-11 · Ventana "Añadir método de pago" (HU-13: también "Modificar método de pago", con su tipo ya elegido).
+     La ventana (fondo oscuro, X, tecla Escape) es el componente común app-ventana-modal.
+     La lógica está en formulario-metodo-pago.component.ts y los campos de cada familia en campos-metodo-pago.ts -->
+<!-- Pulsar fuera no la cierra: así un clic sin querer no borra lo escrito -->
+<app-ventana-modal [titulo]="titulo()" anchoMaximo="600px" [cerrarAlPulsarFuera]="false" (cerrar)="cerrar.emit()">
+  @if (modificando()) {
+    <p class="descripcion">Cambia los datos que necesites y guarda: al pagar tus pedidos se usarán los datos nuevos.</p>
+  } @else {
+    <p class="descripcion">Elige uno de los métodos que acepta ESIBuy y escribe sus datos. Podrás usarlo al pagar tus pedidos.</p>
+  }
+
+  <!-- novalidate: los errores los enseña Angular con nuestros mensajes, no los globos del navegador -->
+  <form #formularioHtml class="formulario-metodo-pago" [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+    <!-- 1. Desplegable con los métodos de la plataforma. A su izquierda, el logo del elegido
+            (o un icono genérico mientras no se ha elegido ninguno) -->
+    <label class="campo campo-ancho">
+      <span>Método de pago <span class="obligatorio" aria-hidden="true">*</span></span>
+      <!-- select-field es la clase común del equipo para los desplegables (dibuja la flecha) -->
+      <span class="select-field selector-tipo">
+        <!-- Solo decorativo (aria-hidden): el nombre del método ya lo dice el desplegable -->
+        <span class="logo-elegido" aria-hidden="true">
+          @if (tipoElegido(); as tipo) {
+            @if (tieneLogo(tipo)) {
+              <img [src]="urlLogo(tipo)" alt="" (error)="logoNoDisponible(tipo)" />
+            } @else {
+              <span class="material-symbols-outlined">{{ icono(tipo) }}</span>
+            }
+          } @else {
+            <span class="material-symbols-outlined">payments</span>
+          }
+        </span>
+        <select
+          #desplegable
+          formControlName="codigoTipo"
+          [attr.aria-invalid]="campoInvalido('codigoTipo')"
+          [attr.aria-describedby]="modificando() ? 'ayuda-codigoTipo' : null"
+        >
+          <option value="" disabled>{{ textoOpcionInicial() }}</option>
+          @for (tipo of tipos(); track tipo.codigo) {
+            <option [value]="tipo.codigo">{{ tipo.nombre }}</option>
+          }
+        </select>
+      </span>
+      @if (campoInvalido('codigoTipo')) {
+        <small class="error-campo">Elige un método de pago.</small>
+      }
+      <!-- HU-13: al modificar, el desplegable está bloqueado y se explica por qué -->
+      @if (modificando()) {
+        <small class="ayuda-campo" id="ayuda-codigoTipo">El tipo no se puede cambiar: para usar otro, añade un método de pago nuevo.</small>
+      }
+    </label>
+
+    @if (tipoElegido()) {
+      <!-- 2. Datos del método elegido: solo los de su familia (tarjeta: titular, número, caducidad y CVC; Bizum: teléfono…).
+              Al cambiar de tipo, el bucle pinta los campos de la nueva familia.
+              Mientras se escribe, la caja quita lo que no vale y pone sola los espacios y la barra (método formatear).
+              HU-13: al modificar, los datos que no se enseñan son opcionales (sin asterisco) y su nota lo explica -->
+      @for (definicion of camposVisibles(); track definicion.campo) {
+        <label
+          class="campo campo-dinamico"
+          [class.campo-ancho]="definicion.ancho === 'completo'"
+        >
+          <span>
+            {{ personalizar(definicion.etiqueta) }}
+            @if (esObligatorio(definicion.campo)) {
+              <span class="obligatorio" aria-hidden="true">*</span>
+            }
+          </span>
+          <input
+            [type]="definicion.tipo"
+            [formControlName]="definicion.campo"
+            [name]="definicion.campo"
+            [maxlength]="maximo(definicion.campo)"
+            [placeholder]="definicion.placeholder"
+            [attr.inputmode]="definicion.teclado"
+            [attr.autocomplete]="definicion.autocompletar"
+            [attr.aria-invalid]="campoInvalido(definicion.campo)"
+            [attr.aria-describedby]="ayudaDe(definicion) ? 'ayuda-' + definicion.campo : null"
+            (input)="formatear(definicion.campo, $any($event.target).value)"
+          />
+          <!-- El error va pegado a la caja; la nota de ayuda, debajo -->
+          @if (campoInvalido(definicion.campo)) {
+            <small class="error-campo">{{ mensajeDe(definicion) }}</small>
+          }
+          @if (ayudaDe(definicion); as ayuda) {
+            <small class="ayuda-campo" [id]="'ayuda-' + definicion.campo">{{ ayuda }}</small>
+          }
+        </label>
+      }
+      <p class="nota-seguridad campo-ancho">
+        <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+        Tus datos se guardan de forma segura.
+      </p>
+    } @else if (!modificando() && estadoTipos() === 'cargados' && tipos().length > 0) {
+      <!-- Antes de elegir: los métodos que acepta ESIBuy (logos pequeños, solo informativos) -->
+      <div class="sin-elegir campo-ancho">
+        <p>Elige un método de pago para ver los datos que necesita.</p>
+        <ul class="logos-disponibles" aria-label="Métodos de pago que acepta ESIBuy">
+          @for (tipo of tipos(); track tipo.codigo) {
+            <li [title]="tipo.nombre">
+              @if (tieneLogo(tipo)) {
+                <img [src]="urlLogo(tipo)" [alt]="tipo.nombre" (error)="logoNoDisponible(tipo)" />
+              } @else {
+                <span class="material-symbols-outlined" aria-hidden="true">{{ icono(tipo) }}</span>
+                <span class="visually-hidden">{{ tipo.nombre }}</span>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    } @else if (!modificando() && estadoTipos() === 'cargados') {
+      <p class="aviso aviso-error campo-ancho" role="alert">Ahora mismo no hay métodos de pago disponibles.</p>
+    } @else if (estadoTipos() === 'error') {
+      <!-- No han llegado los métodos disponibles: se explica y se deja volver a pedirlos -->
+      <div class="aviso aviso-error aviso-reintentar campo-ancho" role="alert">
+        <span>{{ mensajeErrorTipos() }}</span>
+        <button type="button" class="secondary-button boton-reintentar" (click)="cargarTipos()">Reintentar</button>
+      </div>
+    }
+
+    <!-- Error del servidor al guardar (o, al modificar, que su tipo ya no se ofrece): se ve dentro de la ventana
+         y no se borra lo escrito -->
+    @if (mensajeError()) {
+      <p class="aviso aviso-error campo-ancho" role="alert">{{ mensajeError() }}</p>
+    }
+
+    <div class="acciones campo-ancho">
+      <button type="button" class="secondary-button boton-cancelar" (click)="cerrar.emit()">Cancelar</button>
+      <button type="submit" class="primary-button boton-guardar" [disabled]="guardarDesactivado()">
+        @if (guardando()) {
+          Guardando…
+        } @else if (modificando()) {
+          Guardar cambios
+        } @else {
+          Guardar método de pago
+        }
+      </button>
+    </div>
+  </form>
+</app-ventana-modal>

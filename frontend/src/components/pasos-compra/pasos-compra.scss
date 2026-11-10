@@ -1,0 +1,72 @@
+:host {
+  display: block;
+  font-family: var(--font-family);
+}
+
+.pasos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paso {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+
+  &:not(:last-child)::after {
+    width: 32px;
+    height: 1px;
+    background: var(--color-border);
+    content: '';
+  }
+}
+
+.paso-numero {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.paso-activo {
+  color: var(--color-text);
+
+  .paso-numero {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-surface);
+  }
+}
+
+.paso-completado {
+  color: var(--color-primary-dark);
+
+  .paso-numero {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-dark);
+  }
+}

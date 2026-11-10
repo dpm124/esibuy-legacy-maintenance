@@ -1,0 +1,52 @@
+trigger:
+  branches:
+    include:
+      - "*"
+  paths:
+    include:
+      - frontend/**
+      - azure-pipelines-frontend.yml
+
+pr:
+  branches:
+    include:
+      - "*"
+  paths:
+    include:
+      - frontend/**
+      - azure-pipelines-frontend.yml
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: NodeTool@0
+    displayName: "Use Node.js 24"
+    inputs:
+      versionSpec: "24.x"
+
+  - script: npm ci
+    displayName: "Install frontend dependencies"
+    workingDirectory: frontend
+
+  - script: npm run build
+    displayName: "Build frontend"
+    workingDirectory: frontend
+
+  - script: npm test -- --watch=false
+    displayName: "Run frontend unit tests"
+    workingDirectory: frontend
+
+  - task: DownloadSecureFile@1
+    name: firebaseServiceAccount
+    displayName: "Download Firebase service account"
+    inputs:
+      secureFile: "Frontend"
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/release', 'refs/heads/main'))
+
+  - script: npx --yes firebase-tools@15.34.2 deploy --only hosting --project proyecto-integrado-b729a
+    displayName: "Deploy frontend to Firebase Hosting"
+    workingDirectory: frontend
+    env:
+      GOOGLE_APPLICATION_CREDENTIALS: $(firebaseServiceAccount.secureFilePath)
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), in(variables['Build.SourceBranch'], 'refs/heads/main'))

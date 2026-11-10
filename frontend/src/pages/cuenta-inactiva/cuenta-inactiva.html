@@ -1,0 +1,10 @@
+<section class="panel-section cuenta-inactiva" aria-labelledby="titulo-cuenta">
+  <span class="icono" aria-hidden="true">{{ bloqueada ? '🔒' : '⏳' }}</span>
+  <p class="eyebrow">Tu cuenta</p>
+  <h1 id="titulo-cuenta">{{ bloqueada ? 'Cuenta bloqueada' : 'Cuenta pendiente de verificación' }}</h1>
+  <p class="page-description mensaje">{{ mensaje }}</p>
+  <div class="acciones">
+    <a class="primary-button" routerLink="/">Volver al inicio</a>
+    <a class="secondary-button" routerLink="/iniciar-sesion">Iniciar sesión con otra cuenta</a>
+  </div>
+</section>

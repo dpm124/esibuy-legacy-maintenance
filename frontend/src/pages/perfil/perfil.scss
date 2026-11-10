@@ -1,0 +1,292 @@
+:host {
+  display: block;
+}
+
+.perfil-pagina {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.perfil-estado {
+  display: block;
+  padding: var(--space-8) var(--space-4);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.perfil-error {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  color: var(--color-danger);
+}
+
+.perfil-identidad {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.perfil-avatar {
+  width: 80px;
+  height: 80px;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.perfil-avatar-inicial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: 2rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.perfil-correo {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.perfil-tipo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+
+  .material-symbols-outlined {
+    font-size: 1rem;
+  }
+}
+
+/* Cliente Premium: etiqueta dorada y con brillo, para que se note que es una cuenta especial */
+.perfil-tipo-premium {
+  border: 1px solid var(--color-warning);
+  background: var(--color-warning);
+  color: var(--color-text);
+
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
+  }
+}
+
+/* Aviso de datos guardados con su ✕ para cerrarlo */
+.aviso-cerrable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cerrar-aviso {
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.perfil-formulario {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-6);
+  margin-top: var(--space-6);
+}
+
+.campo {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+
+  label {
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  input,
+  select {
+    width: 100%;
+    height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  [aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+}
+
+.error-campo {
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.ayuda-campo {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+/* Última fila del formulario: accesos a direcciones y métodos de pago a la izquierda y "Editar" (o Cancelar y
+   Guardar cambios) a la derecha, a la misma altura */
+.perfil-acciones {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+.perfil-enlaces,
+.perfil-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.perfil-botones {
+  margin-left: auto;
+}
+
+/* Separación entre el icono y el texto de los botones */
+.perfil-acciones .primary-button {
+  gap: var(--space-2);
+}
+
+/* Accesos desactivados mientras se editan los datos: apagados como un botón deshabilitado y sin oscurecerse al pasar
+   el ratón (el fondo anula el :hover de .primary-button) */
+.perfil-enlaces a[aria-disabled='true'] {
+  background: var(--color-primary);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 639px) {
+  .perfil-identidad {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .perfil-formulario {
+    grid-template-columns: 1fr;
+  }
+
+  .perfil-enlaces,
+  .perfil-botones {
+    width: 100%;
+  }
+
+  .perfil-enlaces a {
+    flex: 1 1 100%;
+  }
+
+  /* "Editar" (o Cancelar y Guardar cambios) también a lo ancho, como los accesos de encima */
+  .perfil-botones > * {
+    flex: 1 1 auto;
+  }
+  
+}.perfil-premium {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.perfil-premium-icono {
+  flex: 0 0 auto;
+  color: var(--color-accent-dark);
+  font-size: 2rem;
+  font-variation-settings: 'FILL' 1;
+}
+
+.perfil-premium-texto {
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+}
+
+// HU-36: zona de baja de la cuenta, separada del formulario y marcada en rojo
+.perfil-baja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+  padding: var(--space-5);
+  border: 1px solid var(--color-danger);
+  border-radius: 8px;
+
+  h3 {
+    margin: 0;
+    color: var(--color-danger);
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+  }
+}
+
+.boton-baja {
+  gap: var(--space-2);
+}
+
+.confirmacion-baja {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-weight: 600;
+
+  input {
+    margin-top: 3px;
+    accent-color: var(--color-danger);
+  }
+}
+
+/* Campos bloqueados (va después de .confirmacion-baja input por el orden de especificidad) */
+.campo input:disabled,
+.campo select:disabled {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  cursor: default;
+  -webkit-text-fill-color: var(--color-text);
+}

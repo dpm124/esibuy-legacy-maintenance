@@ -1,0 +1,152 @@
+<!-- HU-04 · Mis direcciones. La lógica (qué se muestra y qué hace cada botón) está en direcciones.component.ts -->
+
+<!-- Vuelta a "Mi perfil", desde donde se entra a esta página (la cabecera enseña también "Inicio / Mi perfil / …") -->
+<a class="enlace-volver" routerLink="/perfil">
+  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+  Volver a mi perfil
+</a>
+
+<!-- Cabecera de la página: título a la izquierda; contador y botón "Añadir dirección" a la derecha -->
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Mi perfil</p>
+    <h1>Mis direcciones</h1>
+    <p class="page-description">Tus direcciones de envío guardadas. Podrás elegir una de ellas al hacer un pedido.</p>
+  </div>
+  <div class="acciones-cabecera">
+    <!-- El contador solo aparece cuando ya hay direcciones -->
+    @if (estado() === 'cargada' && direcciones().length > 0) {
+      <span class="result-count">{{ textoContador() }}</span>
+    }
+    <!-- Acceso a añadir (condición de la HU-04). HU-05: abre la ventana con el formulario -->
+    <button type="button" class="primary-button boton-anadir" (click)="anadirDireccion()">
+      <span class="material-symbols-outlined" aria-hidden="true">add_location_alt</span>
+      Añadir dirección
+    </button>
+  </div>
+</div>
+
+<!-- Aviso de dirección guardada, modificada o eliminada (verde) o de un error al eliminarla (rojo).
+     <output> hace que los lectores de pantalla lo lean al aparecer -->
+@if (aviso()) {
+  <output
+    class="aviso aviso-cerrable"
+    [class.aviso-info]="tipoAviso() === 'info'"
+    [class.aviso-exito]="tipoAviso() === 'exito'"
+    [class.aviso-error]="tipoAviso() === 'error'"
+  >
+    <span>{{ aviso() }}</span>
+    <button type="button" class="cerrar-aviso" aria-label="Ocultar aviso" (click)="ocultarAviso()">✕</button>
+  </output>
+}
+
+<!-- Lo que se ve depende del estado de la carga: cargando, error o ya cargada (con o sin direcciones) -->
+@switch (estado()) {
+  @case ('cargando') {
+    <!-- Mientras llegan los datos: tres huecos grises (solo visuales) y un texto oculto para lectores de pantalla -->
+    <output class="visually-hidden">Cargando tus direcciones…</output>
+    <ul class="lista-direcciones" aria-hidden="true">
+      @for (hueco of [1, 2, 3]; track hueco) {
+        <li class="tarjeta-direccion tarjeta-cargando"></li>
+      }
+    </ul>
+  }
+  @case ('error') {
+    <!-- Error al cargar: mensaje y, salvo que sea falta de permisos, botón para volver a intentarlo -->
+    <section class="panel-section estado-pagina" aria-labelledby="titulo-error">
+      <span class="material-symbols-outlined icono-estado" aria-hidden="true">error</span>
+      <h2 id="titulo-error">No hemos podido mostrar tus direcciones</h2>
+      <p class="aviso aviso-error" role="alert">{{ mensajeError() }}</p>
+      @if (puedeReintentar()) {
+        <button type="button" class="secondary-button boton-reintentar" (click)="cargarDirecciones()">Reintentar</button>
+      }
+    </section>
+  }
+  @default {
+    @if (direcciones().length === 0) {
+      <!-- Cliente sin direcciones: se le explica qué hacer -->
+      <section class="panel-section estado-pagina" aria-labelledby="titulo-vacio">
+        <span class="material-symbols-outlined icono-estado" aria-hidden="true">location_off</span>
+        <h2 id="titulo-vacio">Todavía no tienes direcciones guardadas</h2>
+        <p class="page-description">Pulsa «Añadir dirección» para guardar la primera y usarla en tus pedidos.</p>
+      </section>
+    } @else {
+      <!-- Lista de direcciones: una tarjeta por dirección (el bucle for repite el bloque por cada una) -->
+      <ul class="lista-direcciones" aria-label="Direcciones guardadas">
+        @for (direccion of direcciones(); track direccion.id) {
+          <li class="tarjeta-direccion">
+            <div class="datos-direccion">
+              <span class="material-symbols-outlined icono-direccion" aria-hidden="true">location_on</span>
+              <div>
+                <p class="linea-calle">{{ direccion.calle }}, {{ direccion.numero }}</p>
+                <!-- El piso es opcional: la línea solo aparece si la dirección lo tiene -->
+                @if (direccion.pisoPuerta) {
+                  <p class="linea-piso">{{ direccion.pisoPuerta }}</p>
+                }
+                <p class="linea-localidad">{{ direccion.codigoPostal }} {{ direccion.ciudad }}</p>
+                <p class="linea-provincia">{{ direccion.provincia }}</p>
+              </div>
+            </div>
+            <!-- HU-08 y HU-09: una dirección de un pedido pagado que aún no ha llegado no se puede modificar ni eliminar.
+                 Se explica en la tarjeta (el id une el texto con los botones para los lectores de pantalla) -->
+            @if (direccion.enPedidoSinFinalizar) {
+              <p class="aviso-en-pedido" [id]="'en-pedido-' + direccion.id">
+                <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
+                Está en un pedido que aún no has recibido: podrás modificarla o eliminarla cuando llegue.
+              </p>
+            }
+            <!-- Acceso a modificar (HU-08) y eliminar (HU-09) desde el listado, como pide la HU-04 -->
+            <div class="acciones-direccion">
+              <button
+                type="button"
+                class="accion-direccion boton-modificar"
+                [disabled]="direccion.enPedidoSinFinalizar"
+                [attr.aria-label]="'Modificar la dirección ' + resumen(direccion)"
+                [attr.aria-describedby]="direccion.enPedidoSinFinalizar ? 'en-pedido-' + direccion.id : null"
+                (click)="modificarDireccion(direccion)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                Modificar
+              </button>
+              <button
+                type="button"
+                class="accion-direccion accion-peligro boton-eliminar"
+                [disabled]="direccion.enPedidoSinFinalizar"
+                [attr.aria-label]="'Eliminar la dirección ' + resumen(direccion)"
+                [attr.aria-describedby]="direccion.enPedidoSinFinalizar ? 'en-pedido-' + direccion.id : null"
+                (click)="eliminarDireccion(direccion)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                Eliminar
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+}
+
+<!-- HU-05 y HU-08: ventana "Añadir dirección" o "Modificar dirección" (si recibe la dirección que se modifica).
+     Solo existe mientras está abierta (al cerrarse se borra lo escrito) -->
+@if (formularioAbierto()) {
+  <app-formulario-direccion
+    [direccion]="direccionEnEdicion()"
+    (cerrar)="cerrarFormulario()"
+    (direccionCreada)="direccionAnadida($event)"
+    (direccionModificada)="direccionModificada($event)"
+  />
+}
+
+<!-- HU-09: confirmación antes de eliminar (diálogo común del equipo, con el botón en rojo) -->
+@if (direccionAEliminar(); as direccion) {
+  <app-dialogo-confirmacion
+    titulo="Eliminar dirección"
+    [mensaje]="preguntaEliminar(direccion)"
+    textoConfirmar="Sí, eliminar"
+    [peligroso]="true"
+    [ocupado]="eliminando()"
+    (confirmar)="confirmarEliminacion()"
+    (cancelar)="cancelarEliminacion()"
+  />
+}

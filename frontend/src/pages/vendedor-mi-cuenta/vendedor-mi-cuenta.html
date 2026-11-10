@@ -1,0 +1,58 @@
+
+<section class="cuenta-vendedor">
+  <app-enlace-volver />
+
+  <header class="cuenta-cabecera">
+    <p class="eyebrow">Mi cuenta</p>
+    <h1>Gestionar mi cuenta</h1>
+    <p>Administra tu cuenta de vendedor en ESIBuy.</p>
+  </header>
+
+  <div class="panel-section">
+    <h2>Eliminar mi cuenta</h2>
+
+    <p>
+      Puedes solicitar la baja definitiva de tu cuenta de vendedor.
+      Se eliminarán tus datos personales y los productos publicados.
+    </p>
+
+    <p>
+      Los pedidos históricos se conservarán. Si tienes pedidos
+      pendientes de gestionar, no podrás completar la baja.
+    </p>
+
+    @if (mensajeError()) {
+      <p class="aviso aviso-error" role="alert">
+        {{ mensajeError() }}
+      </p>
+    }
+
+    <button
+      type="button"
+      class="boton-eliminar"
+      [disabled]="procesando()"
+      (click)="solicitarBaja()">
+      {{ procesando() ? 'Eliminando cuenta...' : 'Eliminar mi cuenta' }}
+    </button>
+  </div>
+</section>
+
+@if (fase() === 'primer-aviso') {
+  <app-dialogo-confirmacion
+    titulo="Primer aviso: eliminación de cuenta"
+    mensaje="Se eliminarán definitivamente tu cuenta de vendedor, tus datos personales y todos tus productos. Esta operación es irreversible."
+    textoConfirmar="Entiendo las consecuencias"
+    (confirmar)="continuarBaja()"
+    (cancelar)="cancelarBaja()"
+  />
+}
+
+@if (fase() === 'segundo-aviso') {
+  <app-dialogo-confirmacion
+    titulo="Segundo aviso: confirmación definitiva"
+    mensaje="¿Confirmas que deseas eliminar permanentemente tu cuenta? No podrás volver a acceder a ella. Si tienes pedidos pendientes, la baja será rechazada."
+    textoConfirmar="Sí, eliminar definitivamente"
+    (confirmar)="confirmarBaja()"
+    (cancelar)="cancelarBaja()"
+  />
+}

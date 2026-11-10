@@ -1,0 +1,104 @@
+<!-- Menú de la cuenta de la cabecera. La lógica (abrir, cerrar, opciones) está en menu-cuenta.component.ts -->
+<div class="menu-cuenta" #contenedor>
+  <button
+    #boton
+    type="button"
+    class="boton-cuenta"
+    aria-controls="panel-cuenta"
+    [attr.aria-expanded]="abierto()"
+    [attr.aria-label]="'Menú de la cuenta de ' + usuario().nombre + ' (' + nombresRol[usuario().rol] + ')'"
+    (click)="alternar()"
+  >
+    @if (imagenVisible(); as imagen) {
+      <img
+        class="inicial inicial-foto"
+        [src]="urlImagen(imagen)"
+        alt=""
+        (error)="alFallarImagen()"
+      />
+    } @else {
+      <span class="inicial" aria-hidden="true">
+        {{ usuario().nombre.charAt(0) }}
+      </span>
+    }
+
+    <span class="datos-usuario">
+      <strong>{{ usuario().nombre }}</strong>
+      <span class="rol">{{ nombresRol[usuario().rol] }}</span>
+    </span>
+    <span class="material-symbols-outlined flecha" aria-hidden="true">expand_more</span>
+  </button>
+
+  @if (abierto()) {
+    <div id="panel-cuenta" class="panel-cuenta">
+      <!-- Quién tiene la sesión abierta -->
+      <div class="panel-identidad">
+
+        @if (imagenVisible(); as imagen) {
+          <img
+            class="inicial inicial-grande inicial-foto"
+            [src]="urlImagen(imagen)"
+            alt=""
+            (error)="alFallarImagen()"
+          />
+        } @else {
+          <span class="inicial inicial-grande" aria-hidden="true">
+            {{ usuario().nombre.charAt(0) }}
+          </span>
+        }
+
+        <strong>{{ usuario().nombre }}</strong>
+        <span class="panel-correo">{{ usuario().email }}</span>
+        <span class="panel-rol">{{ nombresRol[usuario().rol] }}</span>
+      </div>
+      <!-- Opciones: el perfil y "Mis pedidos" son del cliente; "Pedidos por tramitar", del vendedor -->
+      <ul class="panel-opciones">
+        @if (usuario().rol === 'CLIENTE') {
+          <li>
+            <a class="opcion opcion-perfil" routerLink="/perfil" (click)="cerrar()">
+              <span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
+              Gestionar mi perfil
+            </a>
+          </li>
+          <li>
+            <a class="opcion opcion-pedidos" routerLink="/mis-pedidos" (click)="cerrar()">
+              <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+              Mis pedidos
+            </a>
+          </li>
+        }
+        @if (usuario().rol === 'VENDEDOR') {
+          <li>
+            <a
+              class="opcion opcion-perfil"
+              routerLink="/vendedor/mi-cuenta"
+              (click)="cerrar()">
+              <span class="material-symbols-outlined" aria-hidden="true">
+                manage_accounts
+              </span>
+              Gestionar mi cuenta
+            </a>
+          </li>
+          <li>
+            <a class="opcion opcion-pedidos" routerLink="/vendedor/pedidos" (click)="cerrar()">
+              <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+              Pedidos por tramitar
+            </a>
+          </li>
+          <li>
+            <a class="opcion opcion-historial" routerLink="/vendedor/pedidos/historial" (click)="cerrar()">
+              <span class="material-symbols-outlined" aria-hidden="true">history</span>
+              Historial de pedidos
+            </a>
+          </li>
+        }
+        <li>
+          <button type="button" class="opcion opcion-cerrar-sesion" (click)="elegirCerrarSesion()">
+            <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+            Cerrar sesión
+          </button>
+        </li>
+      </ul>
+    </div>
+  }
+</div>

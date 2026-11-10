@@ -1,0 +1,229 @@
+/*
+ * Estilos de "Mis métodos de pago" (HU-10). Siguen los de "Mis direcciones" (HU-04) para que las dos páginas
+ * del perfil se vean iguales. Los colores y espacios salen de las variables comunes (styles/styles.scss).
+ */
+
+/* ---- Enlace "Volver a mi perfil", encima del título (mismo estilo que "Volver al detalle del producto") ---- */
+.enlace-volver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-primary-dark);
+    text-decoration: underline;
+  }
+}
+
+/* ---- Cabecera de la página: contador + botón "Añadir método de pago" ---- */
+.acciones-cabecera {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.boton-anadir {
+  gap: var(--space-2);
+}
+
+/* ---- Aviso de arriba con su botón ✕ a la derecha. El verde (aviso-exito, HU-11) es el común del equipo ---- */
+.aviso-cerrable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.aviso-info {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+
+.cerrar-aviso {
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ---- Lista de tarjetas: tantas columnas como quepan (mínimo 280 px), sin media queries ---- */
+.lista-metodos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjeta-metodo {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.tarjeta-cargando {
+  min-height: 184px;
+  border-color: var(--color-surface-muted);
+  background: var(--color-surface-muted);
+  animation: parpadeo 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes parpadeo {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta-cargando {
+    animation: none;
+  }
+}
+
+/* ---- Logo + nombre del tipo + dato oculto ---- */
+.cabecera-metodo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+/* Caja fija para el logo: así todas las tarjetas se alinean aunque cada logo tenga otra forma */
+.logo-metodo {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #FFFFFF;
+
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+}
+
+.icono-metodo {
+  color: var(--color-primary);
+}
+
+.nombre-metodo {
+  font-weight: 700;
+}
+
+/* Las cifras se separan un poco para que "•••• 4242" se lea bien */
+.detalle-metodo {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* Titular y caducidad: etiqueta pequeña encima del dato */
+.datos-metodo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+/* ---- Botones "Modificar" y "Eliminar" de cada tarjeta ---- */
+.acciones-metodo {
+  display: flex;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.accion-metodo {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-primary);
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--color-border);
+    background: var(--color-primary-soft);
+  }
+}
+
+.accion-peligro {
+  color: var(--color-danger);
+
+  &:hover {
+    background: #FBE7EA;
+  }
+}
+
+/* ---- Estados de error y de lista vacía ---- */
+.estado-pagina {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-12) var(--space-6);
+  text-align: center;
+
+  .aviso {
+    margin: 0;
+  }
+}
+
+.icono-estado {
+  color: var(--color-primary);
+  font-size: 2.5rem;
+}
+
+/* ---- Móvil (hasta 639 px): botón a lo ancho y tarjetas con menos relleno ---- */
+@media (max-width: 639px) {
+  .acciones-cabecera {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .result-count {
+    align-self: flex-start;
+  }
+
+  .tarjeta-metodo {
+    padding: var(--space-4);
+  }
+}

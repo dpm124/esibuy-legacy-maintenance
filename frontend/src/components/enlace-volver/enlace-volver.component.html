@@ -1,0 +1,9 @@
+<a
+  class="enlace-volver"
+  [routerLink]="desactivado() ? null : ruta()"
+  [attr.aria-disabled]="desactivado() || null"
+  [attr.title]="desactivado() ? 'Guarda o cancela los cambios para salir de esta página' : null"
+>
+  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+  {{ texto() }}
+</a>

@@ -1,0 +1,532 @@
+<div class="pagina">
+  <main class="contenido">
+    <section class="formulario" aria-labelledby="titulo-inicio-sesion">
+        <div class="formulario__encabezado">
+          @if (!procesoMfa) {
+            <p class="formulario__sobrelinea">Bienvenido de nuevo</p>
+            <h1 id="titulo-inicio-sesion">Iniciar sesión</h1>
+            <p class="formulario__descripcion">
+              Introduce tus datos para acceder a tu cuenta de ESIBuy.
+            </p>
+          } @else if (procesoMfa.estado === 'SEGUNDO_FACTOR_PENDIENTE') {
+            <p class="formulario__sobrelinea">Seguridad de tu cuenta</p>
+            <h1 id="titulo-inicio-sesion">Verificación en dos pasos</h1>
+            <p class="formulario__descripcion">
+              Introduce el código de 6 dígitos generado por tu aplicación
+              de autenticación.
+            </p>
+          } @else if (procesoMfa.estado === 'TERCER_FACTOR_PENDIENTE') {
+            <p class="formulario__sobrelinea">Seguridad de tu cuenta</p>
+            <h1 id="titulo-inicio-sesion">Verificar correo electrónico</h1>
+            <p class="formulario__descripcion">
+              Hemos enviado un código de 6 dígitos a tu correo
+              electrónico. Introdúcelo para continuar.
+            </p>
+          } @else if (
+              procesoMfa.estado === 'CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE'
+            ) {
+              <p class="formulario__sobrelinea">Seguridad de tu cuenta</p>
+
+              @if (!codigoCorreoSolicitado) {
+                <h1 id="titulo-inicio-sesion">Confirma tu correo electrónico</h1>
+                <p class="formulario__descripcion">
+                  Antes de configurar tu autenticador, necesitamos verificar
+                  tu dirección de correo electrónico.
+                </p>
+              } @else {
+                <h1 id="titulo-inicio-sesion">Verifica tu correo</h1>
+                <p class="formulario__descripcion">
+                  Hemos enviado un código de 6 dígitos a tu correo
+                  electrónico. Introdúcelo para continuar.
+                </p>
+              }
+          
+          } @else if (procesoMfa.estado === 'CONFIGURACION_TOTP_PENDIENTE') {
+            <p class="formulario__sobrelinea">Seguridad de tu cuenta</p>
+
+            @if (!codigoQrTotp) {
+              <h1 id="titulo-inicio-sesion">Configura tu autenticador</h1>
+              <p class="formulario__descripcion">
+                Protege tu cuenta vinculando una aplicación de
+                autenticación para verificar tus futuros inicios de sesión.
+              </p>
+            } @else {
+              <h1 id="titulo-inicio-sesion">Vincula tu autenticador</h1>
+              <p class="formulario__descripcion">
+                Escanea el código QR con tu aplicación de autenticación
+                e introduce el código de 6 dígitos para completar la configuración.
+              </p>
+            }
+          } @else {
+            <p class="formulario__sobrelinea">Seguridad de tu cuenta</p>
+            <h1 id="titulo-inicio-sesion">Verificar identidad</h1>
+            <p class="formulario__descripcion">
+              Completa los pasos de verificación para acceder a ESIBuy.
+            </p>
+          }
+        </div>
+      @if (!procesoMfa) {
+      <form #formulario="ngForm" (ngSubmit)="iniciarSesion(formulario)" novalidate>
+        <div class="campo">
+          <label for="correo">Correo electrónico</label>
+          <input
+            #correoControl="ngModel"
+            id="correo"
+            name="correo"
+            type="email"
+            autocomplete="username"
+            placeholder="nombre@ejemplo.com"
+            [(ngModel)]="correo"
+            required
+            email
+            [attr.aria-invalid]="correoControl.invalid && (correoControl.touched || enviado)"
+            [attr.aria-describedby]="correoControl.invalid && (correoControl.touched || enviado) ? 'correo-error' : null"
+          >
+          @if (correoControl.invalid && (correoControl.touched || enviado)) {
+            <p class="campo__error" id="correo-error">
+              @if (correoControl.errors?.['required']) {
+                Escribe tu correo electrónico.
+              } @else {
+                Introduce un correo electrónico válido.
+              }
+            </p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="contrasena">Contraseña</label>
+          <div class="campo-control-contrasena">
+            @if (mostrarContrasena) {
+              <input
+                id="contrasena"
+                name="contrasena"
+                type="text"
+                autocomplete="current-password"
+                placeholder="Introduce tu contraseña"
+                [(ngModel)]="contrasena"
+                required
+                [attr.aria-invalid]="contrasenaInvalida(formulario)"
+                [attr.aria-describedby]="contrasenaInvalida(formulario) ? 'contrasena-error' : null"
+              >
+            } @else {
+              <input
+                id="contrasena"
+                name="contrasena"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Introduce tu contraseña"
+                [(ngModel)]="contrasena"
+                required
+                [attr.aria-invalid]="contrasenaInvalida(formulario)"
+                [attr.aria-describedby]="contrasenaInvalida(formulario) ? 'contrasena-error' : null"
+              >
+            }
+            <button
+              class="boton-visibilidad"
+              type="button"
+              [attr.aria-label]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              [attr.aria-pressed]="mostrarContrasena"
+              aria-controls="contrasena"
+              (click)="alternarVisibilidadContrasena()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">{{ mostrarContrasena ? 'visibility_off' : 'visibility' }}</span>
+            </button>
+          </div>
+          @if (contrasenaInvalida(formulario)) {
+            <p class="campo__error" id="contrasena-error">Escribe tu contraseña.</p>
+          }
+        </div>
+        
+        <p class="formulario__nota formulario__nota--secundaria">
+          <a class="enlace" routerLink="/recuperar-contrasena">
+            ¿Has olvidado tu contraseña?
+          </a>
+        </p>
+
+        @if (mensajeError) {
+          <p class="aviso aviso--error" role="alert">{{ mensajeError }}</p>
+        }
+
+        <button class="boton" type="submit" [disabled]="cargando">
+          @if (cargando) {
+            <span class="indicador-carga" aria-hidden="true"></span>
+            Verificando credenciales…
+          } @else {
+            Iniciar sesión
+          }
+        </button>
+      </form>
+      
+      } @else {
+
+        @if (procesoMfa.estado ===
+            'CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE') {
+
+          @if (!codigoCorreoSolicitado) {
+
+            <button
+              class="boton"
+              type="button"
+              [disabled]="cargando"
+              (click)="solicitarCorreoInicial()"
+            >
+              @if (cargando) {
+                Enviando código…
+              } @else {
+                Enviar código de verificación
+              }
+            </button>
+
+          } @else {
+
+            <form (ngSubmit)="confirmarCorreoInicial()">
+
+              <div class="campo">
+                <label for="codigo-correo">
+                  Código recibido por correo
+                </label>
+
+                <input
+                  class="codigo-verificacion"
+                  id="codigo-correo"
+                  name="codigoCorreo"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  placeholder="000000"
+                  [(ngModel)]="codigoCorreo"
+                  required
+                >
+              </div>
+
+              @if (mensajeErrorCodigo) {
+                <p class="aviso aviso--error" role="alert">
+                  {{ mensajeErrorCodigo }}
+                </p>
+              }
+
+              <button
+                class="boton"
+                type="submit"
+                [disabled]="cargando || !codigoCorreoValido"
+              >
+                @if (cargando) {
+                  Verificando…
+                } @else {
+                  Verificar código
+                }
+              </button>
+
+            </form>
+          }
+
+        } @else if (
+          procesoMfa.estado === 'CONFIGURACION_TOTP_PENDIENTE'
+        ) {
+
+          @if (!codigoQrTotp) {
+
+            <button
+              class="boton"
+              type="button"
+              [disabled]="cargando"
+              (click)="prepararTotp()"
+            >
+              @if (cargando) {
+                Preparando autenticador…
+              } @else {
+                Configurar autenticador
+              }
+            </button>
+
+          } @else {
+
+            <p class="totp-instrucciones">
+              Abre tu aplicación de autenticación, añade una cuenta
+              y escanea el siguiente código QR.
+            </p>
+
+            <div class="totp-qr">
+              <img
+                [src]="codigoQrTotp"
+                alt="Código QR para vincular Google Authenticator"
+                width="240"
+                height="240"
+              >
+            </div>
+
+            @if (claveManualTotp) {
+              <div class="totp-manual">
+                <p class="formulario__nota">
+                  ¿No puedes escanear el QR? Introduce esta clave
+                  manualmente en tu aplicación:
+                </p>
+
+                <code class="totp-clave">{{ claveManualTotp }}</code>
+              </div>
+            }
+
+            <form (ngSubmit)="confirmarTotp()">
+              <div class="campo">
+                <label for="codigo-totp">
+                  Código del autenticador
+                </label>
+
+                <input
+                  class="codigo-verificacion"
+                  id="codigo-totp"
+                  name="codigoTotp"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  pattern="[0-9]{6}"
+                  placeholder="000000"
+                  [(ngModel)]="codigoTotp"
+                  required
+                >
+              </div>
+
+              @if (mensajeErrorCodigo) {
+                <p class="aviso aviso--error" role="alert">
+                  {{ mensajeErrorCodigo }}
+                </p>
+              }
+
+              <button
+                class="boton"
+                type="submit"
+                [disabled]="cargando || !codigoTotpValido"
+              >
+                @if (cargando) {
+                  Verificando código…
+                } @else {
+                  Activar autenticador
+                }
+              </button>
+            </form>
+          }
+
+        } @else if (
+          procesoMfa.estado === 'SEGUNDO_FACTOR_PENDIENTE'
+        ) {
+
+          <form (ngSubmit)="verificarSegundoFactor()">
+
+            <div class="campo">
+              <label for="codigo-segundo-factor">
+                Código del autenticador
+              </label>
+
+              <input
+                class="codigo-verificacion"
+                id="codigo-segundo-factor"
+                name="codigoSegundoFactor"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                placeholder="000000"
+                [(ngModel)]="codigoTotp"
+                [attr.aria-invalid]="mensajeErrorCodigo ? 'true' : null"
+                [attr.aria-describedby]="mensajeErrorCodigo ? 'error-segundo-factor' : null"
+                required
+              >
+            </div>
+
+            <p class="codigo-verificacion__ayuda">
+              Consulta el código en Google Authenticator,
+              Microsoft Authenticator o tu aplicación habitual.
+            </p>
+
+            @if (mensajeErrorCodigo) {
+              <p class="aviso aviso--error" id="error-segundo-factor" role="alert">
+                {{ mensajeErrorCodigo }}
+              </p>
+            }
+
+            <button
+              class="boton"
+              type="submit"
+              [disabled]="cargando || !codigoTotpValido"
+            >
+              @if (cargando) {
+                Verificando código…
+              } @else {
+                Verificar código
+              }
+            </button>
+
+          </form>
+
+        } @else if (
+          procesoMfa.estado === 'SEGUNDO_FACTOR_VERIFICADO'
+        ) {
+        @if (mostrarReintentoTercerFactor) {
+
+          <p class="formulario__nota">
+            No se pudo enviar el código de verificación
+            adicional. Puedes reintentar el envío sin
+            introducir otra vez la contraseña ni el TOTP.
+          </p>
+
+          <button
+            class="boton"
+            type="button"
+            [disabled]="cargando"
+            (click)="reintentarEnvioTercerFactor()"
+          >
+            @if (cargando) {
+              Reintentando envío…
+            } @else {
+              Reintentar envío del código
+            }
+          </button>
+
+        } @else if (!listoParaFinalizar) {
+
+          <p class="formulario__nota">
+            Has verificado correctamente tu autenticador.
+            Vamos a comprobar si necesitas un factor adicional.
+          </p>
+
+          <button
+            class="boton"
+            type="button"
+            [disabled]="cargando"
+            (click)="continuarMfa()"
+          >
+            @if (cargando) {
+              Comprobando seguridad…
+            } @else {
+              Continuar autenticación
+            }
+          </button>
+
+        } @else {
+
+          <p class="formulario__nota">
+            Todos los factores de autenticación requeridos
+            están verificados.
+          </p>
+
+          <button
+            class="boton"
+            type="button"
+            [disabled]="cargando"
+            (click)="finalizarMfa()"
+          >
+            @if (cargando) {
+              Finalizando autenticación…
+            } @else {
+              Acceder a ESIBuy
+            }
+          </button>
+
+        }
+
+
+          @if (mensajeErrorCodigo) {
+            <p class="aviso aviso--error" role="alert">
+              {{ mensajeErrorCodigo }}
+            </p>
+          }
+        
+        } @else if (
+          procesoMfa.estado === 'TERCER_FACTOR_PENDIENTE'
+        ) {
+
+          <form (ngSubmit)="confirmarTercerFactor()">
+            <div class="campo">
+              <label for="codigo-tercer-factor">
+                Código de verificación del correo
+              </label>
+
+              <input
+                class="codigo-verificacion"
+                id="codigo-tercer-factor"
+                name="codigoTercerFactor"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                placeholder="000000"
+                [(ngModel)]="codigoTercerFactor"
+                required
+              >
+            </div>
+
+            @if (mensajeErrorCodigo) {
+              <p class="aviso aviso--error" role="alert">
+                {{ mensajeErrorCodigo }}
+              </p>
+            }
+
+            <button
+              class="boton"
+              type="submit"
+              [disabled]="cargando || !codigoTercerFactorValido"
+            >
+              @if (cargando) {
+                Verificando código…
+              } @else {
+                Verificar código
+              }
+            </button>
+          </form>
+
+        } @else if (
+          procesoMfa.estado === 'TERCER_FACTOR_VERIFICADO'
+        ) {
+
+          <p class="formulario__nota">
+            Has completado correctamente todos los factores
+            de autenticación requeridos.
+          </p>
+
+          <button
+            class="boton"
+            type="button"
+            [disabled]="cargando"
+            (click)="finalizarMfa()"
+          >
+            @if (cargando) {
+              Finalizando autenticación…
+            } @else {
+              Acceder a ESIBuy
+            }
+          </button>
+
+          @if (mensajeErrorCodigo) {
+            <p class="aviso aviso--error" role="alert">
+              {{ mensajeErrorCodigo }}
+            </p>
+          }
+
+        }
+
+        <button
+          class="boton-volver"
+          type="button"
+          [disabled]="cargando"
+          (click)="reiniciarInicioMfa()"
+        >
+          ← Volver al inicio de sesión
+        </button>
+
+      }
+
+      @if (!procesoMfa) {
+        <p class="formulario__nota">
+          ¿Todavía no tienes cuenta? <a class="enlace" routerLink="/registro">Regístrate</a>
+        </p>
+        <p class="formulario__nota formulario__nota--secundaria">
+          <a class="enlace" routerLink="/">Volver al inicio</a>
+        </p>
+      }
+    </section>
+  </main>
+</div>

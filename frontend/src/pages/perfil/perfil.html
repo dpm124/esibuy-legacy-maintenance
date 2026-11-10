@@ -1,0 +1,301 @@
+<section class="perfil-pagina" aria-labelledby="titulo-perfil">
+  <app-enlace-volver [desactivado]="editando()" />
+
+  <header class="perfil-cabecera">
+    <p class="eyebrow">Mi cuenta</p>
+    <h1 id="titulo-perfil">Mi perfil</h1>
+    <p class="page-description">Consulta y actualiza tus datos personales.</p>
+  </header>
+
+  @if (cargando()) {
+    <output class="perfil-estado">Cargando tu perfil...</output>
+  } @else if (mensajeError(); as mensaje) {
+    <div class="perfil-estado perfil-error" role="alert">
+      <p>{{ mensaje }}</p>
+      <button class="secondary-button" type="button" (click)="cargarPerfil()">Reintentar</button>
+    </div>
+  } @else if (perfil(); as datos) {
+    <div class="panel-section perfil-tarjeta">
+      <div class="perfil-identidad">
+        @if (datos.imagen) {
+          <img
+            class="perfil-avatar"
+            [src]="urlImagen(datos.imagen)"
+            [alt]="'Foto de perfil de ' + datos.nombre"
+          />
+        } @else {
+          <span class="perfil-avatar perfil-avatar-inicial" aria-hidden="true">{{
+            datos.nombre.charAt(0)
+          }}</span>
+        }
+        <div>
+          <h2>{{ datos.nombre }} {{ datos.apellidos }}</h2>
+          <p class="perfil-correo">{{ datos.email }}</p>
+          <span class="perfil-tipo" [class.perfil-tipo-premium]="datos.tipoCliente === 'PREMIUM'">
+            <span class="material-symbols-outlined" aria-hidden="true">{{
+              datos.tipoCliente === 'PREMIUM' ? 'workspace_premium' : 'person'
+            }}</span>
+            Cliente {{ datos.tipoCliente === 'PREMIUM' ? 'Premium' : 'Normal' }}
+          </span>
+        </div>
+      </div>
+
+      @if (datos.tipoCliente === 'NORMAL' && !editando()) {
+        <aside class="perfil-premium" aria-labelledby="titulo-premium">
+          <span class="material-symbols-outlined perfil-premium-icono" aria-hidden="true">workspace_premium</span>
+          <div class="perfil-premium-texto">
+            <h3 id="titulo-premium">Hazte Premium</h3>
+            <p>
+              Disfruta de productos exclusivos y descuentos especiales para clientes Premium.
+              Pulsa «Editar» y hazte Premium.
+            </p>
+          </div>
+        </aside>
+      }
+
+      @if (mensajeExito()) {
+        <output class="aviso aviso-exito aviso-cerrable">
+          <span>{{ mensajeExito() }}</span>
+          <button type="button" class="cerrar-aviso" aria-label="Ocultar aviso" (click)="ocultarMensajeExito()">
+            ✕
+          </button>
+        </output>
+      }
+      @if (errorGuardado()) {
+        <p class="aviso aviso-error" role="alert">{{ errorGuardado() }}</p>
+      }
+
+      <form class="perfil-formulario" [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+        <div class="campo">
+          <label for="perfil-nombre">Nombre</label>
+          <input
+            id="perfil-nombre"
+            type="text"
+            formControlName="nombre"
+            maxlength="100"
+            autocomplete="given-name"
+            [attr.aria-invalid]="campoInvalido('nombre')"
+          />
+          @if (campoInvalido('nombre')) {
+            <p class="error-campo">El nombre solo puede contener letras y espacios.</p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="perfil-apellidos">Apellidos</label>
+          <input
+            id="perfil-apellidos"
+            type="text"
+            formControlName="apellidos"
+            maxlength="150"
+            autocomplete="family-name"
+            [attr.aria-invalid]="campoInvalido('apellidos')"
+          />
+          @if (campoInvalido('apellidos')) {
+            <p class="error-campo">
+              Los apellidos solo pueden contener letras, espacios y guiones.
+            </p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="perfil-email">Correo electrónico</label>
+          <input
+            id="perfil-email"
+            type="email"
+            [value]="datos.email"
+            disabled
+            aria-describedby="ayuda-email"
+          />
+          <p id="ayuda-email" class="ayuda-campo">El correo no se puede modificar.</p>
+        </div>
+
+        <div class="campo">
+          <label for="perfil-dni">DNI</label>
+          <input
+            id="perfil-dni"
+            type="text"
+            formControlName="dni"
+            maxlength="9"
+            [attr.aria-invalid]="campoInvalido('dni')"
+          />
+          @if (campoInvalido('dni')) {
+            <p class="error-campo">Introduce 8 números y una letra.</p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="perfil-telefono">Teléfono</label>
+          <input
+            id="perfil-telefono"
+            type="tel"
+            formControlName="telefono"
+            maxlength="9"
+            inputmode="numeric"
+            autocomplete="tel"
+            [attr.aria-invalid]="campoInvalido('telefono')"
+          />
+          @if (campoInvalido('telefono')) {
+            <p class="error-campo">El teléfono debe tener 9 dígitos.</p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="perfil-nacimiento">Fecha de nacimiento</label>
+          <input
+            id="perfil-nacimiento"
+            type="date"
+            formControlName="fechaNacimiento"
+            autocomplete="bday"
+            [attr.aria-invalid]="campoInvalido('fechaNacimiento')"
+          />
+          @if (campoInvalido('fechaNacimiento')) {
+            <p class="error-campo">Debes tener al menos 18 años.</p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="perfil-tipo">Tipo de cliente</label>
+          <select id="perfil-tipo" formControlName="tipoCliente">
+            <option value="NORMAL">Normal</option>
+            <option value="PREMIUM">Premium</option>
+          </select>
+        </div>
+
+        @if (datos.fechaRegistro) {
+          <div class="campo">
+            <label for="perfil-registro">Miembro desde</label>
+            <input
+              id="perfil-registro"
+              type="text"
+              [value]="datos.fechaRegistro | date: 'dd/MM/yyyy'"
+              disabled
+            />
+          </div>
+        }
+
+        <div class="perfil-acciones">
+          <!-- Accesos a las páginas de direcciones y de métodos de pago (HU-04/05 y HU-10/11): a la izquierda, en la
+               misma fila que "Editar" y con su mismo estilo (iconos en blanco). La página es solo de clientes.
+               Mientras se editan los datos se desactivan, para no salir sin Guardar o Cancelar: con la ruta a null
+               el enlace se queda sin href (no navega ni recibe el foco) y aria-disabled avisa a los lectores de pantalla -->
+          <nav class="perfil-enlaces" aria-label="Más opciones de tu cuenta">
+            <a
+              class="primary-button enlace-direcciones"
+              [routerLink]="editando() ? null : '/perfil/direcciones'"
+              [attr.aria-disabled]="editando() || null"
+              [attr.title]="editando() ? 'Guarda o cancela los cambios para salir del perfil' : null"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+              Mis direcciones
+            </a>
+            <a
+              class="primary-button enlace-metodos-pago"
+              [routerLink]="editando() ? null : '/perfil/metodos-pago'"
+              [attr.aria-disabled]="editando() || null"
+              [attr.title]="editando() ? 'Guarda o cancela los cambios para salir del perfil' : null"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">credit_card</span>
+              Mis métodos de pago
+            </a>
+            <a
+              class="primary-button enlace-pedidos"
+              [routerLink]="editando() ? null : '/mis-pedidos'"
+              [attr.aria-disabled]="editando() || null"
+              [attr.title]="editando() ? 'Guarda o cancela los cambios para salir del perfil' : null"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+              Mis pedidos
+            </a>
+          </nav>
+
+          <div class="perfil-botones">
+            @if (editando()) {
+              <button
+                type="button"
+                class="secondary-button boton-cancelar"
+                [disabled]="guardando()"
+                (click)="cancelarEdicion()"
+              >
+                Cancelar
+              </button>
+              <button type="submit" class="primary-button boton-guardar" [disabled]="guardando()">
+                {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+              </button>
+            } @else {
+              <button type="button" class="primary-button boton-modificar" (click)="iniciarEdicion()">
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                Editar
+              </button>
+            }
+          </div>
+        </div>
+      </form>
+
+      <!-- HU-36: baja de la cuenta. Oculta mientras se editan los datos, para no mezclar las dos acciones -->
+      @if (!editando()) {
+        @if (errorBaja()) {
+          <p class="aviso aviso-error" role="alert">{{ errorBaja() }}</p>
+        }
+        <section class="perfil-baja" aria-labelledby="titulo-baja">
+          <div class="perfil-baja-texto">
+            <h3 id="titulo-baja">Dar de baja mi cuenta</h3>
+            <p>Elimina tu cuenta y tus datos personales de ESIBuy. Esta acción no se puede deshacer.</p>
+          </div>
+          <button
+            type="button"
+            class="danger-button boton-baja"
+            [disabled]="eliminandoCuenta()"
+            (click)="solicitarBaja()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">person_remove</span>
+            Dar de baja mi cuenta
+          </button>
+        </section>
+      }
+    </div>
+  }
+</section>
+
+@if (cambioTipoPendiente()) {
+  <app-dialogo-confirmacion
+    titulo="Cambiar el tipo de cliente"
+    [mensaje]="mensajeAvisoTipo()"
+    textoConfirmar="Sí, cambiar"
+    (confirmar)="confirmarCambioTipo()"
+    (cancelar)="cancelarCambioTipo()"
+  />
+}
+
+@if (faseBaja() === 'primer-aviso') {
+  <app-dialogo-confirmacion
+    titulo="Dar de baja tu cuenta"
+    mensaje="Vas a eliminar tu cuenta de ESIBuy. Se borrarán tus datos personales, tus direcciones, tus métodos de pago, tu cesta, tus favoritos y tus listas. Esta acción no se puede deshacer."
+    textoConfirmar="Continuar"
+    [peligroso]="true"
+    (confirmar)="continuarBaja()"
+    (cancelar)="cancelarBaja()"
+  />
+}
+
+@if (faseBaja() === 'segundo-aviso') {
+  <app-dialogo-confirmacion
+    titulo="¿Seguro que quieres eliminar tu cuenta?"
+    mensaje="Los pedidos que ya has realizado se conservarán sin tus datos para el histórico de las tiendas, pero ya no podrás consultarlos. Tampoco podrás volver a iniciar sesión con esta cuenta."
+    [textoConfirmar]="eliminandoCuenta() ? 'Eliminando…' : 'Eliminar mi cuenta'"
+    [peligroso]="true"
+    [ocupado]="eliminandoCuenta() || !bajaEntendida()"
+    (confirmar)="confirmarBaja()"
+    (cancelar)="cancelarBaja()"
+  >
+    <label class="confirmacion-baja">
+      <input
+        type="checkbox"
+        [checked]="bajaEntendida()"
+        [disabled]="eliminandoCuenta()"
+        (change)="marcarBajaEntendida($event)"
+      />
+      Entiendo que la baja es definitiva y quiero eliminar mi cuenta.
+    </label>
+  </app-dialogo-confirmacion>
+}

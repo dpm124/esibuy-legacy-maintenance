@@ -1,0 +1,159 @@
+<!-- HU-10 · Mis métodos de pago. La lógica (qué se muestra y qué hace cada botón) está en metodos-pago.component.ts -->
+
+<!-- Vuelta a "Mi perfil", desde donde se entra a esta página (la cabecera enseña también "Inicio / Mi perfil / …") -->
+<a class="enlace-volver" routerLink="/perfil">
+  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+  Volver a mi perfil
+</a>
+
+<!-- Cabecera de la página: título a la izquierda; contador y botón "Añadir método de pago" a la derecha -->
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Mi perfil</p>
+    <h1>Mis métodos de pago</h1>
+    <p class="page-description">Tus formas de pago guardadas. Podrás elegir una de ellas al pagar un pedido.</p>
+  </div>
+  <div class="acciones-cabecera">
+    @if (estado() === 'cargada' && metodos().length > 0) {
+      <span class="result-count">{{ textoContador() }}</span>
+    }
+    <!-- Acceso a añadir (condición de la HU-10). HU-11: abre la ventana con el formulario -->
+    <button type="button" class="primary-button boton-anadir" (click)="anadirMetodoPago()">
+      <span class="material-symbols-outlined" aria-hidden="true">add_card</span>
+      Añadir método de pago
+    </button>
+  </div>
+</div>
+
+<!-- Aviso de método guardado (HU-11), modificado (HU-13) o eliminado (HU-14) en verde, o de un error al eliminarlo (rojo).
+     <output> hace que los lectores de pantalla lo lean al aparecer -->
+@if (aviso()) {
+  <output
+    class="aviso aviso-cerrable"
+    [class.aviso-info]="tipoAviso() === 'info'"
+    [class.aviso-exito]="tipoAviso() === 'exito'"
+    [class.aviso-error]="tipoAviso() === 'error'"
+  >
+    <span>{{ aviso() }}</span>
+    <button type="button" class="cerrar-aviso" aria-label="Ocultar aviso" (click)="ocultarAviso()">✕</button>
+  </output>
+}
+
+@switch (estado()) {
+  @case ('cargando') {
+    <!-- Mientras llegan los datos: huecos grises (solo visuales) y un texto oculto para lectores de pantalla -->
+    <output class="visually-hidden">Cargando tus métodos de pago…</output>
+    <ul class="lista-metodos" aria-hidden="true">
+      @for (hueco of [1, 2, 3]; track hueco) {
+        <li class="tarjeta-metodo tarjeta-cargando"></li>
+      }
+    </ul>
+  }
+  @case ('error') {
+    <section class="panel-section estado-pagina" aria-labelledby="titulo-error">
+      <span class="material-symbols-outlined icono-estado" aria-hidden="true">error</span>
+      <h2 id="titulo-error">No hemos podido mostrar tus métodos de pago</h2>
+      <p class="aviso aviso-error" role="alert">{{ mensajeError() }}</p>
+      @if (puedeReintentar()) {
+        <button type="button" class="secondary-button boton-reintentar" (click)="cargarMetodosPago()">Reintentar</button>
+      }
+    </section>
+  }
+  @default {
+    @if (metodos().length === 0) {
+      <!-- Cliente sin métodos de pago: mensaje informativo (condición de la HU-10) -->
+      <section class="panel-section estado-pagina" aria-labelledby="titulo-vacio">
+        <span class="material-symbols-outlined icono-estado" aria-hidden="true">credit_card_off</span>
+        <h2 id="titulo-vacio">Todavía no tienes métodos de pago guardados</h2>
+        <p class="page-description">Pulsa «Añadir método de pago» para guardar el primero y usarlo al pagar tus pedidos.</p>
+      </section>
+    } @else {
+      <ul class="lista-metodos" aria-label="Métodos de pago guardados">
+        @for (metodo of metodos(); track metodo.id) {
+          <li class="tarjeta-metodo">
+            <div class="cabecera-metodo">
+              <!-- Logo del tipo. Si su imagen no carga, se enseña el icono de su familia.
+                   alt vacío: el nombre del tipo ya está escrito al lado y así no se lee dos veces -->
+              <span class="logo-metodo">
+                @if (tieneLogo(metodo)) {
+                  <img [src]="urlLogo(metodo)" alt="" (error)="logoNoDisponible(metodo)" />
+                } @else {
+                  <span class="material-symbols-outlined icono-metodo" aria-hidden="true">{{ iconoDe(metodo) }}</span>
+                }
+              </span>
+              <div>
+                <p class="nombre-metodo">{{ metodo.tipo }}</p>
+                <!-- El dato ya viene oculto desde el backend: aquí nunca llega el número entero -->
+                @if (metodo.detalle) {
+                  <p class="detalle-metodo">{{ metodo.detalle }}</p>
+                }
+              </div>
+            </div>
+            <!-- Titular y caducidad solo si el método los tiene (tarjetas y cuentas) -->
+            @if (metodo.titular || metodo.caducidad) {
+              <dl class="datos-metodo">
+                @if (metodo.titular) {
+                  <div>
+                    <dt>Titular</dt>
+                    <dd class="titular-metodo">{{ metodo.titular }}</dd>
+                  </div>
+                }
+                @if (metodo.caducidad) {
+                  <div>
+                    <dt>Caduca</dt>
+                    <dd class="caducidad-metodo">{{ metodo.caducidad }}</dd>
+                  </div>
+                }
+              </dl>
+            }
+            <!-- Acceso a modificar (HU-13) y eliminar (HU-14) desde el listado, como pide la HU-10 -->
+            <div class="acciones-metodo">
+              <button
+                type="button"
+                class="accion-metodo boton-modificar"
+                [attr.aria-label]="'Modificar ' + resumen(metodo)"
+                (click)="modificarMetodoPago(metodo)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                Modificar
+              </button>
+              <button
+                type="button"
+                class="accion-metodo accion-peligro boton-eliminar"
+                [attr.aria-label]="'Eliminar ' + resumen(metodo)"
+                (click)="eliminarMetodoPago(metodo)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                Eliminar
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+}
+
+<!-- HU-11 y HU-13: ventana "Añadir método de pago" o "Modificar método de pago" (si recibe el método que se modifica).
+     Solo existe mientras está abierta (al cerrarse se borra lo escrito) -->
+@if (formularioAbierto()) {
+  <app-formulario-metodo-pago
+    [metodo]="metodoEnEdicion()"
+    (cerrar)="cerrarFormulario()"
+    (metodoPagoCreado)="metodoPagoAnadido($event)"
+    (metodoPagoModificado)="metodoPagoModificado($event)"
+  />
+}
+
+<!-- HU-14: confirmación antes de eliminar (diálogo común del equipo, con el botón en rojo) -->
+@if (metodoAEliminar(); as metodo) {
+  <app-dialogo-confirmacion
+    titulo="Eliminar método de pago"
+    [mensaje]="preguntaEliminar(metodo)"
+    textoConfirmar="Sí, eliminar"
+    [peligroso]="true"
+    [ocupado]="eliminando()"
+    (confirmar)="confirmarEliminacion()"
+    (cancelar)="cancelarEliminacion()"
+  />
+}

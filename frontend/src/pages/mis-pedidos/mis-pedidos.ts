@@ -1,0 +1,217 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { EnlaceVolverComponent } from '../../components/enlace-volver/enlace-volver.component';
+import { CestaService } from '../../services/tienda/cesta.service';
+import { PedidoRespuesta, PedidoService } from '../../services/tienda/pedido.service';
+import { contarArticulos, referenciaDePedido } from '../../utils/pedido.utils';
+
+type Pestana = 'curso' | 'historial';
+
+const ESTADO_SIN_PERMISOS = 403;
+const ESTADO_CONFLICTO = 409;
+const EN_PROCESO = 'EN_PROCESO';
+const PAGADO = 'PAGADO';
+const TRAMITADO = 'TRAMITADO';
+const FINALIZADO = 'FINALIZADO';
+const CANCELADO = 'CANCELADO';
+
+const ETIQUETAS_ESTADO: Record<string, string> = {
+  [EN_PROCESO]: 'En proceso',
+  [PAGADO]: 'Pagado',
+  [TRAMITADO]: 'Tramitado',
+  [FINALIZADO]: 'Finalizado',
+  [CANCELADO]: 'Cancelado',
+};
+
+@Component({
+  selector: 'app-mis-pedidos',
+  standalone: true,
+  imports: [CurrencyPipe, DatePipe, RouterLink, EnlaceVolverComponent],
+  templateUrl: './mis-pedidos.html',
+  styleUrl: './mis-pedidos.scss',
+})
+export class MisPedidos implements OnInit {
+
+  private readonly pedidoService = inject(PedidoService);
+  private readonly cestaService = inject(CestaService);
+  private readonly dialogo = viewChild<ElementRef<HTMLDialogElement>>('dialogoCancelar');
+
+  pedidos = signal<PedidoRespuesta[]>([]);
+  pestanaActiva = signal<Pestana>('curso');
+  cargando = signal(true);
+  cancelando = signal(false);
+  recepcionEnCursoId = signal<string | null>(null);
+  sinPermisos = signal(false);
+  mensajeError = signal<string | null>(null);
+  mensajeAviso = signal<string | null>(null);
+  mensajeExito = signal<string | null>(null);
+  pedidoPorCancelar = signal<PedidoRespuesta | null>(null);
+
+  enCurso = computed(() => this.pedidos().filter((pedido) => !this.estaEnHistorial(pedido)));
+
+  // Los pedidos del historial se ordenan por la fecha en que se cerraron, el más reciente primero
+  historial = computed(() =>
+    this.pedidos()
+      .filter((pedido) => this.estaEnHistorial(pedido))
+      .sort((a, b) => this.instanteDeCierre(b) - this.instanteDeCierre(a))
+  );
+
+  pedidosVisibles = computed(() => (this.pestanaActiva() === 'curso' ? this.enCurso() : this.historial()));
+
+  ngOnInit(): void {
+    this.cargarPedidos();
+  }
+
+  cargarPedidos(): void {
+    this.cargando.set(true);
+    this.sinPermisos.set(false);
+    this.mensajeError.set(null);
+
+    this.pedidoService.listarPedidos().subscribe({
+      next: (pedidos) => {
+        this.pedidos.set(pedidos);
+        this.cargando.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.sinPermisos.set(error.status === ESTADO_SIN_PERMISOS);
+        this.mensajeError.set('No se pudieron cargar tus pedidos.');
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  seleccionarPestana(pestana: Pestana): void {
+    this.pestanaActiva.set(pestana);
+  }
+
+  pedirConfirmacion(pedido: PedidoRespuesta): void {
+    this.pedidoPorCancelar.set(pedido);
+    this.dialogo()?.nativeElement.showModal();
+  }
+
+  cerrarDialogo(): void {
+    this.dialogo()?.nativeElement.close();
+  }
+
+  confirmarCancelacion(): void {
+    const pedido = this.pedidoPorCancelar();
+
+    if (!pedido) {
+      return;
+    }
+
+    this.cancelando.set(true);
+    this.mensajeAviso.set(null);
+    this.mensajeExito.set(null);
+
+    this.pedidoService.cancelarPedido(pedido.id).subscribe({
+      next: (cancelado) => {
+        this.sustituirPedido(cancelado);
+        this.actualizarContadorDeCesta(pedido);
+        this.mensajeExito.set(
+          `El pedido ${this.referencia(pedido)} se ha cancelado correctamente. Lo encontrarás en el Historial.`
+        );
+        this.terminarCancelacion();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.mensajeAviso.set(
+          error.status === ESTADO_CONFLICTO
+            ? 'El pedido ya ha sido tramitado por el vendedor y no se puede cancelar.'
+            : 'No se pudo cancelar el pedido.'
+        );
+        this.terminarCancelacion();
+        this.cargarPedidos();
+      },
+    });
+  }
+
+  confirmarRecepcion(pedido: PedidoRespuesta): void {
+    this.recepcionEnCursoId.set(pedido.id);
+    this.mensajeAviso.set(null);
+    this.mensajeExito.set(null);
+
+    this.pedidoService.confirmarRecepcion(pedido.id).subscribe({
+      next: (finalizado) => {
+        this.sustituirPedido(finalizado);
+        this.mensajeExito.set(
+          `El pedido ${this.referencia(pedido)} ha pasado a Finalizado. ¡Gracias por tu compra! Lo encontrarás en el Historial.`
+        );
+        this.recepcionEnCursoId.set(null);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.mensajeAviso.set(
+          error.status === ESTADO_CONFLICTO
+            ? 'No se pudo confirmar la recepción: el pedido ya no está pendiente.'
+            : 'No se pudo confirmar la recepción del pedido.'
+        );
+        this.recepcionEnCursoId.set(null);
+        this.cargarPedidos();
+      },
+    });
+  }
+
+  referencia(pedido: PedidoRespuesta): string {
+    return referenciaDePedido(pedido.id);
+  }
+
+  articulos(pedido: PedidoRespuesta): number {
+    return contarArticulos(pedido.lineas);
+  }
+
+  etiquetaEstado(estado: string): string {
+    return ETIQUETAS_ESTADO[estado] ?? estado;
+  }
+
+  direccionTexto(pedido: PedidoRespuesta): string | null {
+    const descripcion = pedido.direccionEnvio?.['descripcion'];
+
+    return typeof descripcion === 'string' ? descripcion : null;
+  }
+
+  fechaCierre(pedido: PedidoRespuesta): string | null {
+    return pedido.fechaFinalizacion ?? pedido.fechaCancelacion;
+  }
+
+  etiquetaCierre(pedido: PedidoRespuesta): string {
+    return pedido.estado === FINALIZADO ? 'Recibido el' : 'Cancelado el';
+  }
+
+  esEnProceso(pedido: PedidoRespuesta): boolean {
+    return pedido.estado === EN_PROCESO;
+  }
+
+  esCancelable(pedido: PedidoRespuesta): boolean {
+    return pedido.estado === EN_PROCESO || pedido.estado === PAGADO;
+  }
+
+  esTramitado(pedido: PedidoRespuesta): boolean {
+    return pedido.estado === TRAMITADO;
+  }
+
+  private estaEnHistorial(pedido: PedidoRespuesta): boolean {
+    return pedido.estado === FINALIZADO || pedido.estado === CANCELADO;
+  }
+
+  private instanteDeCierre(pedido: PedidoRespuesta): number {
+    return new Date(this.fechaCierre(pedido) ?? pedido.fechaCreacion).getTime();
+  }
+
+  private sustituirPedido(actualizado: PedidoRespuesta): void {
+    this.pedidos.update((lista) => lista.map((pedido) => (pedido.id === actualizado.id ? actualizado : pedido)));
+  }
+
+  // Solo el pedido en proceso es la cesta abierta; cancelar uno ya pagado no cambia la cesta
+  private actualizarContadorDeCesta(pedidoCancelado: PedidoRespuesta): void {
+    if (this.esEnProceso(pedidoCancelado)) {
+      this.cestaService.actualizarContador();
+    }
+  }
+
+  private terminarCancelacion(): void {
+    this.cancelando.set(false);
+    this.cerrarDialogo();
+  }
+}

@@ -1,0 +1,290 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300,0..1,0&display=swap');
+
+/* Variables de diseño comunes del equipo (mismos valores que el resto de vistas de ESIBuy) */
+:root {
+  --color-primary: #0F4C5C;
+  --color-primary-dark: #0B3440;
+  --color-primary-soft: #DCECEF;
+  --color-accent: #F4A261;
+  --color-accent-dark: #D97732;
+  --color-background: #F6F8F7;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EEF2F1;
+  --color-text: #102A2E;
+  --color-text-muted: #5E7478;
+  --color-border: #D9E2E3;
+  --color-success: #2A9D8F;
+  --color-warning: #E9C46A;
+  --color-danger: #D1495B;
+
+  --font-family: 'Manrope', sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  color: var(--color-text);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+.icon-button {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.icon-button:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.icon-button:hover:not(:disabled) {
+  border-color: var(--color-border);
+  background: var(--color-primary-soft);
+}
+
+.icon-button-peligro {
+  color: var(--color-danger);
+}
+
+.icon-button-peligro:hover:not(:disabled) {
+  background: #FBE7EA;
+}
+
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
+}
+
+.select-field {
+  position: relative;
+}
+
+.select-field select {
+  padding-right: 40px;
+  appearance: none;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.select-field::after {
+  width: 0;
+  height: 0;
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  border-top: 6px solid var(--color-primary);
+  border-right: 5px solid transparent;
+  border-left: 5px solid transparent;
+  content: '';
+  pointer-events: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus,
+textarea:focus {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ---- Piezas compartidas por las vistas (mismas clases que usan los compañeros) ---- */
+
+.page-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-8) var(--space-8);
+}
+
+.page-heading,
+.section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-2);
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.page-description,
+.section-heading p {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.panel-section {
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.primary-button,
+.secondary-button,
+.danger-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-4);
+  border-radius: 6px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary-button {
+  border: 0;
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.primary-button:hover {
+  background: var(--color-primary-dark);
+}
+
+.secondary-button {
+  border: 1px solid var(--color-primary);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+
+.secondary-button:hover {
+  background: var(--color-primary-soft);
+}
+
+.danger-button {
+  border: 0;
+  background: var(--color-danger);
+  color: var(--color-surface);
+}
+
+.primary-button:disabled,
+.danger-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.result-count {
+  padding: var(--space-2) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.aviso {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.aviso-exito {
+  border-color: var(--color-success);
+  background: #E3F4F1;
+  color: #1D6F65;
+}
+
+.aviso-error {
+  border-color: var(--color-danger);
+  background: #FBE7EA;
+  color: #9E2F3F;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 639px) {
+  .page-content {
+    padding: var(--space-4);
+  }
+
+  .page-heading,
+  .section-heading {
+    flex-direction: column;
+  }
+
+  .page-heading .primary-button {
+    width: 100%;
+  }
+
+  .panel-section {
+    padding: var(--space-4);
+  }
+}

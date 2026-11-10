@@ -1,0 +1,228 @@
+/*
+ * HU-00 · Ilustración de la portada. Los tonos suaves salen de mezclar las variables globales con blanco,
+ * sin añadir colores nuevos. Las posiciones absolutas solo se usan dentro de esta ilustración decorativa.
+ */
+:host {
+  --ilustracion-fondo: color-mix(in srgb, var(--color-primary-soft) 80%, var(--color-surface));
+  --ilustracion-cuadricula: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  --ilustracion-tinta-acento: color-mix(in srgb, var(--color-accent) 24%, var(--color-surface));
+  --ilustracion-tinta-aviso: color-mix(in srgb, var(--color-warning) 32%, var(--color-surface));
+  --ilustracion-sombra: 0 4px 16px rgba(16, 42, 46, 0.08);
+
+  display: block;
+}
+
+/* Marco con el ancho de la ilustración: las etiquetas se hacen más pequeñas cuando el marco es estrecho */
+.marco {
+  container-type: inline-size;
+}
+
+.material-symbols-outlined {
+  line-height: 1;
+}
+
+.pie {
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.escaparate {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: var(--ilustracion-fondo);
+  background-image:
+    linear-gradient(to right, var(--ilustracion-cuadricula) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ilustracion-cuadricula) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.bolsa {
+  position: absolute;
+  top: 6%;
+  left: 50%;
+  height: 90%;
+  transform: translateX(-50%) rotate(-3deg);
+}
+
+.bolsa-sombra {
+  fill: var(--color-primary);
+  opacity: 0.14;
+}
+
+.bolsa-asa {
+  fill: none;
+  stroke: var(--color-primary-dark);
+  stroke-linecap: round;
+  stroke-width: 12;
+}
+
+.bolsa-lateral {
+  fill: var(--color-primary-dark);
+}
+
+.bolsa-frente {
+  fill: var(--color-primary);
+}
+
+.bolsa-icono {
+  fill: none;
+  stroke: var(--color-primary-soft);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.bolsa-marca,
+.bolsa-lema {
+  font-family: var(--font-family);
+}
+
+.bolsa-marca {
+  fill: var(--color-surface);
+  font-size: 40px;
+  font-weight: 800;
+}
+
+.bolsa-marca-acento {
+  fill: var(--color-accent);
+}
+
+.bolsa-lema {
+  fill: var(--color-primary-soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.cruz {
+  position: absolute;
+  color: var(--color-primary);
+  font-size: 1.5rem;
+}
+
+.cruz-izquierda {
+  top: 40%;
+  left: 10%;
+}
+
+.cruz-derecha {
+  top: 14%;
+  right: 16%;
+}
+
+.etiqueta,
+.nota {
+  position: absolute;
+  z-index: 1;
+  border-radius: 6px;
+  box-shadow: var(--ilustracion-sombra);
+  color: var(--color-text);
+}
+
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  .material-symbols-outlined {
+    color: var(--color-primary);
+    font-size: 1.125rem;
+  }
+}
+
+.etiqueta-nuevo {
+  top: 10%;
+  left: 5%;
+  transform: rotate(-3deg);
+}
+
+.etiqueta-facil {
+  right: 4%;
+  bottom: 9%;
+  transform: rotate(2deg);
+}
+
+.nota {
+  top: 28%;
+  right: 3%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--ilustracion-tinta-aviso);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  transform: rotate(8deg);
+
+  .material-symbols-outlined {
+    color: var(--color-primary-dark);
+    font-size: 1.5rem;
+  }
+}
+
+.nota-texto {
+  display: grid;
+}
+
+.nota-linea-suave {
+  font-style: italic;
+}
+
+.corazon {
+  position: absolute;
+  bottom: 14%;
+  left: 9%;
+  display: inline-flex;
+  width: 64px;
+  height: 64px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ilustracion-tinta-acento);
+
+  svg {
+    width: 28px;
+    height: 28px;
+    fill: var(--color-primary);
+  }
+}
+
+@container (max-width: 440px) {
+  .etiqueta {
+    padding: var(--space-1) var(--space-2);
+    font-size: 0.75rem;
+  }
+
+  .nota {
+    padding: var(--space-2) var(--space-3);
+    font-size: 0.75rem;
+
+    .material-symbols-outlined {
+      font-size: 1.125rem;
+    }
+  }
+
+  .corazon {
+    width: 44px;
+    height: 44px;
+
+    svg {
+      width: 20px;
+      height: 20px;
+    }
+  }
+}

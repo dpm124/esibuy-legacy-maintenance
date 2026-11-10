@@ -1,0 +1,13 @@
+.pedido::before {
+  background: var(--color-text-muted);
+}
+
+.estado {
+  border-color: var(--color-text-muted);
+  background: var(--color-text-muted);
+  color: var(--color-surface);
+}
+
+.enlace-historial {
+  margin-top: var(--space-3);
+}

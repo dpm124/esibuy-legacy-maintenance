@@ -1,0 +1,224 @@
+
+<div class="pagina">
+  <main class="contenido">
+    <section
+      class="formulario"
+      aria-labelledby="titulo-restablecimiento"
+    >
+
+      <div class="formulario__encabezado">
+        <p class="formulario__sobrelinea">
+          Seguridad de tu cuenta
+        </p>
+
+        @if (restablecimientoCorrecto) {
+          <h1 id="titulo-restablecimiento">
+            Contraseña actualizada
+          </h1>
+          <p class="formulario__descripcion">
+            Tu contraseña se ha restablecido correctamente.
+            Ya puedes iniciar sesión en ESIBuy.
+          </p>
+        } @else {
+          <h1 id="titulo-restablecimiento">
+            Restablecer contraseña
+          </h1>
+          <p class="formulario__descripcion">
+            Establece una nueva contraseña para tu cuenta de ESIBuy.
+          </p>
+        }
+      </div>
+
+      @if (restablecimientoCorrecto) {
+
+        <a class="boton enlace-acceso" routerLink="/iniciar-sesion">
+          Iniciar sesión
+        </a>
+
+      } @else if (!tokenValido) {
+
+        <div class="aviso aviso--error" role="alert">
+          El enlace de recuperación no es válido.
+          Solicita uno nuevo para continuar.
+        </div>
+
+        <p class="formulario__nota">
+          <a class="enlace" routerLink="/recuperar-contrasena">
+            Solicitar nuevo enlace
+          </a>
+        </p>
+
+      } @else {
+
+        <form
+          #formulario="ngForm"
+          (ngSubmit)="restablecerContrasena(formulario)"
+          novalidate
+        >
+                  
+        <!-- Nueva contraseña -->
+        <div class="campo">
+          <label for="nuevaContrasena">
+            Nueva contraseña
+            <span class="campo-obligatorio" aria-hidden="true">*</span>
+          </label>
+
+          <div class="campo-control-contrasena">
+            <input
+              #contrasenaControl="ngModel"
+              id="nuevaContrasena"
+              name="nuevaContrasena"
+              type="password"
+              [type]="mostrarContrasena ? 'text' : 'password'"
+              autocomplete="new-password"
+              [(ngModel)]="nuevaContrasena"
+              required
+              minlength="8"
+            >
+
+            <button
+              class="boton-visibilidad"
+              type="button"
+              [attr.aria-label]="mostrarContrasena
+                ? 'Ocultar contraseña'
+                : 'Mostrar contraseña'"
+              [attr.aria-pressed]="mostrarContrasena"
+              aria-controls="nuevaContrasena"
+              (click)="alternarVisibilidadContrasena()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ mostrarContrasena ? 'visibility_off' : 'visibility' }}
+              </span>
+            </button>
+          </div>
+
+          @if (contrasenaControl.errors?.['required']
+              && (contrasenaControl.touched || enviado)) {
+            <p class="campo__error">La contraseña es obligatoria.</p>
+          }
+
+          @if (nuevaContrasena.length > 0) {
+            <div class="requisitos-contrasena">
+              <p>La contraseña debe contener:</p>
+
+              <ul>
+                @for (requisito of requisitosContrasena; track requisito.codigo) {
+                  <li
+                    [class.cumple]="cumpleRequisito(requisito)"
+                    [class.pendiente]="!cumpleRequisito(requisito)"
+                  >
+                    <span
+                      class="material-symbols-outlined"
+                      aria-hidden="true"
+                    >
+                      {{ cumpleRequisito(requisito)
+                          ? 'check_circle'
+                          : 'cancel' }}
+                    </span>
+
+                    {{ requisito.texto }}
+
+                    <span class="sr-only">
+                      {{ cumpleRequisito(requisito)
+                          ? '(cumplido)'
+                          : '(pendiente)' }}
+                    </span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+
+          <p class="formulario__nota contrasena-restricciones">
+            La contraseña tampoco puede contener tu nombre
+            ni tu correo electrónico.
+          </p>
+        </div>
+
+        <!-- Confirmar contraseña -->
+        <div class="campo">
+          <label for="confirmarContrasena">
+            Repetir contraseña
+            <span class="campo-obligatorio" aria-hidden="true">*</span>
+          </label>
+
+          <div class="campo-control-contrasena">
+            <input
+              #confirmacionControl="ngModel"
+              id="confirmarContrasena"
+              name="confirmarContrasena"
+              type="password"
+              [type]="mostrarConfirmacion ? 'text' : 'password'"
+              autocomplete="new-password"
+              [(ngModel)]="confirmarContrasena"
+              required
+            >
+
+            <button
+              class="boton-visibilidad"
+              type="button"
+              [attr.aria-label]="mostrarConfirmacion
+                ? 'Ocultar confirmación de contraseña'
+                : 'Mostrar confirmación de contraseña'"
+              [attr.aria-pressed]="mostrarConfirmacion"
+              aria-controls="confirmarContrasena"
+              (click)="alternarVisibilidadConfirmacion()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ mostrarConfirmacion ? 'visibility_off' : 'visibility' }}
+              </span>
+            </button>
+          </div>
+
+          @if (confirmacionControl.errors?.['required']
+              && (confirmacionControl.touched || enviado)) {
+            <p class="campo__error">
+              Debes repetir la contraseña.
+            </p>
+          }
+
+          @if (contrasenasNoCoinciden) {
+            <p class="campo__error">
+              Las contraseñas no coinciden.
+            </p>
+          }
+        </div>
+
+
+          @if (mensajeError) {
+            <p class="aviso aviso--error" role="alert">
+              {{ mensajeError }}
+            </p>
+          }
+
+          <button
+            class="boton"
+            type="submit"
+            [disabled]="cargando"
+          >
+            @if (cargando) {
+              <span
+                class="indicador-carga"
+                aria-hidden="true"
+              ></span>
+              Actualizando contraseña…
+            } @else {
+              Restablecer contraseña
+            }
+          </button>
+
+        </form>
+
+      }
+
+      @if (!restablecimientoCorrecto) {
+        <p class="formulario__nota formulario__nota--secundaria">
+          <a class="enlace" routerLink="/iniciar-sesion">
+            Volver al inicio de sesión
+          </a>
+        </p>
+      }
+
+    </section>
+  </main>
+</div>

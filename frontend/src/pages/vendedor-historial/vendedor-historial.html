@@ -1,0 +1,95 @@
+<section class="pedidos" [attr.aria-busy]="cargando()">
+  <header class="pedidos-cabecera">
+    <div>
+      <app-enlace-volver ruta="/vendedor/pedidos" texto="Volver a pedidos por tramitar" />
+      <p class="eyebrow">Vendedor</p>
+      <h1>Historial de pedidos</h1>
+      <p class="subtitulo">
+        Pedidos de tu tienda que el cliente ya ha recibido.
+      </p>
+    </div>
+
+    @if (!cargando() && !mensajeError() && !sinPermisos()) {
+      <span class="result-count">
+        {{ pedidos().length }} {{ pedidos().length === 1 ? 'pedido' : 'pedidos' }}
+      </span>
+    }
+  </header>
+
+  @if (cargando()) {
+    <output class="skeleton" aria-label="Cargando el historial">
+      @for (fila of [1, 2, 3]; track fila) {
+        <span class="skeleton-row"></span>
+      }
+    </output>
+  } @else if (sinPermisos()) {
+    <div class="state-message" role="alert">
+      <p class="state-title">No tienes permisos para ver esta sección.</p>
+      <p>Inicia sesión con una cuenta de vendedor.</p>
+    </div>
+  } @else if (mensajeError()) {
+    <div class="state-message state-error" role="alert">
+      <p class="state-title">{{ mensajeError() }}</p>
+      <button type="button" class="secondary-button" (click)="cargarHistorial()">Reintentar</button>
+    </div>
+  } @else if (pedidos().length === 0) {
+    <div class="state-message">
+      <p class="state-title">Todavía no tienes pedidos finalizados.</p>
+      <p>Aparecerán aquí cuando un cliente confirme que ha recibido su pedido.</p>
+      <a class="primary-button" routerLink="/vendedor/pedidos">Ver pedidos por tramitar</a>
+    </div>
+  } @else {
+    <ul class="lista-pedidos">
+      @for (pedido of pedidos(); track pedido.id) {
+        <li class="pedido">
+          <div class="pedido-cuerpo">
+            <div class="pedido-cabecera">
+              <div>
+                <h2 class="pedido-titulo">Pedido {{ referencia(pedido) }}</h2>
+                <p class="pedido-fecha">
+                  Pagado el {{ pedido.fechaPago | date: 'dd/MM/yyyy HH:mm' }}
+                  · {{ articulos(pedido) }} {{ articulos(pedido) === 1 ? 'artículo' : 'artículos' }}
+                </p>
+                @if (pedido.fechaFinalizacion) {
+                  <p class="pedido-fecha">
+                    Recibido el {{ pedido.fechaFinalizacion | date: 'dd/MM/yyyy HH:mm' }}
+                  </p>
+                }
+              </div>
+
+              <span class="estado">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12l5 5L20 7" />
+                </svg>
+                Finalizado
+              </span>
+            </div>
+
+            <ul class="pedido-lineas">
+              @for (linea of pedido.lineas; track linea.productoId) {
+                <li>
+                  <span>{{ linea.cantidad }} × {{ linea.nombre }}</span>
+                  <span>{{ linea.subtotal | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</span>
+                </li>
+              }
+            </ul>
+
+            <dl class="pedido-datos">
+              <div class="pedido-dato">
+                <dt>Enviado a</dt>
+                <dd>{{ pedido.direccionEnvio ?? 'Sin dirección' }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="pedido-pie">
+            <p class="pedido-total">
+              <span>Total</span>
+              <strong>{{ pedido.total | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</strong>
+            </p>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

@@ -1,0 +1,115 @@
+/* HU-00 · Barra superior de la Home. Se queda fija arriba al bajar por la página. */
+:host {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: block;
+}
+
+.barra-home {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.contenedor {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-inline: var(--space-8);
+}
+
+.barra-contenido {
+  display: flex;
+  min-height: 80px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.material-symbols-outlined {
+  line-height: 1;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.marca-icono {
+  font-size: 2rem;
+}
+
+.marca-texto {
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.marca-acento {
+  color: var(--color-accent-dark);
+}
+
+.barra-acciones {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.enlace-sesion {
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-primary);
+  }
+}
+
+.boton-registro {
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-5);
+
+  .material-symbols-outlined {
+    font-size: 1.125rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .contenedor {
+    padding-inline: var(--space-4);
+  }
+
+  .barra-contenido {
+    min-height: 64px;
+    gap: var(--space-3);
+  }
+
+  .marca-icono {
+    font-size: 1.75rem;
+  }
+
+  .marca-texto {
+    font-size: 1.25rem;
+  }
+
+  .barra-acciones {
+    gap: var(--space-4);
+  }
+
+  .enlace-sesion {
+    font-size: 0.875rem;
+  }
+
+  .boton-registro {
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    font-size: 0.875rem;
+
+    .material-symbols-outlined {
+      display: none;
+    }
+  }
+}

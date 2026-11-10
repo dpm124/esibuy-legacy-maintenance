@@ -1,0 +1,145 @@
+<app-ventana-modal titulo="Crear administrador" anchoMaximo="560px" (cerrar)="cerrar.emit()">
+  <form class="formulario" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+    <div class="fila">
+      <div class="campo">
+        <label for="admin-nombre"
+          >Nombre <span class="obligatorio" aria-hidden="true">*</span></label
+        >
+        <input
+          id="admin-nombre"
+          type="text"
+          formControlName="nombre"
+          maxlength="100"
+          autocomplete="off"
+          [attr.aria-invalid]="campoInvalido('nombre')"
+        />
+        @if (campoInvalido('nombre')) {
+          <p class="error-campo">El nombre solo puede contener letras y espacios.</p>
+        }
+      </div>
+
+      <div class="campo">
+        <label for="admin-apellidos"
+          >Apellidos <span class="obligatorio" aria-hidden="true">*</span></label
+        >
+        <input
+          id="admin-apellidos"
+          type="text"
+          formControlName="apellidos"
+          maxlength="150"
+          autocomplete="off"
+          [attr.aria-invalid]="campoInvalido('apellidos')"
+        />
+        @if (campoInvalido('apellidos')) {
+          <p class="error-campo">Los apellidos solo pueden contener letras, espacios y guiones.</p>
+        }
+      </div>
+    </div>
+
+    <div class="campo">
+      <label for="admin-email"
+        >Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label
+      >
+      <input
+        id="admin-email"
+        type="email"
+        formControlName="email"
+        maxlength="254"
+        autocomplete="off"
+        placeholder="nombre@esibuy.com"
+        [attr.aria-invalid]="campoInvalido('email')"
+      />
+      @if (campoInvalido('email')) {
+        <p class="error-campo">Introduce un correo electrónico válido.</p>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="admin-sede">Sede (opcional)</label>
+      <input
+        id="admin-sede"
+        type="text"
+        formControlName="sede"
+        maxlength="100"
+        autocomplete="off"
+        [attr.aria-invalid]="campoInvalido('sede')"
+      />
+      @if (campoInvalido('sede')) {
+        <p class="error-campo">La sede no puede superar los 100 caracteres.</p>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="admin-password"
+        >Contraseña <span class="obligatorio" aria-hidden="true">*</span></label
+      >
+      <div class="campo-contrasena">
+        <!-- Dos cajas con el tipo fijo (como en el inicio de sesión) para que el autocomplete sea válido -->
+        @if (mostrarContrasena()) {
+          <input
+            id="admin-password"
+            type="text"
+            formControlName="password"
+            autocomplete="new-password"
+            [attr.aria-invalid]="campoInvalido('password')"
+          />
+        } @else {
+          <input
+            id="admin-password"
+            type="password"
+            formControlName="password"
+            autocomplete="new-password"
+            [attr.aria-invalid]="campoInvalido('password')"
+          />
+        }
+        <button
+          type="button"
+          class="boton-visibilidad"
+          [attr.aria-label]="mostrarContrasena() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          [attr.aria-pressed]="mostrarContrasena()"
+          aria-controls="admin-password"
+          (click)="alternarContrasena()"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">{{
+            mostrarContrasena() ? 'visibility_off' : 'visibility'
+          }}</span>
+        </button>
+      </div>
+      @if (campoInvalido('password') && formulario.controls.password.value.length === 0) {
+        <p class="error-campo">La contraseña es obligatoria.</p>
+      }
+      @if (formulario.controls.password.value.length > 0) {
+        <div class="requisitos">
+          <p>La contraseña debe contener:</p>
+          <ul>
+            @for (requisito of requisitos; track requisito.texto) {
+              <li
+                [class.cumple]="cumpleRequisito(requisito)"
+                [class.pendiente]="!cumpleRequisito(requisito)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">{{
+                  cumpleRequisito(requisito) ? 'check_circle' : 'cancel'
+                }}</span>
+                {{ requisito.texto }}
+                <span class="visually-hidden">{{
+                  cumpleRequisito(requisito) ? '(cumplido)' : '(pendiente)'
+                }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="aviso aviso-error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="acciones">
+      <button type="button" class="secondary-button" (click)="cerrar.emit()">Cancelar</button>
+      <button type="submit" class="primary-button" [disabled]="enviando()">
+        {{ enviando() ? 'Creando…' : 'Crear administrador' }}
+      </button>
+    </div>
+  </form>
+</app-ventana-modal>

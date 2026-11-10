@@ -1,0 +1,324 @@
+<!-- El AppShell ya pone la cabecera y el <main>: aquí solo va el contenido del panel -->
+<div class="panel-control">
+  <section class="dashboard-layout" aria-labelledby="page-title">
+    <aside class="dashboard-sidebar">
+      <div aria-label="Navegación del panel" role="tablist" aria-orientation="vertical">
+        <button
+          class="sidebar-link"
+          [class.sidebar-link-active]="pestanaActiva === 'usuarios'"
+          id="usuarios-tab"
+          type="button"
+          role="tab"
+          [attr.aria-selected]="pestanaActiva === 'usuarios'"
+          aria-controls="usuarios-panel"
+          (click)="cambiarPestana('usuarios')"
+        >
+          Usuarios
+        </button>
+        <button
+          class="sidebar-link"
+          [class.sidebar-link-active]="pestanaActiva === 'categorias'"
+          id="categorias-tab"
+          type="button"
+          role="tab"
+          [attr.aria-selected]="pestanaActiva === 'categorias'"
+          aria-controls="categorias-panel"
+          (click)="cambiarPestana('categorias')"
+        >
+          Categorías
+        </button>
+        <button
+          class="sidebar-link"
+          [class.sidebar-link-active]="pestanaActiva === 'productos'"
+          id="productos-tab"
+          type="button"
+          role="tab"
+          [attr.aria-selected]="pestanaActiva === 'productos'"
+          aria-controls="productos-panel"
+          (click)="cambiarPestana('productos')"
+        >
+          Productos
+        </button>
+      </div>
+    </aside>
+
+    <div class="dashboard-content">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">Administración</p>
+          <h1 id="page-title">Panel de control</h1>
+          <p class="page-description">Gestiona información del sistema de ESIBuy.</p>
+        </div>
+      </div>
+
+      @if (pestanaActiva === 'usuarios') {
+        <section
+          class="panel-section"
+          id="usuarios-panel"
+          role="tabpanel"
+          aria-labelledby="usuarios-tab"
+        >
+          <div class="section-heading">
+            <div>
+              <h2>Usuarios</h2>
+              <p>Consulta la información general y el estado de cada cuenta.</p>
+            </div>
+            <div class="acciones-usuarios">
+              <span class="result-count">{{ usuariosFiltrados.length }} usuarios</span>
+              <button class="primary-button" type="button" (click)="abrirCrearAdmin()">
+                Crear admin
+              </button>
+            </div>
+          </div>
+
+          @if (avisoExito) {
+            <output class="aviso aviso-exito">{{ avisoExito }}</output>
+          }
+          @if (errorBaja) {
+            <p class="aviso aviso-error" role="alert">{{ errorBaja }}</p>
+          }
+
+          <div class="filters" aria-label="Filtros y ordenación de usuarios">
+            <label class="filter-field">
+              <span>Filtrar por rol</span>
+              <select [(ngModel)]="filtroRol" (ngModelChange)="actualizarListado()">
+                <option value="TODOS">Todos los roles</option>
+                <option value="CLIENTE">Cliente</option>
+                <option value="VENDEDOR">Vendedor</option>
+                <option value="ADMIN">Administrador</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>Estado</span>
+              <select [(ngModel)]="filtroEstado" (ngModelChange)="actualizarListado()">
+                <option value="INACTIVO">Desactivado</option>
+                <option value="BLOQUEADO">Bloqueado</option>
+                <option value="ACTIVO">Activado</option>
+                <option value="TODOS">Todos</option>
+              </select>
+            </label>
+          </div>
+
+          @if (usuarioPendiente !== null && estadoPendiente !== null) {
+            <div
+              class="confirmation-box"
+              role="alertdialog"
+              aria-labelledby="confirmation-title"
+              aria-describedby="confirmation-description"
+            >
+              <h3 id="confirmation-title">Confirmar cambio de estado</h3>
+              <p id="confirmation-description">
+                ¿Quieres cambiar a {{ obtenerEtiquetaEstado(estadoPendiente) }} el usuario
+                {{ usuarioPendiente.nombre }}?
+              </p>
+              @if (errorOperacion) {
+                <p class="operation-error">{{ errorOperacion }}</p>
+              }
+              <div class="confirmation-actions">
+                <button
+                  class="secondary-button"
+                  type="button"
+                  [disabled]="operacionEnCurso"
+                  (click)="cancelarCambioEstado()"
+                >
+                  Cancelar
+                </button>
+                <button
+                  class="primary-button"
+                  type="button"
+                  [disabled]="operacionEnCurso"
+                  (click)="confirmarCambioEstado()"
+                >
+                  {{ operacionEnCurso ? 'Guardando...' : 'Confirmar' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (cargando) {
+            <p class="data-message">Cargando usuarios...</p>
+          } @else if (errorCarga) {
+            <div class="data-message data-error">
+              <p>No se ha podido cargar el listado de usuarios.</p>
+              <button class="secondary-button" type="button" (click)="cargarUsuarios()">
+                Reintentar
+              </button>
+            </div>
+          } @else {
+            <div class="table-wrapper">
+              <table class="users-table">
+                <caption class="visually-hidden">
+                  Listado de usuarios del sistema
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" [attr.aria-sort]="obtenerOrdenAria('ROL')">
+                      <button
+                        class="sort-button"
+                        [class.sort-active]="ordenUsuarios === 'ROL'"
+                        type="button"
+                        aria-label="Ordenar por rol"
+                        (click)="ordenarPor('ROL')"
+                      >
+                        Rol
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="obtenerOrdenAria('NOMBRE')">
+                      <button
+                        class="sort-button"
+                        [class.sort-active]="ordenUsuarios === 'NOMBRE'"
+                        type="button"
+                        aria-label="Ordenar por nombre"
+                        (click)="ordenarPor('NOMBRE')"
+                      >
+                        Nombre
+                      </button>
+                    </th>
+                    <th scope="col">Correo electrónico</th>
+                    <th scope="col" [attr.aria-sort]="obtenerOrdenAria('ESTADO')">
+                      <button
+                        class="sort-button"
+                        [class.sort-active]="ordenUsuarios === 'ESTADO'"
+                        type="button"
+                        aria-label="Ordenar por estado"
+                        (click)="ordenarPor('ESTADO')"
+                      >
+                        Estado
+                      </button>
+                    </th>
+                    <th scope="col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (usuario of usuariosFiltrados; track usuario.id) {
+                    <tr>
+                      <td>
+                        <span class="role-badge" [class]="obtenerClaseRol(usuario.rol)">{{
+                          obtenerEtiquetaRol(usuario.rol)
+                        }}</span>
+                      </td>
+                      <td>{{ usuario.nombre }}</td>
+                      <td>{{ usuario.email }}</td>
+                      <td>
+                        <span class="status" [class]="obtenerClaseEstado(usuario.estado)"
+                          ><span aria-hidden="true">●</span>
+                          {{ obtenerEtiquetaEstado(usuario.estado) }}</span
+                        >
+                      </td>
+                      <td class="actions-cell">
+                        <div class="acciones-fila">
+                          @if (usuario.estado === 'ACTIVO') {
+                            <button
+                              class="action-button block-button"
+                              type="button"
+                              (click)="prepararCambioEstado(usuario)"
+                            >
+                              Bloquear
+                            </button>
+                          } @else if (usuario.estado === 'BLOQUEADO') {
+                            <button
+                              class="action-button unblock-button"
+                              type="button"
+                              (click)="prepararCambioEstado(usuario)"
+                            >
+                              Desbloquear
+                            </button>
+                          } @else {
+                            <button
+                              class="action-button unblock-button"
+                              type="button"
+                              (click)="prepararCambioEstado(usuario)"
+                            >
+                              Activar
+                            </button>
+                          }
+                          <button
+                            class="icon-button"
+                            type="button"
+                            title="Editar usuario"
+                            [attr.aria-label]="'Editar usuario ' + usuario.nombre"
+                            (click)="abrirEdicion(usuario)"
+                          >
+                            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                          </button>
+                          @if (puedeDarseDeBaja(usuario)) {
+                            <button
+                              class="icon-button icon-button-peligro"
+                              type="button"
+                              title="Dar de baja administrador"
+                              [attr.aria-label]="'Dar de baja al administrador ' + usuario.nombre"
+                              (click)="pedirBaja(usuario)"
+                            >
+                              <span class="material-symbols-outlined" aria-hidden="true"
+                                >person_remove</span
+                              >
+                            </button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td class="empty-table-message" colspan="5">
+                        No hay usuarios que coincidan con los filtros seleccionados.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      } @else if (pestanaActiva === 'categorias') {
+        <div id="categorias-panel" role="tabpanel" aria-labelledby="categorias-tab">
+          <app-categorias />
+        </div>
+      } @else {
+        <div id="productos-panel" role="tabpanel" aria-labelledby="productos-tab">
+          <app-panel-productos-admin />
+        </div>
+      }
+    </div>
+  </section>
+</div>
+
+@if (creandoAdmin) {
+  <app-crear-administrador (cerrar)="cerrarCrearAdmin()" (creado)="adminCreado()" />
+}
+
+@if (usuarioEnEdicion; as usuarioAEditar) {
+  <app-editar-usuario
+    [idUsuario]="usuarioAEditar.id"
+    (cerrar)="cerrarEdicion()"
+    (guardado)="usuarioEditado()"
+  />
+}
+
+@if (usuarioBaja; as usuarioADarDeBaja) {
+  @if (pasoBaja === 1) {
+    <app-dialogo-confirmacion
+      titulo="Dar de baja administrador"
+      [mensaje]="
+        'Vas a dar de baja al administrador ' +
+        usuarioADarDeBaja.nombre +
+        ' (' +
+        usuarioADarDeBaja.email +
+        '). Perderá el acceso a la plataforma con esta cuenta.'
+      "
+      textoConfirmar="Continuar"
+      [peligroso]="true"
+      (confirmar)="continuarBaja()"
+      (cancelar)="cancelarBaja()"
+    />
+  } @else {
+    <app-dialogo-confirmacion
+      titulo="Confirmación definitiva"
+      mensaje="La cuenta se eliminará de forma permanente y esta acción no se puede deshacer. ¿Seguro que quieres darla de baja?"
+      textoConfirmar="Sí, dar de baja"
+      [peligroso]="true"
+      [ocupado]="bajaEnCurso"
+      (confirmar)="confirmarBaja()"
+      (cancelar)="cancelarBaja()"
+    />
+  }
+}

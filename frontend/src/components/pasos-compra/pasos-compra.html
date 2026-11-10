@@ -1,0 +1,18 @@
+<ol class="pasos" aria-label="Progreso de la compra">
+  @for (paso of PASOS; track paso; let indice = $index) {
+    <li
+      class="paso"
+      [class.paso-completado]="indice + 1 < pasoActual()"
+      [class.paso-activo]="indice + 1 === pasoActual()"
+      [attr.aria-current]="indice + 1 === pasoActual() ? 'step' : null">
+      <span class="paso-numero" aria-hidden="true">
+        @if (indice + 1 < pasoActual()) {
+          <svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7" /></svg>
+        } @else {
+          {{ indice + 1 }}
+        }
+      </span>
+      {{ paso }}
+    </li>
+  }
+</ol>

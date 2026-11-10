@@ -1,0 +1,37 @@
+
+.cuenta-vendedor {
+  max-width: 900px;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+
+.cuenta-cabecera {
+  margin: 1.5rem 0;
+}
+
+.panel-section {
+  padding: 1.5rem;
+}
+
+.panel-section p {
+  line-height: 1.6;
+}
+
+.boton-eliminar {
+  margin-top: 1rem;
+  padding: 0.75rem 1.25rem;
+  background-color: #b42318;
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.boton-eliminar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.boton-eliminar:hover:not(:disabled) {
+  background-color: #912018;
+}

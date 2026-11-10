@@ -1,0 +1,86 @@
+<section class="valoracion" aria-labelledby="titulo-valoracion">
+  <h2 id="titulo-valoracion" class="valoracion-titulo">Valoraciones</h2>
+
+  @if (cargando()) {
+    <output class="valoracion-mensaje">Cargando valoraciones...</output>
+  } @else if (mensajeError(); as mensaje) {
+    <div class="valoracion-mensaje valoracion-error" role="alert">
+      <p>{{ mensaje }}</p>
+      <button class="secondary-button" type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else if (datos(); as valoracion) {
+    <div class="valoracion-resumen">
+      <app-estrellas [valor]="valoracion.media" />
+      @if (valoracion.media !== null) {
+        <p class="valoracion-media">
+          <strong>{{ valoracion.media | number: '1.1-1' : 'es' }}</strong> de 5 ·
+          {{ valoracion.numeroValoraciones }}
+          {{ valoracion.numeroValoraciones === 1 ? 'valoración' : 'valoraciones' }}
+        </p>
+      } @else {
+        <p class="valoracion-media">Todavía no hay valoraciones</p>
+      }
+    </div>
+
+    @if (publicada()) {
+      <output class="aviso aviso-exito">Gracias, tu valoración se ha publicado.</output>
+    }
+
+    @if (valoracion.puedeValorar) {
+      <div class="valoracion-formulario">
+        <p id="instruccion-valoracion" class="valoracion-instruccion">
+          Ya has recibido este producto. ¿Qué te ha parecido?
+        </p>
+        <app-estrellas
+          [valor]="seleccion()"
+          [editable]="true"
+          tamano="grande"
+          (seleccionar)="seleccion.set($event)"
+        />
+        <p class="valoracion-nota">
+          Una vez publicada, tu valoración no se podrá modificar ni eliminar.
+        </p>
+
+        @if (mensajeEnvio(); as mensaje) {
+          <p class="aviso aviso-error" role="alert">{{ mensaje }}</p>
+        }
+
+        <button
+          class="primary-button boton-publicar"
+          type="button"
+          [disabled]="seleccion() === null || enviando()"
+          (click)="pedirConfirmacion()"
+        >
+          Publicar valoración
+        </button>
+      </div>
+    } @else if (valoracion.miPuntuacion !== null) {
+      <div class="valoracion-propia">
+        <app-estrellas [valor]="valoracion.miPuntuacion" />
+        <p>
+          Has valorado este producto con
+          <strong
+            >{{ valoracion.miPuntuacion }}
+            {{ valoracion.miPuntuacion === 1 ? 'estrella' : 'estrellas' }}</strong
+          >.
+        </p>
+      </div>
+      @if (mensajeEnvio(); as mensaje) {
+        <p class="aviso aviso-error" role="alert">{{ mensaje }}</p>
+      }
+    } @else if (valoracion.motivo) {
+      <p class="valoracion-nota valoracion-motivo">{{ valoracion.motivo }}</p>
+    }
+  }
+</section>
+
+@if (confirmando()) {
+  <app-dialogo-confirmacion
+    titulo="Publicar valoración"
+    [mensaje]="textoConfirmacion()"
+    textoConfirmar="Sí, publicar"
+    [ocupado]="enviando()"
+    (confirmar)="publicar()"
+    (cancelar)="cancelarConfirmacion()"
+  />
+}

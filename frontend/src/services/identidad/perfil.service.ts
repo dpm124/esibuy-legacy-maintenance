@@ -1,0 +1,41 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { DatosPerfil, PerfilCliente } from '../../types/perfil';
+import { URL_API } from '../comunes/api.config';
+
+export const URL_PERFIL = `${URL_API}/perfil`;
+
+@Injectable({ providedIn: 'root' })
+export class PerfilService {
+  // El cliente se identifica por el token de su sesión (lo añade el interceptor de autenticación)
+  private readonly http = inject(HttpClient);
+
+  /**
+   * Qué: Pide al backend el perfil del cliente con sesión.
+   * Para qué: Mostrar la página "Mi perfil" (HU-03).
+   * Cómo: GET a /api/perfil; el interceptor añade el token y el backend sabe de quién es el perfil.
+   */
+  obtenerPerfil(): Observable<PerfilCliente> {
+    return this.http.get<PerfilCliente>(URL_PERFIL);
+  }
+
+  /**
+   * Qué: Envía los datos editados del perfil.
+   * Para qué: Guardar los cambios del cliente (HU-35).
+   * Cómo: PUT a /api/perfil con DatosPerfil y devuelve el perfil ya actualizado.
+   */
+  modificarPerfil(datos: DatosPerfil): Observable<PerfilCliente> {
+    return this.http.put<PerfilCliente>(URL_PERFIL, datos);
+  }
+
+  /**
+   * Qué: Da de baja la cuenta del cliente con sesión.
+   * Para qué: Eliminar su cuenta y sus datos personales (HU-36).
+   * Cómo: DELETE a /api/perfil; el backend responde 204 si la baja se completa y 409 si tiene pedidos en
+   *     curso.
+   */
+  darDeBaja(): Observable<void> {
+    return this.http.delete<void>(URL_PERFIL);
+  }
+}

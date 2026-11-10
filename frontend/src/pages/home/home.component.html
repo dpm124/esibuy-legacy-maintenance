@@ -1,0 +1,75 @@
+<!-- HU-00 · Home para visitantes (Sprint 2: diseño más visual a partir del boceto del equipo) -->
+<app-barra-home />
+
+<main>
+  <section class="hero" aria-labelledby="titulo-home">
+    <div class="contenedor hero-contenido">
+      <div class="hero-texto">
+        <p class="sobrelinea"><span class="punto" aria-hidden="true"></span>Tu marketplace de confianza</p>
+        <h1 id="titulo-home">
+          <span class="linea">Compra mejor.</span>
+          <span class="linea">Vende más.</span>
+          <span class="linea linea-marca">Todo en ESIBuy.</span>
+        </h1>
+        <p class="lema">
+          <span>La tienda online donde clientes y vendedores se encuentran.</span>
+          <span>Fácil, segura y pensada para ti.</span>
+        </p>
+
+        <div class="hero-acciones">
+          <a class="primary-button boton-grande" routerLink="/registro">
+            Crear una cuenta
+            <span class="material-symbols-outlined" aria-hidden="true">north_east</span>
+          </a>
+          <a class="enlace-flecha" routerLink="/iniciar-sesion">
+            Ya tengo cuenta
+            <span class="material-symbols-outlined flecha" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+
+        <p class="nota-confianza">
+          <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+          Registro gratuito y sin complicaciones.
+        </p>
+      </div>
+
+      <!-- Ilustración decorativa: su texto no aporta información nueva -->
+      <app-ilustracion-hero class="hero-visual" aria-hidden="true" />
+    </div>
+  </section>
+
+  <section class="franja-ventajas" aria-labelledby="titulo-ventajas">
+    <h2 id="titulo-ventajas" class="visually-hidden">Por qué usar ESIBuy</h2>
+    <ul class="contenedor ventajas">
+      <li class="ventaja">
+        <span class="icono-ventaja tono-principal" aria-hidden="true">
+          <span class="material-symbols-outlined">shopping_bag</span>
+        </span>
+        <div>
+          <h3>Compra fácil</h3>
+          <p>Encuentra lo que buscas en pocos clics.</p>
+        </div>
+      </li>
+      <li class="ventaja">
+        <span class="icono-ventaja tono-acento" aria-hidden="true">
+          <span class="material-symbols-outlined">storefront</span>
+        </span>
+        <div>
+          <h3>Vende tus productos</h3>
+          <p>Llega a más clientes y gestiona tu catálogo.</p>
+        </div>
+      </li>
+      <li class="ventaja">
+        <span class="icono-ventaja tono-confianza" aria-hidden="true">
+          <span class="material-symbols-outlined">verified_user</span>
+        </span>
+        <div>
+          <h3>La confianza, primero</h3>
+          <p>Vendedores verificados y datos protegidos.</p>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <app-pasos-home />
+</main>

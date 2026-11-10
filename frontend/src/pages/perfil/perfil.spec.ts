@@ -1,0 +1,224 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { URL_PERFIL } from '../../services/identidad/perfil.service';
+import { SesionService } from '../../services/identidad/sesion.service';
+import { PerfilCliente } from '../../types/perfil';
+import { Perfil } from './perfil';
+
+const PERFIL: PerfilCliente = {
+  nombre: 'Laura',
+  apellidos: 'García López',
+  email: 'laura@esibuy.com',
+  dni: '12345678Z',
+  telefono: '612345678',
+  fechaNacimiento: '1998-05-14',
+  tipoCliente: 'NORMAL',
+  imagen: '/imagenes/usuarios/default-avatar-user.jpg',
+  fechaRegistro: '2026-01-01T00:00:00Z',
+};
+
+describe('Perfil (HU-03 y HU-35)', () => {
+  let fixture: ComponentFixture<Perfil>;
+  let http: HttpTestingController;
+  let elemento: HTMLElement;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [Perfil],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+
+    TestBed.inject(SesionService).guardarSesion({
+      email: PERFIL.email,
+      nombre: 'Laura',
+      rol: 'CLIENTE',
+    });
+    fixture = TestBed.createComponent(Perfil);
+    http = TestBed.inject(HttpTestingController);
+    elemento = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    http.expectOne(URL_PERFIL).flush(PERFIL);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  const campo = (selector: string) => elemento.querySelector(selector) as HTMLInputElement;
+
+  function pulsar(selector: string): void {
+    campo(selector).click();
+    fixture.detectChanges();
+  }
+
+  function escribir(selector: string, valor: string): void {
+    const control = campo(selector);
+    control.value = valor;
+    control.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function elegirTipo(valor: string): void {
+    const select = elemento.querySelector('#perfil-tipo') as HTMLSelectElement;
+    select.value = valor;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  function enviar(): void {
+    (elemento.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+  }
+
+  it('muestra los datos del cliente en modo consulta, con los campos deshabilitados', () => {
+    expect(campo('#perfil-nombre').value).toBe('Laura');
+    expect(campo('#perfil-telefono').value).toBe('612345678');
+    expect(campo('#perfil-nombre').disabled).toBe(true);
+    expect(campo('#perfil-email').value).toBe('laura@esibuy.com');
+    expect(elemento.querySelector('.perfil-tipo')?.textContent).toContain('Cliente Normal');
+    expect(elemento.querySelector('.perfil-tipo-premium')).toBeNull();
+  });
+
+  it('ofrece los accesos a "Mis direcciones" y "Mis métodos de pago"', () => {
+    expect(elemento.querySelector('.enlace-direcciones')?.getAttribute('href')).toBe(
+      '/perfil/direcciones',
+    );
+    expect(elemento.querySelector('.enlace-metodos-pago')?.getAttribute('href')).toBe(
+      '/perfil/metodos-pago',
+    );
+  });
+
+  it('los accesos a direcciones y métodos de pago van en la misma fila que "Editar" y con su mismo estilo', () => {
+    const fila = elemento.querySelector('.perfil-acciones') as HTMLElement;
+
+    expect(fila.querySelector('.enlace-direcciones')?.classList).toContain('primary-button');
+    expect(fila.querySelector('.enlace-metodos-pago')?.classList).toContain('primary-button');
+    const editar = fila.querySelector('.boton-modificar');
+    expect(editar?.textContent?.replace(/\s+/g, ' ').trim()).toBe('edit Editar');
+  });
+
+  it('mientras se editan los datos, los accesos a direcciones y métodos de pago se desactivan', () => {
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    const direcciones = () => elemento.querySelector('.enlace-direcciones') as HTMLAnchorElement;
+    const metodosPago = () => elemento.querySelector('.enlace-metodos-pago') as HTMLAnchorElement;
+
+    pulsar('.boton-modificar');
+
+    // Sin href no son enlaces: no navegan ni se llega a ellos con el tabulador
+    for (const enlace of [direcciones(), metodosPago()]) {
+      expect(enlace.getAttribute('href')).toBeNull();
+      expect(enlace.getAttribute('aria-disabled')).toBe('true');
+      expect(enlace.getAttribute('title')).toBe('Guarda o cancela los cambios para salir del perfil');
+    }
+    pulsar('.enlace-direcciones');
+    pulsar('.enlace-metodos-pago');
+    expect(navegar).not.toHaveBeenCalled();
+
+    // Al cancelar (o al guardar) vuelven a funcionar
+    pulsar('.boton-cancelar');
+    expect(direcciones().getAttribute('href')).toBe('/perfil/direcciones');
+    expect(metodosPago().getAttribute('href')).toBe('/perfil/metodos-pago');
+    expect(direcciones().hasAttribute('aria-disabled')).toBe(false);
+    expect(direcciones().hasAttribute('title')).toBe(false);
+  });
+
+  it('"Editar" habilita el formulario y guarda los cambios sin tocar el email', () => {
+    pulsar('.boton-modificar');
+    expect(campo('#perfil-nombre').disabled).toBe(false);
+    expect(campo('#perfil-email').disabled).toBe(true);
+
+    escribir('#perfil-nombre', 'Laura María');
+    enviar();
+
+    const peticion = http.expectOne(URL_PERFIL);
+    expect(peticion.request.method).toBe('PUT');
+    expect(peticion.request.body).toEqual({
+      nombre: 'Laura María',
+      apellidos: 'García López',
+      dni: '12345678Z',
+      telefono: '612345678',
+      fechaNacimiento: '1998-05-14',
+      tipoCliente: 'NORMAL',
+    });
+    peticion.flush({ ...PERFIL, nombre: 'Laura María' });
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.aviso-exito')?.textContent).toContain('guardado correctamente');
+    expect(campo('#perfil-nombre').disabled).toBe(true);
+    expect(TestBed.inject(SesionService).usuario()?.nombre).toBe('Laura María');
+  });
+
+  it('el aviso de datos guardados se puede cerrar con la ✕', () => {
+    pulsar('.boton-modificar');
+    escribir('#perfil-telefono', '699111222');
+    enviar();
+    http.expectOne(URL_PERFIL).flush({ ...PERFIL, telefono: '699111222' });
+    fixture.detectChanges();
+
+    pulsar('.aviso-exito .cerrar-aviso');
+
+    expect(elemento.querySelector('.aviso-exito')).toBeNull();
+  });
+
+  it('al pasar a Premium avisa y solo envía el cambio cuando se confirma', () => {
+    pulsar('.boton-modificar');
+    elegirTipo('PREMIUM');
+    enviar();
+
+    http.expectNone(URL_PERFIL);
+    expect(elemento.querySelector('app-dialogo-confirmacion')?.textContent).toContain(
+      'pasar a cliente Premium',
+    );
+
+    pulsar('.boton-confirmar');
+    const peticion = http.expectOne(URL_PERFIL);
+    expect(peticion.request.body.tipoCliente).toBe('PREMIUM');
+    peticion.flush({ ...PERFIL, tipoCliente: 'PREMIUM' });
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.perfil-tipo')?.textContent).toContain('Cliente Premium');
+    // Un cliente Premium tiene su etiqueta con el estilo especial (dorado)
+    expect(elemento.querySelector('.perfil-tipo-premium')).not.toBeNull();
+  });
+
+  it('al dejar de ser Premium muestra el aviso correspondiente y cancelar no envía nada', () => {
+    // Primero se pasa a Premium para poder comprobar después el aviso contrario
+    pulsar('.boton-modificar');
+    elegirTipo('PREMIUM');
+    enviar();
+    pulsar('.boton-confirmar');
+    http.expectOne(URL_PERFIL).flush({ ...PERFIL, tipoCliente: 'PREMIUM' });
+    fixture.detectChanges();
+
+    pulsar('.boton-modificar');
+    elegirTipo('NORMAL');
+    enviar();
+
+    expect(elemento.querySelector('app-dialogo-confirmacion')?.textContent).toContain(
+      'dejar de ser cliente Premium',
+    );
+    pulsar('app-dialogo-confirmacion .secondary-button');
+    http.expectNone(URL_PERFIL);
+    expect(elemento.querySelector('app-dialogo-confirmacion')).toBeNull();
+  });
+
+  it('no envía el formulario si hay datos inválidos y los explica', () => {
+    pulsar('.boton-modificar');
+    escribir('#perfil-telefono', '123');
+    enviar();
+
+    http.expectNone(URL_PERFIL);
+    expect(elemento.querySelector('.error-campo')?.textContent).toContain('9 dígitos');
+  });
+
+  it('cancelar la edición restaura los datos y vuelve al modo consulta', () => {
+    pulsar('.boton-modificar');
+    escribir('#perfil-nombre', 'Otro nombre');
+    pulsar('.boton-cancelar');
+
+    expect(campo('#perfil-nombre').value).toBe('Laura');
+    expect(campo('#perfil-nombre').disabled).toBe(true);
+  });
+});

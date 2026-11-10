@@ -1,0 +1,128 @@
+<app-ventana-modal titulo="Editar usuario" anchoMaximo="640px" (cerrar)="cerrar.emit()">
+  @if (cargando()) {
+    <output class="estado">Cargando los datos del usuario…</output>
+  } @else if (errorCarga()) {
+    <p class="aviso aviso-error" role="alert">{{ errorCarga() }}</p>
+    <div class="acciones">
+      <button type="button" class="secondary-button" (click)="cerrar.emit()">Cerrar</button>
+    </div>
+  } @else {
+    <form class="formulario" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+      <div class="fila">
+        <div class="campo">
+          <label for="edit-nombre">Nombre <span class="obligatorio" aria-hidden="true">*</span></label>
+          <input id="edit-nombre" type="text" formControlName="nombre" maxlength="100" autocomplete="off"
+            [attr.aria-invalid]="campoInvalido('nombre')" />
+          @if (campoInvalido('nombre')) {
+            <p class="error-campo">El nombre solo puede contener letras y espacios.</p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="edit-apellidos">Apellidos <span class="obligatorio" aria-hidden="true">*</span></label>
+          <input id="edit-apellidos" type="text" formControlName="apellidos" maxlength="150" autocomplete="off"
+            [attr.aria-invalid]="campoInvalido('apellidos')" />
+          @if (campoInvalido('apellidos')) {
+            <p class="error-campo">Los apellidos solo pueden contener letras, espacios y guiones.</p>
+          }
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="edit-email">Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label>
+        <input id="edit-email" type="email" formControlName="email" maxlength="254" autocomplete="off"
+          [attr.aria-invalid]="campoInvalido('email')" />
+        @if (campoInvalido('email')) {
+          <p class="error-campo">Introduce un correo electrónico válido.</p>
+        }
+      </div>
+
+      @if (rol() !== 'ADMIN') {
+        <div class="fila">
+          <div class="campo">
+            <label for="edit-telefono">Teléfono</label>
+            <input id="edit-telefono" type="tel" formControlName="telefono" maxlength="9" inputmode="numeric"
+              [attr.aria-invalid]="campoInvalido('telefono')" />
+            @if (campoInvalido('telefono')) {
+              <p class="error-campo">El teléfono debe tener 9 dígitos.</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="edit-dni">DNI</label>
+            <input id="edit-dni" type="text" formControlName="dni" maxlength="20" autocomplete="off"
+              [attr.aria-invalid]="campoInvalido('dni')" />
+          </div>
+        </div>
+      }
+
+      @if (rol() === 'CLIENTE') {
+        <div class="fila">
+          <div class="campo">
+            <label for="edit-nacimiento">Fecha de nacimiento <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input id="edit-nacimiento" type="date" formControlName="fechaNacimiento"
+              [attr.aria-invalid]="campoInvalido('fechaNacimiento')" />
+            @if (campoInvalido('fechaNacimiento')) {
+              <p class="error-campo">Debe tener al menos 18 años.</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="edit-tipo">Tipo de cliente</label>
+            <select id="edit-tipo" formControlName="tipoCliente">
+              <option value="NORMAL">Normal</option>
+              <option value="PREMIUM">Premium</option>
+            </select>
+          </div>
+        </div>
+      }
+
+      @if (rol() === 'VENDEDOR') {
+        <div class="fila">
+          <div class="campo">
+            <label for="edit-comercial">Nombre comercial <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input id="edit-comercial" type="text" formControlName="nombreComercial" maxlength="150" autocomplete="off"
+              [attr.aria-invalid]="campoInvalido('nombreComercial')" />
+            @if (campoInvalido('nombreComercial')) {
+              <p class="error-campo">Introduce un nombre comercial.</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="edit-categoria">Categoría <span class="obligatorio" aria-hidden="true">*</span></label>
+            <select id="edit-categoria" formControlName="categoriaId" [attr.aria-invalid]="campoInvalido('categoriaId')">
+              <option value="">Selecciona una categoría</option>
+              @for (categoria of categorias(); track categoria.id) {
+                <option [value]="categoria.id">{{ categoria.nombre }}</option>
+              }
+            </select>
+            @if (campoInvalido('categoriaId')) {
+              <p class="error-campo">Selecciona una categoría.</p>
+            }
+          </div>
+        </div>
+      }
+
+      @if (rol() === 'ADMIN') {
+        <div class="campo">
+          <label for="edit-sede">Sede</label>
+          <input id="edit-sede" type="text" formControlName="sede" maxlength="100" autocomplete="off"
+            [attr.aria-invalid]="campoInvalido('sede')" />
+        </div>
+      }
+
+      <p class="nota">La contraseña no se puede modificar desde este panel.</p>
+
+      @if (errorGuardado()) {
+        <p class="aviso aviso-error" role="alert">{{ errorGuardado() }}</p>
+      }
+
+      <div class="acciones">
+        <button type="button" class="secondary-button" (click)="cerrar.emit()">Cancelar</button>
+        <button type="submit" class="primary-button" [disabled]="enviando()">
+          {{ enviando() ? 'Guardando…' : 'Guardar cambios' }}
+        </button>
+      </div>
+    </form>
+  }
+</app-ventana-modal>

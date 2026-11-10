@@ -1,0 +1,6 @@
+projectKey=2026-g03-frontend
+serverUrl=http://seralu4.esi.uclm.es:1521
+serverVersion=10.6.0.92116
+dashboardUrl=http://seralu4.esi.uclm.es:1521/dashboard?id=2026-g03-frontend
+ceTaskId=f2e7655e-d2aa-430d-b5ec-7eec339e8f51
+ceTaskUrl=http://seralu4.esi.uclm.es:1521/api/ce/task?id=f2e7655e-d2aa-430d-b5ec-7eec339e8f51

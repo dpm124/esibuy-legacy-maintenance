@@ -1,0 +1,406 @@
+ESIBUY - REGLAS VISUALES OBLIGATORIAS PARA GENERACION CON IA
+================================================================
+Version: 1.0
+Uso: copiar este archivo completo al prompt de cualquier IA que genere o modifique una vista del frontend.
+Objetivo: todas las vistas de ESIBuy deben parecer parte de una unica aplicacion, aunque las desarrollen personas distintas.
+
+
+1. IDENTIDAD VISUAL
+-------------------
+ESIBuy es un comercio electronico universitario. La interfaz debe transmitir confianza, claridad, orden y facilidad de uso.
+El estilo es moderno, sobrio y funcional. Debe priorizar la lectura rapida de productos y acciones de compra.
+
+No crear una interfaz generica de panel administrativo, una landing page publicitaria ni una pantalla recargada de tarjetas.
+No usar estilos futuristas, neon, glassmorphism, exceso de sombras, degradados llamativos ni colores morados.
+No cambiar la identidad visual entre pantallas.
+
+La interfaz debe utilizar siempre:
+- Fondos claros.
+- Superficies blancas.
+- Verde azulado como color principal.
+- Naranja como color de accion destacada.
+- Tipografia Manrope.
+- Bordes discretos y esquinas poco redondeadas.
+- Espaciado regular basado en multiplos de 4 px.
+- Iconos consistentes de una unica libreria.
+
+
+2. PALETA DE COLORES OBLIGATORIA
+--------------------------------
+Declarar estos colores como variables globales y reutilizarlos. No escribir colores arbitrarios dentro de los componentes.
+
+--color-primary: #0F4C5C;
+Color principal. Cabecera, enlaces importantes, botones principales y elementos activos.
+
+--color-primary-dark: #0B3440;
+Hover del color principal, texto sobre fondos claros de marca y estados activos intensos.
+
+--color-primary-soft: #DCECEF;
+Fondos suaves, resaltados, filtros seleccionados y avisos informativos.
+
+--color-accent: #F4A261;
+Acciones destacadas, promociones y llamada visual del carrito. Usar con moderacion.
+
+--color-accent-dark: #D97732;
+Hover y foco del color de acento.
+
+--color-background: #F6F8F7;
+Fondo general de la aplicacion.
+
+--color-surface: #FFFFFF;
+Tarjetas, formularios, menus y zonas de contenido.
+
+--color-surface-muted: #EEF2F1;
+Campos deshabilitados, separadores suaves y fondos secundarios.
+
+--color-text: #102A2E;
+Titulos y texto principal.
+
+--color-text-muted: #5E7478;
+Texto secundario, ayudas y metadatos.
+
+--color-border: #D9E2E3;
+Bordes, divisores y contornos de campos.
+
+--color-success: #2A9D8F;
+Confirmaciones, disponibilidad y operaciones completadas.
+
+--color-warning: #E9C46A;
+Advertencias y estados pendientes.
+
+--color-danger: #D1495B;
+Errores, eliminaciones y acciones destructivas.
+
+Reglas de contraste:
+- El texto principal debe usar --color-text.
+- El texto sobre --color-primary debe ser #FFFFFF.
+- No usar texto gris claro sobre fondo blanco.
+- Los colores nunca deben ser el unico indicador de un estado; acompanarlos con texto o icono.
+
+
+3. TIPOGRAFIA
+-------------
+Usar Manrope en toda la aplicacion.
+
+Importacion recomendada:
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+Variables:
+--font-family: 'Manrope', sans-serif;
+--font-size-xs: 0.75rem;       /* 12 px */
+--font-size-sm: 0.875rem;      /* 14 px */
+--font-size-md: 1rem;          /* 16 px */
+--font-size-lg: 1.125rem;      /* 18 px */
+--font-size-xl: 1.5rem;        /* 24 px */
+--font-size-2xl: 2rem;         /* 32 px */
+
+Pesos:
+- 400: texto normal.
+- 500: texto secundario destacado y etiquetas.
+- 600: botones, nombres de productos y subtitulos.
+- 700: titulos de seccion.
+- 800: titulo principal de pagina, solo cuando sea necesario.
+
+Reglas:
+- No usar Arial, Roboto, Inter, Times New Roman ni fuentes diferentes en una vista.
+- No usar letter-spacing negativo.
+- No escalar el tamano de fuente con vw.
+- La altura de linea del texto normal debe estar entre 1.4 y 1.6.
+- Los titulos deben usar color --color-text.
+- El texto de ayuda debe usar --color-text-muted.
+
+Jerarquia:
+- H1 de pagina: 32 px, peso 800, line-height 1.2.
+- H2 de seccion: 24 px, peso 700, line-height 1.25.
+- H3 de tarjeta: 18 px, peso 700, line-height 1.3.
+- Texto normal: 16 px, peso 400, line-height 1.5.
+- Texto secundario: 14 px, peso 500, line-height 1.4.
+- Etiquetas pequenas: 12 px, peso 700.
+
+
+4. ESCALA DE ESPACIADO Y FORMAS
+--------------------------------
+Usar multiplos de 4 px:
+
+--space-1: 4px;
+--space-2: 8px;
+--space-3: 12px;
+--space-4: 16px;
+--space-5: 20px;
+--space-6: 24px;
+--space-8: 32px;
+--space-10: 40px;
+--space-12: 48px;
+--space-16: 64px;
+
+Reglas:
+- Separacion minima entre controles: 8 px.
+- Separacion habitual entre elementos: 16 px.
+- Separacion entre secciones: 32 px.
+- Padding habitual de tarjetas: 24 px en escritorio y 16 px en movil.
+- Radio de tarjetas y formularios: 8 px.
+- Radio de botones e inputs: 6 px.
+- Radio de badges y chips: 999 px.
+- No usar tarjetas redondeadas dentro de otras tarjetas.
+- No usar sombras fuertes. Si se necesita sombra: 0 4px 16px rgba(16, 42, 46, 0.08).
+- Usar bordes de 1 px con --color-border antes que sombras.
+
+
+5. ESTRUCTURA GENERAL DE TODAS LAS VISTAS
+------------------------------------------
+Todas las pantallas deben respetar esta estructura salvo que el flujo justifique otra cosa:
+
+1. Cabecera global.
+2. Navegacion secundaria, breadcrumbs o titulo de pagina cuando corresponda.
+3. Contenido principal centrado.
+4. Pie de pagina solo cuando aporte informacion util.
+
+Contenedor principal:
+- Ancho maximo: 1200 px.
+- Margin horizontal: auto.
+- Padding horizontal escritorio: 32 px.
+- Padding horizontal movil: 16 px.
+- No colocar el contenido principal pegado a los bordes.
+
+La pagina debe tener una jerarquia visual clara y una accion principal identificable.
+No introducir una cabecera diferente para cada pantalla.
+
+
+6. CABECERA Y FUNCIONES GENERALES
+----------------------------------
+La cabecera es comun a toda la aplicacion.
+
+Especificaciones:
+- Altura escritorio: 72 px.
+- Altura movil: 64 px.
+- Fondo: --color-surface.
+- Borde inferior: 1 px solid --color-border.
+- Posicion: normal o sticky en la parte superior; no tapar el contenido.
+- Contenido centrado en el mismo contenedor maximo de 1200 px.
+
+Orden en escritorio, de izquierda a derecha:
+1. Logo ESIBuy.
+2. Buscador principal flexible.
+3. Acceso a categorias o navegacion principal.
+4. Favoritos, si existe la funcionalidad.
+5. Carrito.
+6. Perfil de usuario.
+
+Logo:
+- Texto ESIBuy con peso 800.
+- Color --color-primary.
+- Nunca sustituirlo por texto generico como Store o Shop.
+- Debe enlazar con la pagina principal.
+
+Buscador:
+- Debe ocupar el espacio flexible disponible.
+- Alto: 40 px.
+- Icono de busqueda a la izquierda.
+- Placeholder en --color-text-muted.
+- Borde --color-border.
+- Foco visible con --color-primary.
+
+Perfil:
+- Siempre en la esquina derecha de la cabecera en escritorio.
+- Representarlo mediante el icono tipico de silueta de usuario: cabeza circular y hombros.
+- La silueta debe ser simple, lineal y reconocible, en color --color-primary.
+- No usar emojis, simbolos de ajedrez, avatares decorativos ni iconos abstractos para representar el perfil.
+- Si hay espacio, mostrar junto al icono el nombre o rol del usuario.
+- Tamano del boton: minimo 40 x 40 px.
+- Debe incluir tooltip accesible.
+- Al pulsarlo debe abrir un menu con las opciones disponibles: perfil, configuracion, cerrar sesion.
+- No mostrar datos sensibles en la cabecera.
+
+Carrito:
+- Situado junto al perfil.
+- Usar icono de carrito con tooltip.
+- Mostrar contador solo si hay productos.
+- El contador debe ser pequeno, legible y no desplazar el icono.
+
+En movil:
+- Mantener logo, carrito, perfil y menu.
+- Ocultar o convertir la navegacion secundaria en menu.
+- El buscador puede ocupar una segunda fila.
+- No comprimir tanto los controles que dejen de ser usables.
+
+
+7. NAVEGACION Y POSICIONAMIENTO
+-------------------------------
+- La navegacion principal debe ser consistente entre vistas.
+- La opcion activa debe identificarse con color, fondo suave y texto, nunca solo con color.
+- En paneles de usuario se puede usar un sidebar de 248 px de ancho en escritorio.
+- El sidebar debe estar a la izquierda y el contenido a la derecha.
+- En movil el sidebar se convierte en menu desplegable o navegacion superior.
+- Los breadcrumbs deben aparecer encima del titulo, no dentro de tarjetas.
+- No utilizar menus flotantes sin relacion clara con el control que los abre.
+
+Posicion recomendada del contenido:
+- Paginas de listado: filtros a la izquierda y resultados a la derecha en escritorio.
+- Paginas de detalle: imagen o resumen a la izquierda y datos/acciones a la derecha.
+- Formularios: ancho maximo 560 px, alineados y con una accion principal al final.
+- Paneles: sidebar de navegacion y area de contenido.
+
+
+8. BOTONES Y CONTROLES
+----------------------
+Boton primario:
+- Fondo --color-primary.
+- Texto blanco.
+- Hover --color-primary-dark.
+- Alto minimo: 40 px.
+- Padding horizontal: 16 px.
+- Peso 700.
+
+Boton de acento:
+- Fondo --color-accent.
+- Texto --color-text.
+- Usarlo para comprar, promocion o accion comercial destacada.
+
+Boton secundario:
+- Fondo transparente o --color-surface.
+- Borde --color-primary.
+- Texto --color-primary.
+
+Boton peligro:
+- Usar --color-danger solo para borrar, bloquear o cancelar.
+- Solicitar confirmacion en acciones irreversibles.
+
+Reglas:
+- Los botones deben indicar claramente la accion.
+- Los botones de herramientas pueden usar solo icono, pero necesitan tooltip.
+- No crear botones con aspecto de enlace sin motivo.
+- No usar texto en un boton si un icono familiar expresa claramente una herramienta.
+- Todo control debe tener estados normal, hover, focus, disabled y loading.
+- Nunca eliminar el outline de foco sin proporcionar una alternativa visible.
+
+
+9. FORMULARIOS
+-------------
+- Cada campo debe tener label visible.
+- El placeholder no sustituye al label.
+- Mostrar errores junto al campo afectado.
+- Usar borde rojo y mensaje textual para errores, no solo color.
+- Agrupar campos relacionados.
+- Mantener el mismo ancho para campos de un mismo formulario.
+- Mostrar el estado de carga del boton al enviar.
+- No borrar el contenido del formulario cuando aparece un error.
+- Usar los validadores de Angular y mensajes comprensibles.
+
+
+10. PRODUCTOS Y TIENDA
+----------------------
+Tarjeta de producto:
+- Imagen con proporcion estable, preferentemente 4:3.
+- Nombre del producto con maximo dos lineas.
+- Precio con peso 800 y color --color-text.
+- Valoracion y disponibilidad en texto e icono.
+- Accion principal visible: ver detalle o anadir al carrito.
+- No cambiar el tamano de la tarjeta cuando cambia el contenido.
+- No usar mas de una tarjeta contenedora para el mismo producto.
+
+Listados:
+- Usar grid estable.
+- Cuatro columnas en escritorio amplio.
+- Tres columnas en escritorio medio.
+- Dos columnas en tablet.
+- Una columna en movil.
+- Mantener separacion de 16 px entre tarjetas.
+
+
+11. ESTADOS DE LA INTERFAZ
+--------------------------
+Toda vista que cargue datos debe contemplar:
+
+- Cargando: skeleton o indicador discreto.
+- Vacio: mensaje claro y accion recomendada.
+- Error: mensaje comprensible y opcion de reintentar.
+- Exito: confirmacion breve sin bloquear el flujo.
+- Sin permisos: explicar que el usuario no puede acceder.
+- Sesion caducada: informar y ofrecer iniciar sesion.
+
+No dejar espacios en blanco sin explicar mientras se cargan datos.
+No usar alertas del navegador como unica interfaz de comunicacion.
+
+
+12. RESPONSIVE
+-------------
+Breakpoints obligatorios:
+- Movil: hasta 639 px.
+- Tablet: 640 px a 1023 px.
+- Escritorio: desde 1024 px.
+- Escritorio amplio: desde 1280 px.
+
+La interfaz debe funcionar sin scroll horizontal.
+No usar posiciones absolutas para organizar el contenido principal.
+Usar CSS Grid y Flexbox.
+Mantener botones tactiles de al menos 40 x 40 px.
+Los textos largos deben saltar de linea correctamente.
+Las tablas deben convertirse en tarjetas o permitir desplazamiento controlado en movil.
+
+
+13. ICONOS E IMAGENES
+---------------------
+- Usar una unica libreria de iconos en toda la aplicacion.
+- No mezclar emojis, SVG manuales y librerias sin justificacion.
+- Todo icono de boton debe tener aria-label o tooltip.
+- Las imagenes deben tener alt descriptivo.
+- Mantener proporciones y tamanos estables.
+- No usar imagenes oscuras, borrosas o decorativas cuando el usuario necesite inspeccionar un producto.
+
+
+14. ANGULAR Y ORGANIZACION DEL CODIGO VISUAL
+---------------------------------------------
+- Reutilizar componentes de `frontend/src/components`.
+- Reutilizar estilos globales de `frontend/src/styles`.
+- Mantener las pantallas en `frontend/src/pages`.
+- Mantener las llamadas HTTP en `frontend/src/services`.
+- No duplicar botones, cabeceras, formularios o tarjetas en cada pagina.
+- Evitar estilos globales dentro de componentes concretos.
+- Usar nombres de clases descriptivos.
+- Mantener la logica de presentacion separada de la logica de acceso a datos.
+- No modificar la configuracion global para resolver un problema local de una vista.
+
+
+15. REGLAS PARA PEDIR CAMBIOS A LA IA
+-------------------------------------
+Usar siempre este contexto al pedir una vista nueva:
+
+"Genera una vista Angular para ESIBuy siguiendo estrictamente docs/reglas-ia-diseno-visual.txt.
+No inventes colores, tipografias, tamanos, radios, sombras ni posiciones nuevas.
+Reutiliza los componentes y variables existentes.
+Indica que componentes reutilizables has usado.
+Incluye estados de carga, vacio, error y exito cuando la vista maneje datos.
+Hazla responsive para movil, tablet y escritorio.
+Respeta accesibilidad, labels visibles, foco de teclado y textos alternativos.
+No incluyas dependencias nuevas sin justificarlo.
+Antes de crear codigo, resume la estructura de la vista y los componentes que vas a reutilizar."
+
+Para una vista concreta, anadir despues:
+- Rol que la utiliza.
+- Objetivo de la pantalla.
+- Datos que muestra.
+- Accion principal.
+- Acciones secundarias.
+- Estados posibles.
+- Ruta Angular esperada.
+
+
+16. REGLAS DE REVISION ANTES DE INTEGRAR
+----------------------------------------
+Una vista generada por IA no se integra si:
+
+[ ] Usa colores fuera de la paleta sin justificacion.
+[ ] Usa una fuente diferente de Manrope.
+[ ] Cambia la cabecera, el perfil, el carrito o la navegacion general.
+[ ] Duplica un componente que ya existe.
+[ ] No funciona en movil.
+[ ] Tiene texto que se solapa o se sale de su contenedor.
+[ ] No tiene labels, focus visible o textos alternativos.
+[ ] Usa botones con estados incompletos.
+[ ] No contempla carga, vacio o error cuando corresponde.
+[ ] Incluye dependencias nuevas no aprobadas.
+[ ] Introduce estilos globales que afectan a otras vistas.
+[ ] Usa una tarjeta dentro de otra tarjeta sin necesidad.
+[ ] Utiliza gradientes, blobs, decoracion excesiva o una composicion de landing page.
+
+La vista se acepta cuando mantiene la identidad visual de ESIBuy y parece construida por el mismo equipo que el resto de pantallas.

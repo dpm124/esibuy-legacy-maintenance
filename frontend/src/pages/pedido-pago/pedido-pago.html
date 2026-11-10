@@ -1,0 +1,194 @@
+<section class="pago" [attr.aria-busy]="cargando()">
+  <header>
+    @if (!pagado()) {
+      <app-enlace-volver ruta="/mis-pedidos" texto="Volver a mis pedidos" />
+    }
+    <p class="eyebrow">{{ pagado() ? 'Compra finalizada' : 'Paso 3 de 3' }}</p>
+    <h1>{{ pagado() ? 'Pago completado' : 'Pagar pedido' }}</h1>
+    @if (!pagado()) {
+      <p class="subtitulo">Revisa tu pedido y confirma el pago para que el vendedor pueda prepararlo.</p>
+    }
+    <app-pasos-compra [pasoActual]="pagado() ? 4 : 3" />
+  </header>
+
+  @if (cargando()) {
+    <output class="skeleton" aria-label="Cargando el pedido">
+      @for (fila of [1, 2, 3]; track fila) {
+        <span class="skeleton-row"></span>
+      }
+    </output>
+  } @else if (mensajeError()) {
+    <div class="state-message state-error" role="alert">
+      <p class="state-title">{{ mensajeError() }}</p>
+      <button type="button" class="secondary-button" (click)="cargarPedido()">Reintentar</button>
+    </div>
+  } @else if (pedido(); as pedido) {
+    @if (pagado()) {
+      <output class="exito exito-pago">
+        <span class="exito-icono exito-icono-pago" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="14" rx="3" />
+            <path d="M3 10h18" />
+            <path d="M7 15h4" />
+          </svg>
+
+          <span class="pago-confirmado-icono">
+            <svg viewBox="0 0 24 24">
+              <path d="m5 12 4 4L19 6" />
+            </svg>
+          </span>
+        </span>
+
+        <span class="exito-etiqueta">Pago confirmado</span>
+
+        <h2>{{ pagoCompletado() ? '¡Gracias por tu compra!' : 'Este pedido ya está pagado' }}</h2>
+
+        <p class="exito-descripcion">
+          {{
+            pagoCompletado()
+              ? 'Tu pago se ha completado correctamente.'
+              : 'El pago de este pedido ya está registrado. No necesitas volver a pagar.'
+          }}
+        </p>
+
+        @if (pagoCompletado()) {
+          <div class="exito-siguiente">
+            <span class="exito-siguiente-icono" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z" />
+                <path d="m3 7.5 9 4.5 9-4.5" />
+                <path d="M12 12v9" />
+                <path d="m7.5 5.25 9 4.5" />
+              </svg>
+            </span>
+
+            <div>
+              <p class="exito-siguiente-titulo">¿Qué ocurre ahora?</p>
+              <p class="exito-siguiente-texto">Tu pedido queda pendiente de tramitación por el vendedor.</p>
+            </div>
+          </div>
+        }
+
+        <a class="primary-button" routerLink="/catalogo">
+          Seguir comprando
+          <svg class="exito-flecha" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14" />
+            <path d="m13 6 6 6-6 6" />
+          </svg>
+        </a>
+        <a class="secondary-button" routerLink="/mis-pedidos">Ver mis pedidos</a>
+      </output>
+    } @else {
+      @if (mensajeAviso()) {
+        <div class="state-message state-error" role="alert">
+          <p class="state-title">{{ mensajeAviso() }}</p>
+          <a class="secondary-button" routerLink="/cesta">Volver a la cesta</a>
+        </div>
+      }
+
+      <div class="pago-contenido">
+        <div class="pago-datos">
+          <section class="panel" aria-labelledby="titulo-productos">
+            <div class="panel-cabecera">
+              <h2 id="titulo-productos">Tu pedido</h2>
+              <span class="contador">
+                {{ articulos() }} {{ articulos() === 1 ? 'artículo' : 'artículos' }}
+              </span>
+            </div>
+
+            <ul class="ticket">
+              @for (linea of pedido.lineas; track linea.productoId) {
+                <li class="ticket-linea">
+                  <span class="ticket-nombre">
+                    <span class="ticket-cantidad">{{ linea.cantidad }}×</span>
+                    {{ linea.nombre }}
+                  </span>
+                  <span class="ticket-precio">
+                    {{ linea.subtotal | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
+                  </span>
+                </li>
+              }
+            </ul>
+          </section>
+
+          <section class="panel" aria-labelledby="titulo-pago">
+            <div class="datos-pago-cabecera">
+              <h2 id="titulo-pago">Datos del pago</h2>
+              <p class="datos-pago-subtitulo">Comprueba cómo pagas y dónde recibirás tu pedido.</p>
+            </div>
+
+            <ul class="datos-pago-lista">
+              <li class="dato-pago">
+                <span class="dato-icono" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M12 21s-7-5.2-7-11a7 7 0 0 1 14 0c0 5.8-7 11-7 11Z" />
+                    <circle cx="12" cy="10" r="2.5" />
+                  </svg>
+                </span>
+                <div class="dato-texto">
+                  <p class="dato-etiqueta">Dirección de envío</p>
+                  <p class="dato-valor">{{ direccionTexto() ?? 'Dirección guardada en tu pedido' }}</p>
+                </div>
+              </li>
+
+                            <li class="dato-pago">
+                <span class="dato-icono" aria-hidden="true">
+                  @if (logoMetodo(); as logo) {
+                    <img class="dato-logo" [src]="logo" alt="" (error)="marcarLogoNoDisponible()" />
+                  } @else {
+                    <svg viewBox="0 0 24 24">
+                      <rect x="3" y="5" width="18" height="14" rx="3" />
+                      <path d="M3 10h18" />
+                      <path d="M7 15h4" />
+                    </svg>
+                  }
+                </span>
+                <div class="dato-texto">
+                  <p class="dato-etiqueta">Método de pago</p>
+                  <p class="dato-valor">{{ pedido.metodoPago ?? 'Sin elegir' }}</p>
+                </div>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <aside class="resumen" aria-label="Resumen del pago">
+          <h2>Resumen del pago</h2>
+
+          <dl class="resumen-filas">
+            <div class="resumen-fila">
+              <dt>Artículos</dt>
+              <dd>{{ articulos() }}</dd>
+            </div>
+
+            @if (ahorro() > 0) {
+              <div class="resumen-fila">
+                <dt>Importe sin descuentos</dt>
+                <dd>{{ importeSinDescuento() | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</dd>
+              </div>
+              <div class="resumen-fila resumen-ahorro">
+                <dt>Descuentos aplicados</dt>
+                <dd>-{{ ahorro() | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</dd>
+              </div>
+            }
+          </dl>
+
+          <div class="resumen-total">
+            <span>Total a pagar</span>
+            <strong>{{ pedido.total | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</strong>
+          </div>
+
+          <button type="button" class="accent-button boton-pagar" [disabled]="pagando()" (click)="pagar()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            {{ pagando() ? 'Procesando pago...' : 'Pagar ' + (pedido.total | currency: 'EUR' : 'symbol' : '1.2-2' : 'es') }}
+          </button>
+
+          <p class="ayuda">Cuando pagues, el vendedor recibirá tu pedido para tramitarlo.</p>
+        </aside>
+      </div>
+    }
+  }
+</section>

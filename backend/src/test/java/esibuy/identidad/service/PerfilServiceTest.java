@@ -1,0 +1,94 @@
+package esibuy.identidad.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import esibuy.exception.RecursoNoEncontradoException;
+import esibuy.identidad.dto.ModificarPerfilPeticion;
+import esibuy.identidad.dto.PerfilClienteDto;
+import esibuy.identidad.model.Cliente;
+import esibuy.identidad.model.EstadoUsuario;
+import esibuy.identidad.model.RolUsuario;
+import esibuy.identidad.model.TipoCliente;
+import esibuy.identidad.model.Usuario;
+import esibuy.identidad.repository.ClienteRepository;
+import esibuy.identidad.repository.UsuarioRepository;
+
+class PerfilServiceTest {
+
+    private static final String ID = "cliente-1";
+
+    private UsuarioRepository usuarioRepository;
+    private ClienteRepository clienteRepository;
+    private PerfilService servicio;
+
+    @BeforeEach
+    void preparar() {
+        usuarioRepository = mock(UsuarioRepository.class);
+        clienteRepository = mock(ClienteRepository.class);
+        servicio = new PerfilService(usuarioRepository, clienteRepository);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(
+                new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                        EstadoUsuario.ACTIVO, Instant.parse("2026-01-01T00:00:00Z"))));
+    }
+
+    private static Cliente cliente() {
+        Cliente cliente = new Cliente();
+        cliente.setUsuarioId(ID);
+        cliente.setDni("12345678Z");
+        cliente.setTelefono("612345678");
+        cliente.setFechaNacimiento(LocalDate.of(1998, 5, 14));
+        cliente.setTipoCliente(TipoCliente.NORMAL);
+        return cliente;
+    }
+
+    @Test
+    @DisplayName("El perfil reúne los datos de la cuenta y de la ficha del cliente")
+    void obtenerPerfil_devuelveDatosDelCliente() {
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(cliente()));
+
+        PerfilClienteDto perfil = servicio.obtenerPerfil(ID);
+
+        assertThat(perfil.email()).isEqualTo("laura@esibuy.com");
+        assertThat(perfil.telefono()).isEqualTo("612345678");
+        assertThat(perfil.tipoCliente()).isEqualTo(TipoCliente.NORMAL);
+    }
+
+    @Test
+    @DisplayName("Sin ficha de cliente no hay perfil")
+    void obtenerPerfil_sinFicha_lanzaNoEncontrado() {
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.obtenerPerfil(ID)).isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
+    @Test
+    @DisplayName("Modificar el perfil guarda ficha y nombre sin tocar el email")
+    void modificarPerfil_guardaFichaYNombre() {
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(cliente()));
+        ModificarPerfilPeticion peticion = new ModificarPerfilPeticion(" Laura María ", "García López", "87654321x",
+                "600111222", LocalDate.of(1995, 3, 2), TipoCliente.PREMIUM);
+
+        PerfilClienteDto perfil = servicio.modificarPerfil(ID, peticion);
+
+        ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
+        verify(clienteRepository).save(captor.capture());
+        assertThat(captor.getValue().getTipoCliente()).isEqualTo(TipoCliente.PREMIUM);
+        assertThat(captor.getValue().getDni()).isEqualTo("87654321X");
+        verify(usuarioRepository).actualizarDatosBasicos(ID, "Laura María", "García López", "laura@esibuy.com");
+        assertThat(perfil.nombre()).isEqualTo("Laura María");
+        assertThat(perfil.tipoCliente()).isEqualTo(TipoCliente.PREMIUM);
+    }
+}

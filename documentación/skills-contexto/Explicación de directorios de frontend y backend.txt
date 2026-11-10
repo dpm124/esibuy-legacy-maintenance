@@ -1,0 +1,31 @@
+Frontend:
+
+	- app: Configuración de rutas.
+		* guards: Checks que hace la aplicación antes de redirigirte a una página.
+	- components: TODO el código reutilizable/usado por varias pages del frontend. Por ejemplo: la barra de navegación superior.
+	- pages: Código de cada vista/funcionalidad individual del sistema. Por ejemplo: La página de panel de administrador.
+	- services: Conexiones con la API. Por ejemplo: Obtener (GET) la lista de categorías.
+	- styles: Tipologías comunes para todo el frontend. 
+	- types: "Entidades/clases pero en frontend". Por ejemplo: Interfaz usuario, categorías... etc.
+
+-----
+
+Backend:
+
+Flujo: Controller → Service → Repository → Model
+El controller recibe y responde HTTP; el service aplica las reglas del negocio; el repository consulta o modifica MongoDB usando los modelos. Los DTO y mappers separan los datos de la API de los documentos internos.
+
+	- identidad/: funcionalidades de usuarios, registro y sesiones:
+		* controller/: endpoints HTTP.
+		* service/: lógica de login, registro, usuarios, sesiones e imágenes (por ahora).
+		* repository/: consultas y persistencia en MongoDB.
+		* model/: documentos MongoDB y enums del dominio.
+		* dto/: objetos que entran o salen por la API.
+		* mapper/: conversión entre documentos/modelos y DTO.
+		* config/: configuración propia de identidad, actualmente cómo servir las imágenes de perfil.
+
+	- tienda/: funcionalidades de categorías y productos, con las mismas capas que "identidad/".
+	- security/: reglas de acceso por rol, filtro de sesiones y configuración de contraseñas.
+	- config/: configuración técnica general.
+	- exception/: excepciones comunes y conversión de errores a respuestas HTTP.
+	- EsiBuyBackendApplication.java: punto de entrada que arranca Spring Boot.

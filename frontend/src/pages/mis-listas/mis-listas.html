@@ -1,0 +1,377 @@
+
+<app-enlace-volver />
+
+<section class="lists-hero" aria-labelledby="lists-title">
+  <div class="lists-intro">
+    <p class="eyebrow">Tu espacio personal</p>
+    <h1 id="lists-title">Mis listas</h1>
+    <p class="page-description">
+      Guarda tus productos favoritos y organiza tus compras como quieras.
+    </p>
+  </div>
+</section>
+
+<section class="lists-section" aria-labelledby="lists-section-title">
+
+  @if (listaSeleccionada(); as lista) {
+    <div class="section-heading">
+      <div>
+        <button class="back-button" type="button" (click)="volverAListas()">
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+          Volver a mis listas
+        </button>
+
+        <p class="eyebrow">
+          {{ lista.esFavoritos ? 'Tus productos favoritos' : 'Lista personalizada' }}
+        </p>
+
+        <h2>{{ lista.nombre }}</h2>
+        <p class="result-count">{{ lista.productosId.length }} productos</p>
+      </div>
+
+      @if (!lista.esFavoritos) {
+        <div class="section-heading-actions">
+          <button class="secondary-button" type="button" (click)="renombrarLista(lista)">
+            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+            Cambiar nombre
+          </button>
+
+          <button class="danger-button" type="button" (click)="pedirConfirmacionEliminar(lista)">
+            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+            Eliminar lista
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (lista.productosId.length === 0) {
+      <div class="lists-message">
+        <span class="material-symbols-outlined empty-icon">inventory_2</span>
+        <h3>Esta lista está vacía</h3>
+        <p>Aún no has añadido ningún producto.</p>
+        <a routerLink="/catalogo" class="secondary-button">Explorar catálogo</a>
+      </div>
+    } @else {
+      <div class="saved-products">
+        @for (productoId of lista.productosId; track productoId) {
+          <article class="saved-product">
+            @if (productosGuardados()[productoId]; as resultado) {
+              @if (resultado.estado === 'disponible') {
+                <div class="saved-product-icon">
+                  <span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
+                </div>
+                <div class="saved-product-info">
+                  <div class="saved-product-details">
+                    <span class="product-category">{{ resultado.producto.categorias.join(' · ') || 'Sin categoría' }}</span>
+                    <h3>{{ resultado.producto.nombre }}</h3>
+                    <p class="product-description">{{ resultado.producto.descripcion || 'No hay una descripción disponible.' }}</p>
+                  </div>
+                  <div class="saved-product-meta">
+                    @if (valoraciones()[productoId]; as valoracion) {
+                      @if (valoracion.estado === 'cargando') {
+                        <output>Cargando valoraciones...</output>
+                      } @else if (valoracion.estado === 'error') {
+                        <div role="alert">
+                          <p>No se pudieron cargar las valoraciones.</p>
+                          <button class="secondary-button" type="button" (click)="cargarValoracion(productoId)">
+                            Reintentar valoraciones
+                          </button>
+                        </div>
+                      } @else if (valoracion.datos.media !== null) {
+                        <span>
+                          {{ valoracion.datos.media | number: '1.1-1' : 'es' }} de 5 ·
+                          {{ valoracion.datos.numeroValoraciones }}
+                          {{ valoracion.datos.numeroValoraciones === 1 ? 'valoración' : 'valoraciones' }}
+                        </span>
+                      } @else {
+                        <span>Todavía no hay valoraciones</span>
+                      }
+                    }
+                    <span class="product-availability">Disponible</span>
+                    @if (resultado.producto.pocoStock) {
+                      <span class="product-stock">¡Poco stock!</span>
+                    }
+                    <strong class="product-price">{{ resultado.producto.precio | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</strong>
+                    @if (resultado.producto.requierePremium) {
+                      <p class="product-premium">Exclusivo para clientes Premium</p>
+                    }
+                  </div>
+                </div>
+                <div class="saved-product-actions">
+                  <a class="secondary-button" [routerLink]="['/catalogo/detalle-producto', productoId]">Ver detalles</a>
+                  @if (!resultado.producto.requierePremium) {
+                    <button class="primary-button" type="button" [disabled]="productosAnadiendo().has(productoId)"
+                      (click)="anadirACesta(resultado.producto)">
+                      {{ productosAnadiendo().has(productoId) ? 'Añadiendo...' : 'Añadir a la cesta' }}
+                    </button>
+                  }
+                </div>
+              } @else if (resultado.estado === 'cargando') {
+                <output>Cargando producto...</output>
+              } @else if (resultado.estado === 'no-disponible') {
+                <p>Este producto ya no está disponible. ID: {{ productoId }}</p>
+              } @else {
+                <div role="alert">
+                  <p>No se pudo cargar el producto. ID: {{ productoId }}</p>
+                  <button class="secondary-button" type="button" (click)="cargarProducto(productoId)">Reintentar</button>
+                </div>
+              }
+            }
+
+            <button
+              class="remove-button"
+              type="button"
+              (click)="quitarProducto(productoId)"
+              [attr.aria-label]="'Quitar ' + nombreProducto(productoId) + ' de la lista'"
+              title="Quitar de la lista"
+            >
+              <span class="material-symbols-outlined">delete</span>
+            </button>
+          </article>
+        }
+      </div>
+    }
+
+  } @else {
+    <div class="lists-section-heading">
+      <div>
+        <p class="eyebrow">Organiza tus productos</p>
+        <h2 id="lists-section-title">Tus listas guardadas</h2>
+      </div>
+
+      <button class="primary-button" type="button" (click)="abrirFormulario()">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        Crear lista
+      </button>
+    </div>
+
+    @if (cargando()) {
+      <output class="lists-message">
+        Cargando tus listas...
+      </output>
+    } @else if (mensajeError(); as mensaje) {
+      <div class="lists-message lists-error" role="alert">
+        <p>{{ mensaje }}</p>
+        <button class="secondary-button" type="button" (click)="cargarListas()">
+          Reintentar
+        </button>
+      </div>
+    } @else {
+      <div class="lists-grid">
+        @for (lista of listas(); track lista.id) {
+          <article class="list-card">
+
+            <button
+              class="list-card-main"
+              type="button"
+              (click)="seleccionarLista(lista)"
+            >
+              <div class="list-icon" [class.favorites-icon]="lista.esFavoritos">
+                <span class="material-symbols-outlined">
+                  {{ lista.esFavoritos ? 'favorite' : 'folder' }}
+                </span>
+              </div>
+
+              <div class="list-info">
+                <h3>{{ lista.nombre }}</h3>
+                <span>{{ lista.productosId.length }} productos</span>
+              </div>
+
+              <span class="material-symbols-outlined arrow-icon">
+                chevron_right
+              </span>
+            </button>
+
+            @if (!lista.esFavoritos) {
+              <button
+                class="rename-button"
+                type="button"
+                (click)="renombrarLista(lista)"
+                aria-label="Cambiar nombre de la lista"
+                title="Cambiar nombre"
+              >
+                <span class="material-symbols-outlined">edit</span>
+              </button>
+
+              <button
+                class="delete-list-button"
+                type="button"
+                (click)="pedirConfirmacionEliminar(lista)"
+                aria-label="Eliminar la lista"
+                title="Eliminar lista"
+              >
+                <span class="material-symbols-outlined">delete</span>
+              </button>
+            }
+          </article>
+        }
+      </div>
+
+      @if (listas().length === 0) {
+        <div class="lists-message">
+          <p>Todavía no tienes listas.</p>
+        </div>
+      }
+    }
+  }
+
+</section>
+
+@if (mostrarFormulario()) {
+  <div class="modal-backdrop" (click)="pulsarFondo($event, 'crear')" (keydown.escape)="cerrarFormulario()">
+    <dialog
+      open
+      class="create-modal"
+      aria-modal="true"
+      aria-labelledby="create-list-title"
+    >
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">Organiza tus productos</p>
+          <h2 id="create-list-title">Crear nueva lista</h2>
+        </div>
+
+        <button
+          class="close-button"
+          type="button"
+          (click)="cerrarFormulario()"
+          aria-label="Cerrar"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <label for="list-name">Nombre de la lista</label>
+      <input
+        id="list-name"
+        type="text"
+        placeholder="Ej. Ideas para regalar"
+        [value]="nuevoNombre()"
+        (input)="nuevoNombre.set($any($event.target).value)"
+        (keydown.enter)="crearLista()"
+        maxlength="60"
+      />
+
+      @if (mensajeFormulario(); as mensaje) {
+        <p class="form-error" role="alert">{{ mensaje }}</p>
+      }
+
+      <div class="modal-actions">
+        <button class="secondary-button" type="button" (click)="cerrarFormulario()">
+          Cancelar
+        </button>
+        <button class="primary-button" type="button" (click)="crearLista()">
+          Crear lista
+        </button>
+      </div>
+    </dialog>
+  </div>
+}
+
+<!-- Cambiar el nombre de una lista personalizada -->
+@if (listaARenombrar(); as lista) {
+  <div class="modal-backdrop" (click)="pulsarFondo($event, 'renombrar')" (keydown.escape)="cerrarRenombrar()">
+    <dialog
+      open
+      class="create-modal rename-modal"
+      aria-modal="true"
+      aria-labelledby="rename-list-title"
+    >
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">Lista personalizada</p>
+          <h2 id="rename-list-title">Cambiar nombre</h2>
+        </div>
+
+        <button
+          class="close-button"
+          type="button"
+          (click)="cerrarRenombrar()"
+          [disabled]="renombrando()"
+          aria-label="Cerrar"
+          title="Cerrar"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="current-name">
+        <span class="material-symbols-outlined" aria-hidden="true">folder</span>
+        <div>
+          <span class="current-name-label">Nombre actual</span>
+          <strong>{{ lista.nombre }}</strong>
+        </div>
+        <span class="current-name-count">{{ lista.productosId.length }} productos</span>
+      </div>
+
+      <form (submit)="$event.preventDefault(); guardarNombre()">
+        <label for="rename-list-name">Nuevo nombre</label>
+        <div class="input-with-icon" [class.input-invalid]="errorRenombrar()">
+          <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+          <input
+            #campoRenombrar
+            id="rename-list-name"
+            type="text"
+            autocomplete="off"
+            placeholder="Ej. Ideas para regalar"
+            [value]="nombreRenombrar()"
+            (input)="escribirNombreRenombrar($any($event.target).value)"
+            [maxLength]="LONGITUD_MAXIMA_NOMBRE"
+            [attr.aria-invalid]="errorRenombrar() ? true : null"
+            aria-describedby="rename-list-help"
+          />
+        </div>
+
+        <div class="field-footer" id="rename-list-help">
+          @if (errorRenombrar(); as error) {
+            <p class="form-error" role="alert">
+              <span class="material-symbols-outlined" aria-hidden="true">error</span>
+              {{ error }}
+            </p>
+          } @else if (nombreSinCambios()) {
+            <p class="form-hint">Escribe un nombre diferente al actual.</p>
+          } @else {
+            <p class="form-hint form-hint-ok">
+              <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+              Nombre disponible
+            </p>
+          }
+          <span class="char-count">{{ nombreRenombrar().length }}/{{ LONGITUD_MAXIMA_NOMBRE }}</span>
+        </div>
+
+        <div class="modal-actions">
+          <button
+            class="secondary-button"
+            type="button"
+            (click)="cerrarRenombrar()"
+            [disabled]="renombrando()"
+          >
+            Cancelar
+          </button>
+          <button class="primary-button" type="submit" [disabled]="!puedeGuardarNombre()">
+            @if (renombrando()) {
+              <span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span>
+              Guardando...
+            } @else {
+              <span class="material-symbols-outlined" aria-hidden="true">check</span>
+              Guardar nombre
+            }
+          </button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+}
+
+<!-- HU-30: confirmación antes de eliminar una lista personalizada -->
+@if (listaAEliminar(); as lista) {
+  <app-dialogo-confirmacion
+    titulo="Eliminar lista"
+    [mensaje]="'¿Seguro que quieres eliminar la lista «' + lista.nombre + '»? Los productos no se borran del catálogo ni de tus pedidos.'"
+    textoConfirmar="Sí, eliminar lista"
+    [peligroso]="true"
+    [ocupado]="eliminando()"
+    (confirmar)="eliminarLista()"
+    (cancelar)="cancelarEliminar()"
+  />
+}

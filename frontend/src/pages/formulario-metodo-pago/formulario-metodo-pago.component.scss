@@ -1,0 +1,201 @@
+/*
+ * Estilos del formulario "Añadir método de pago" (HU-11). Siguen los de "Añadir dirección" (HU-05):
+ * etiqueta encima, cajas de 40 px, asterisco y errores en rojo. Lo nuevo es el logo dentro del desplegable,
+ * los logos de "Métodos que acepta ESIBuy" y la rejilla de 2 columnas (caducidad y CVC, uno al lado del otro).
+ */
+
+.descripcion {
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+/* Rejilla de 2 columnas: cada campo ocupa 1 (mitad) o las 2 (ancho) */
+.formulario-metodo-pago {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.campo-ancho {
+  grid-column: 1 / -1;
+}
+
+.campo {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+
+  input,
+  select {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    /* El desplegable no hereda la letra Manrope por sí solo */
+    font: inherit;
+    font-weight: 400;
+  }
+
+  /* Campo con error: borde rojo además del mensaje (el color nunca va solo) */
+  [aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+}
+
+/* ---- Desplegable con el logo del método elegido a la izquierda ---- */
+.selector-tipo {
+  display: block;
+
+  select {
+    min-height: 48px;
+    padding-left: 68px;
+    padding-right: var(--space-10);
+    font-weight: 600;
+  }
+
+  /* La flecha común se dibuja para 40 px de alto: aquí se centra en los 48 */
+  &::after {
+    top: 21px;
+    bottom: auto;
+  }
+}
+
+/* Foco del desplegable (va después de .selector-tipo select por el orden de especificidad) */
+.campo select:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.logo-elegido {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  display: inline-flex;
+  width: 48px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: #FFFFFF;
+  color: var(--color-primary);
+  transform: translateY(-50%);
+  pointer-events: none;
+
+  .material-symbols-outlined {
+    font-size: 20px;
+  }
+}
+
+/* Logos del desplegable y de "Métodos que acepta ESIBuy": caben enteros sin deformarse */
+img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* ---- Antes de elegir: los métodos que acepta ESIBuy ---- */
+.sin-elegir {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+  background: var(--color-background);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.logos-disponibles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    width: 56px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: #FFFFFF;
+    color: var(--color-primary);
+  }
+}
+
+.obligatorio,
+.error-campo {
+  color: var(--color-danger);
+}
+
+.error-campo,
+.ayuda-campo,
+.nota-seguridad {
+  font-size: 0.8125rem;
+}
+
+.ayuda-campo,
+.nota-seguridad {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.nota-seguridad {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+
+  .material-symbols-outlined {
+    color: var(--color-success);
+    font-size: 18px;
+  }
+}
+
+.aviso {
+  margin-top: 0;
+}
+
+.aviso-reintentar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* Móvil: una sola columna y botones a lo ancho de la pantalla */
+@media (max-width: 639px) {
+  .formulario-metodo-pago {
+    grid-template-columns: 1fr;
+  }
+
+  .acciones {
+    flex-direction: column-reverse;
+
+    button {
+      width: 100%;
+    }
+  }
+}

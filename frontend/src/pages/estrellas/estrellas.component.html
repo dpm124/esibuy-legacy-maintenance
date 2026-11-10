@@ -1,0 +1,55 @@
+<ng-template #estrella let-relleno>
+  <span class="estrella" aria-hidden="true">
+    <svg class="estrella-forma estrella-contorno" viewBox="0 0 24 24" focusable="false">
+      <path
+        d="M12 2l3.19 6.63 7.31.61-5.46 4.73 1.64 7.03L12 17.27 5.32 21l1.64-7.03L1.5 9.24l7.31-.61z"
+      />
+    </svg>
+    <span class="estrella-relleno" [style.width.%]="relleno">
+      <svg class="estrella-forma" viewBox="0 0 24 24" focusable="false">
+        <path
+          d="M12 2l3.19 6.63 7.31.61-5.46 4.73 1.64 7.03L12 17.27 5.32 21l1.64-7.03L1.5 9.24l7.31-.61z"
+        />
+      </svg>
+    </span>
+  </span>
+</ng-template>
+
+@if (editable()) {
+  <fieldset
+    class="estrellas estrellas-editables"
+    [class.estrellas-grandes]="tamano() === 'grande'"
+    (mouseleave)="previa.set(null)"
+  >
+    <legend class="solo-lectores">Elige tu puntuación de 1 a 5 estrellas</legend>
+    @for (numero of estrellas; track numero) {
+      <label
+        class="estrella-boton"
+        [title]="etiquetaEstrella(numero)"
+        (mouseenter)="previa.set(numero)"
+      >
+        <input
+          type="radio"
+          class="estrella-input"
+          [name]="nombre"
+          [value]="numero"
+          [checked]="valor() === numero"
+          (change)="seleccionar.emit(numero)"
+          (focus)="previa.set(numero)"
+          (blur)="previa.set(null)"
+        />
+        <span class="solo-lectores">{{ etiquetaEstrella(numero) }}</span>
+        <ng-container
+          *ngTemplateOutlet="estrella; context: { $implicit: rellenos()[numero - 1] }"
+        />
+      </label>
+    }
+  </fieldset>
+} @else {
+  <div class="estrellas" [class.estrellas-grandes]="tamano() === 'grande'">
+    <span class="solo-lectores">{{ etiqueta() }}</span>
+    @for (numero of estrellas; track numero) {
+      <ng-container *ngTemplateOutlet="estrella; context: { $implicit: rellenos()[numero - 1] }" />
+    }
+  </div>
+}

@@ -1,0 +1,17 @@
+<app-ventana-modal [titulo]="titulo()" (cerrar)="cancelar.emit()">
+  <p class="mensaje">{{ mensaje() }}</p>
+  <ng-content />
+  <div class="acciones">
+    <button type="button" class="secondary-button" (click)="cancelar.emit()">Cancelar</button>
+    <button
+      type="button"
+      class="boton-confirmar"
+      [class.primary-button]="!peligroso()"
+      [class.danger-button]="peligroso()"
+      [disabled]="ocupado()"
+      (click)="confirmar.emit()"
+    >
+      {{ textoConfirmar() }}
+    </button>
+  </div>
+</app-ventana-modal>

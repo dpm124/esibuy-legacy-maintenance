@@ -1,0 +1,75 @@
+@if (mostrarCabecera()) {
+  <header class="global-header">
+    <div class="header-content">
+      <a class="brand" routerLink="/" aria-label="ESIBuy, ir al inicio">
+        <span>ESI</span><span class="brand-accent">Buy</span>
+      </a>
+
+      <nav class="estado-navegacion" aria-label="Ubicación actual">
+        <a routerLink="/">Inicio</a>
+        <span aria-hidden="true">/</span>
+        <!-- Páginas que cuelgan de otra (por ejemplo, "Mi perfil / Mis direcciones"): la ruta lo dice en data.padre -->
+        @if (rutaPadre(); as padre) {
+          <a class="enlace-padre" [routerLink]="padre.ruta">{{ padre.menu }}</a>
+          <span aria-hidden="true">/</span>
+        }
+        <span class="pagina-actual" aria-current="page">{{ etiquetaRuta() }}</span>
+      </nav>
+
+      @if (sesionService.usuario(); as usuario) {
+        <div class="header-actions">
+          @if (usuario.rol === 'CLIENTE') {
+            <!-- Listas de productos y Favoritos (HU-22, HU-24, HU-30) -->
+            <a class="header-action boton-listas" routerLink="/mis-listas" aria-label="Gestionar mis listas personalizadas">
+              <span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>
+              <span class="texto-listas">Mis listas</span>
+            </a>
+
+            <a class="header-action boton-carrito" routerLink="/cesta" aria-label="Ver mi cesta de la compra">
+              <span class="icono-carrito">
+                <span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span>
+
+                @if (numeroArticulosCesta() > 0) {
+                  <span class="cesta-contador">{{ numeroArticulosCesta() }}</span>
+                }
+              </span>
+            </a>
+          }
+
+          <!-- Menú de la cuenta (como el de Gmail): "Gestionar mi perfil" (clientes) y "Cerrar sesión" -->
+          <app-menu-cuenta [usuario]="usuario" (cerrarSesion)="pedirConfirmacionCierre()" />
+        </div>
+      } @else {
+        <a class="header-action enlace-invitado" [routerLink]="enlaceInvitado()">{{
+          textoEnlaceInvitado()
+        }}</a>
+      }
+    </div>
+  </header>
+}
+
+@if (sesionCerrada() && !sesionService.estaAutenticado()) {
+  <div class="contenedor-aviso">
+    <output class="aviso aviso-exito aviso-cierre">
+      <span>Has cerrado sesión correctamente.</span>
+      <button
+        type="button"
+        class="cerrar-aviso"
+        aria-label="Ocultar aviso"
+        (click)="ocultarAvisoCierre()"
+      >
+        ✕
+      </button>
+    </output>
+  </div>
+}
+
+@if (confirmandoCierre()) {
+  <app-dialogo-confirmacion
+    titulo="Cerrar sesión"
+    mensaje="¿Estás seguro de que quieres cerrar sesión? Tendrás que volver a iniciar sesión para acceder a tu cuenta."
+    textoConfirmar="Sí, cerrar sesión"
+    (confirmar)="cerrarSesion()"
+    (cancelar)="cancelarCierre()"
+  />
+}

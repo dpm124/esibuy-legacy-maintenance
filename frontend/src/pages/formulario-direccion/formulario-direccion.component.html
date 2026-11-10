@@ -1,0 +1,127 @@
+<!-- HU-05 · Ventana "Añadir dirección" (HU-08: también "Modificar dirección", con los datos ya escritos).
+     La ventana (fondo oscuro, X, tecla Escape) es el componente común app-ventana-modal.
+     Pulsar fuera no la cierra: así un clic sin querer no borra lo escrito -->
+<app-ventana-modal [titulo]="titulo()" anchoMaximo="640px" [cerrarAlPulsarFuera]="false" (cerrar)="cerrar.emit()">
+  @if (modificando()) {
+    <p class="descripcion">Cambia lo que necesites y guarda: tus próximos pedidos usarán los datos nuevos.</p>
+  } @else {
+    <p class="descripcion">Guárdala en tu cuenta para poder elegirla cuando hagas un pedido.</p>
+  }
+
+  <!-- novalidate: los errores los enseña Angular con nuestros mensajes, no los globos del navegador -->
+  <form class="formulario-direccion" [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+    <!-- Cada campo: etiqueta visible (* = obligatorio), la caja de texto y su mensaje de error.
+         El texto del error lo elige mensajeDe() según la regla que no se cumple (reglas-direccion.ts) -->
+    <label class="campo campo-ancho">
+      <span>Calle <span class="obligatorio" aria-hidden="true">*</span></span>
+      <input
+        type="text"
+        formControlName="calle"
+        [maxlength]="limites.calle"
+        autocomplete="address-line1"
+        placeholder="Ej.: Calle Toledo"
+        [attr.aria-invalid]="campoInvalido('calle')"
+      />
+      @if (campoInvalido('calle')) {
+        <small class="error-campo">{{ mensajeDe('calle') }}</small>
+      }
+    </label>
+
+    <label class="campo">
+      <span>Número <span class="obligatorio" aria-hidden="true">*</span></span>
+      <input
+        type="text"
+        formControlName="numero"
+        [maxlength]="limites.numero"
+        autocomplete="off"
+        placeholder="Ej.: 12 o s/n"
+        [attr.aria-invalid]="campoInvalido('numero')"
+      />
+      @if (campoInvalido('numero')) {
+        <small class="error-campo">{{ mensajeDe('numero') }}</small>
+      }
+    </label>
+
+    <label class="campo">
+      <span>Piso, puerta o escalera</span>
+      <input
+        type="text"
+        formControlName="pisoPuerta"
+        [maxlength]="limites.piso"
+        autocomplete="address-line2"
+        placeholder="Ej.: 3º B (opcional)"
+        [attr.aria-invalid]="campoInvalido('pisoPuerta')"
+      />
+      @if (campoInvalido('pisoPuerta')) {
+        <small class="error-campo">{{ mensajeDe('pisoPuerta') }}</small>
+      }
+    </label>
+
+    <!-- Al escribir el código postal se elige sola la provincia (rellenarProvincia) -->
+    <label class="campo">
+      <span>Código postal <span class="obligatorio" aria-hidden="true">*</span></span>
+      <input
+        type="text"
+        formControlName="codigoPostal"
+        maxlength="5"
+        inputmode="numeric"
+        autocomplete="postal-code"
+        placeholder="Ej.: 13001"
+        [attr.aria-invalid]="campoInvalido('codigoPostal')"
+        (input)="rellenarProvincia($any($event.target).value)"
+      />
+      @if (campoInvalido('codigoPostal')) {
+        <small class="error-campo">{{ mensajeDe('codigoPostal') }}</small>
+      }
+    </label>
+
+    <label class="campo">
+      <span>Ciudad <span class="obligatorio" aria-hidden="true">*</span></span>
+      <input
+        type="text"
+        formControlName="ciudad"
+        [maxlength]="limites.lugar"
+        autocomplete="address-level2"
+        placeholder="Ej.: Ciudad Real"
+        [attr.aria-invalid]="campoInvalido('ciudad')"
+      />
+      @if (campoInvalido('ciudad')) {
+        <small class="error-campo">{{ mensajeDe('ciudad') }}</small>
+      }
+    </label>
+
+    <label class="campo campo-ancho">
+      <span>Provincia <span class="obligatorio" aria-hidden="true">*</span></span>
+      <!-- select-field es la clase común del equipo para los desplegables (dibuja la flecha) -->
+      <div class="select-field">
+        <select formControlName="provincia" autocomplete="address-level1" [attr.aria-invalid]="campoInvalido('provincia')">
+          <option value="" disabled>Elige una provincia</option>
+          @for (provincia of provincias; track provincia.codigo) {
+            <option [value]="provincia.nombre">{{ provincia.nombre }}</option>
+          }
+        </select>
+      </div>
+      @if (campoInvalido('provincia')) {
+        <small class="error-campo">{{ mensajeDe('provincia') }}</small>
+      }
+    </label>
+
+    <!-- Error del servidor (por ejemplo, sin conexión): se ve dentro de la ventana y no se borra lo escrito -->
+    @if (mensajeError()) {
+      <p class="aviso aviso-error campo-ancho" role="alert">{{ mensajeError() }}</p>
+    }
+
+    <div class="acciones campo-ancho">
+      <button type="button" class="secondary-button" (click)="cerrar.emit()">Cancelar</button>
+      <button type="submit" class="primary-button boton-guardar" [disabled]="guardando()">
+        @if (guardando()) {
+          Guardando…
+        } @else if (modificando()) {
+          Guardar cambios
+        } @else {
+          Guardar dirección
+        }
+      </button>
+    </div>
+  </form>
+</app-ventana-modal>

@@ -1,0 +1,114 @@
+package esibuy.identidad.controller;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.time.LocalDate;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import esibuy.identidad.dto.ModificarPerfilPeticion;
+import esibuy.identidad.dto.PerfilClienteDto;
+import esibuy.identidad.model.TipoCliente;
+import esibuy.identidad.service.PerfilService;
+
+@WebMvcTest(controllers = PerfilController.class)
+// Spring Security se prueba aparte: aquí solo interesa el controlador, así que
+// se desactivan los filtros de seguridad
+@AutoConfigureMockMvc(addFilters = false)
+class PerfilControllerTest {
+
+    private static final String URL_PERFIL = "/api/perfil";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private PerfilService perfilService;
+
+    private static PerfilClienteDto perfil(TipoCliente tipo) {
+        return new PerfilClienteDto("Laura", "García", "laura@esibuy.com", "12345678Z", "612345678",
+                LocalDate.of(1998, 5, 14), tipo, "/imagenes/usuarios/default-avatar-user.jpg", Instant.now());
+    }
+
+    @Test
+    void obtenerPerfilUsaElIdDeLaSesion() throws Exception {
+        when(perfilService.obtenerPerfil("cliente-1")).thenReturn(perfil(TipoCliente.NORMAL));
+
+        mockMvc.perform(get(URL_PERFIL).principal(() -> "cliente-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("laura@esibuy.com"))
+                .andExpect(jsonPath("$.tipoCliente").value("NORMAL"))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    void modificarPerfilValidoDevuelveElPerfilActualizado() throws Exception {
+        when(perfilService.modificarPerfil(eq("cliente-1"), any(ModificarPerfilPeticion.class)))
+                .thenReturn(perfil(TipoCliente.PREMIUM));
+
+        mockMvc.perform(put(URL_PERFIL).principal(() -> "cliente-1").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "nombre": "Laura",
+                          "apellidos": "García",
+                          "dni": "12345678Z",
+                          "telefono": "612345678",
+                          "fechaNacimiento": "1998-05-14",
+                          "tipoCliente": "PREMIUM"
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipoCliente").value("PREMIUM"));
+    }
+
+    @Test
+    void modificarPerfilDeUnMenorDevuelve400() throws Exception {
+        String nacimientoReciente = LocalDate.now().minusYears(10).toString();
+
+        mockMvc.perform(put(URL_PERFIL).principal(() -> "cliente-1").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "nombre": "Laura",
+                          "apellidos": "García",
+                          "dni": "12345678Z",
+                          "telefono": "612345678",
+                          "fechaNacimiento": "%s",
+                          "tipoCliente": "NORMAL"
+                        }
+                        """.formatted(nacimientoReciente)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("El cliente debe ser mayor de edad"));
+
+        verifyNoInteractions(perfilService);
+    }
+
+    @Test
+    void modificarPerfilSinTipoDevuelve400() throws Exception {
+        mockMvc.perform(put(URL_PERFIL).principal(() -> "cliente-1").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "nombre": "Laura",
+                          "apellidos": "García",
+                          "dni": "12345678Z",
+                          "telefono": "612345678",
+                          "fechaNacimiento": "1998-05-14"
+                        }
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("Debes seleccionar un tipo de cliente"));
+    }
+}

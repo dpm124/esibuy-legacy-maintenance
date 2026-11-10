@@ -1,0 +1,173 @@
+.categories-panel {
+  margin-top: var(--space-6);
+}
+
+.acciones-categorias {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.filters {
+  margin: var(--space-6) 0 var(--space-4);
+  padding: var(--space-4);
+  border-radius: 6px;
+  background: var(--color-surface-muted);
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  max-width: 420px;
+  align-items: center;
+
+  input {
+    width: 100%;
+    height: 40px;
+    padding: 0 var(--space-4) 0 40px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+}
+
+.search-icon {
+  position: absolute;
+  left: var(--space-4);
+  color: var(--color-primary);
+  font-size: 1.25rem;
+}
+
+.table-wrapper {
+  max-height: 420px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+
+  th,
+  td {
+    padding: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  th {
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+
+.celda-nombre {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.celda-descripcion {
+  color: var(--color-text-muted);
+}
+
+.columna-acciones,
+.celda-acciones {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: 700;
+  text-transform: inherit;
+  cursor: pointer;
+
+  &::after {
+    color: var(--color-text-muted);
+    content: '↕';
+    font-size: 0.875rem;
+  }
+
+  &:hover,
+  &.sort-active {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+    color: var(--color-primary-dark);
+  }
+
+  &.sort-active::after {
+    content: '▲';
+  }
+
+  &.sort-active.sort-desc::after {
+    content: '▼';
+  }
+}
+
+.estado-vacio {
+  padding: var(--space-8) var(--space-4);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.detalle {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.acciones-ventana {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+@media (max-width: 639px) {
+  .celda-nombre {
+    white-space: normal;
+  }
+
+  .detalle {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* <output> es en línea por defecto: se muestra como bloque igual que el <p> que había antes */
+output.aviso {
+  display: block;
+}

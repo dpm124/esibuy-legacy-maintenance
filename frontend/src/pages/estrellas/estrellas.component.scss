@@ -1,0 +1,111 @@
+:host {
+  --tamano-estrella: 20px;
+
+  display: inline-block;
+}
+
+.estrellas {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.estrellas-grandes {
+  --tamano-estrella: 32px;
+}
+
+.estrella {
+  position: relative;
+  display: inline-block;
+  width: var(--tamano-estrella);
+  height: var(--tamano-estrella);
+  color: var(--color-accent-dark);
+}
+
+.estrella-forma {
+  display: block;
+  width: var(--tamano-estrella);
+  height: var(--tamano-estrella);
+}
+
+.estrella-contorno {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+/* Capa rellena: se recorta por la derecha para pintar medias estrellas */
+.estrella-relleno {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+
+  .estrella-forma {
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+}
+
+/* Texto accesible que no se ve */
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Reset del fieldset para que no parezca un fieldset */
+fieldset.estrellas {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.estrella-boton {
+  position: relative;
+  display: inline-flex;
+  min-width: 40px;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-primary-soft);
+  }
+
+  /* Anillo de foco al navegar con teclado, ya que el input está oculto */
+  &:has(.estrella-input:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* El radio real ocupa toda la estrella pero es invisible */
+.estrella-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+}
+
+.estrellas-editables {
+  gap: 0;
+}

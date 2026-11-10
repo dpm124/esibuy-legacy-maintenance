@@ -1,0 +1,62 @@
+<app-ventana-modal titulo="Añadir a una lista" (cerrar)="cerrar.emit()">
+  <p class="producto-seleccionado">{{ producto().nombre }}</p>
+
+  @if (cargando()) {
+    <output class="estado">Cargando tus listas...</output>
+  } @else if (mensajeError(); as mensajeError) {
+    <div class="estado estado-error" role="alert">
+      <p>{{ mensajeError }}</p>
+      <button class="secondary-button" type="button" (click)="cargarListas()">
+        Reintentar
+      </button>
+    </div>
+  } @else {
+    <p class="ayuda">Pulsa una lista para añadir o quitar este producto.</p>
+
+    <ul class="listas">
+      @for (lista of listas(); track lista.id) {
+        <li>
+          <button
+            class="lista"
+            type="button"
+            [class.lista-anadida]="yaIncluida(lista)"
+            [disabled]="guardando() !== null"
+            [attr.aria-label]="
+              (yaIncluida(lista) ? 'Quitar de la lista ' : 'Añadir a la lista ') + lista.nombre
+            "
+            (click)="alternar(lista)"
+          >
+            <span
+              class="material-symbols-outlined icono"
+              [class.icono-favoritos]="lista.esFavoritos"
+              aria-hidden="true"
+            >
+              {{ lista.esFavoritos ? 'favorite' : 'folder' }}
+            </span>
+
+            <span class="datos">
+              <strong>{{ lista.nombre }}</strong>
+              <span>{{ lista.productosId.length }} productos</span>
+            </span>
+
+            <span class="estado-lista">
+              @if (guardando() === lista.id) {
+                Guardando...
+              } @else if (yaIncluida(lista)) {
+                <span class="material-symbols-outlined" aria-hidden="true">remove_circle</span>
+                Quitar
+              } @else {
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                Añadir
+              }
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+
+    <div class="acciones">
+      <button class="secondary-button" type="button" (click)="cerrar.emit()">Cerrar</button>
+    </div>
+  }
+</app-ventana-modal>

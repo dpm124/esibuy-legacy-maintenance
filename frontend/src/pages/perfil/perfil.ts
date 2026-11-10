@@ -1,0 +1,395 @@
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { DialogoConfirmacionComponent } from '../../components/dialogo-confirmacion/dialogo-confirmacion.component';
+import { URL_API } from '../../services/comunes/api.config';
+import { NotificacionService } from '../../services/comunes/notificacion.service';
+import { PerfilService } from '../../services/identidad/perfil.service';
+import { SesionService } from '../../services/identidad/sesion.service';
+import { DatosPerfil, PerfilCliente } from '../../types/perfil';
+import { TipoCliente } from '../../types/usuario';
+import { PATRON_APELLIDOS, PATRON_NOMBRE, mayorDeEdad } from '../../utils/usuario.validators';
+import { EnlaceVolverComponent } from '../../components/enlace-volver/enlace-volver.component';
+
+type CampoPerfil = 'nombre' | 'apellidos' | 'dni' | 'telefono' | 'fechaNacimiento' | 'tipoCliente';
+
+/** Paso en el que está la baja de la cuenta (HU-36): sin empezar, primer aviso o segundo aviso. */
+type FaseBaja = 'ninguna' | 'primer-aviso' | 'segundo-aviso';
+
+/**
+ * HU-03 y HU-35: perfil del cliente. El mismo formulario sirve para consultar (campos deshabilitados)
+ * y para modificar (campos habilitados). El email y la contraseña nunca se editan aquí.
+ */
+@Component({
+  selector: 'app-perfil',
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, DialogoConfirmacionComponent, EnlaceVolverComponent],
+  templateUrl: './perfil.html',
+  styleUrl: './perfil.scss',
+})
+export class Perfil implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly perfilService = inject(PerfilService);
+  private readonly sesionService = inject(SesionService);
+  private readonly notificacionService = inject(NotificacionService);
+  private readonly router = inject(Router);
+
+  protected readonly perfil = signal<PerfilCliente | null>(null);
+  protected readonly cargando = signal(true);
+  protected readonly mensajeError = signal<string | null>(null);
+  protected readonly editando = signal(false);
+  protected readonly guardando = signal(false);
+  protected readonly errorGuardado = signal('');
+  protected readonly mensajeExito = signal('');
+  /** Datos pendientes de confirmar cuando el cliente cambia de tipo (Normal ↔ Premium). */
+  protected readonly cambioTipoPendiente = signal<DatosPerfil | null>(null);
+
+  /** HU-36: estado de la baja de la cuenta. */
+  protected readonly faseBaja = signal<FaseBaja>('ninguna');
+  protected readonly bajaEntendida = signal(false);
+  protected readonly eliminandoCuenta = signal(false);
+  protected readonly errorBaja = signal('');
+
+  protected readonly mensajeAvisoTipo = computed(() =>
+    this.cambioTipoPendiente()?.tipoCliente === 'PREMIUM'
+      ? 'Al pasar a cliente Premium tendrás acceso a los productos exclusivos y a los descuentos Premium. ¿Quieres continuar?'
+      : 'Al dejar de ser cliente Premium perderás el acceso a los productos exclusivos y a los descuentos Premium. ¿Quieres continuar?',
+  );
+
+  protected readonly formulario = this.fb.nonNullable.group({
+    nombre: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(2),
+        Validators.maxLength(100),
+        Validators.pattern(PATRON_NOMBRE),
+      ],
+    ],
+    apellidos: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(2),
+        Validators.maxLength(150),
+        Validators.pattern(PATRON_APELLIDOS),
+      ],
+    ],
+    dni: ['', [Validators.required, Validators.pattern(/^\d{8}[A-Za-z]$/)]],
+    telefono: ['', [Validators.required, Validators.pattern(/^\d{9}$/)]],
+    fechaNacimiento: ['', [Validators.required, mayorDeEdad]],
+    tipoCliente: ['NORMAL' as TipoCliente, [Validators.required]],
+  });
+
+  /**
+   * Qué: Arranca la página cargando el perfil.
+   * Para qué: Que el cliente vea sus datos nada más entrar en /perfil.
+   * Cómo: Llama a cargarPerfil().
+   */
+  ngOnInit(): void {
+    this.cargarPerfil();
+  }
+
+  /**
+   * Qué: Pide el perfil al backend y gestiona carga, éxito y error.
+   * Para qué: Mostrar los datos (HU-03) y permitir reintentar si falla.
+   * Cómo: Activa el indicador de carga, llama a PerfilService.obtenerPerfil y aplica el resultado o
+   *     el mensaje de error.
+   */
+  protected cargarPerfil(): void {
+    this.cargando.set(true);
+    this.mensajeError.set(null);
+    this.perfilService.obtenerPerfil().subscribe({
+      next: (perfil) => {
+        this.aplicarPerfil(perfil);
+        this.cargando.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.mensajeError.set(
+          obtenerMensajeError(error, 'No se pudo cargar tu perfil. Inténtalo de nuevo.'),
+        );
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  /**
+   * Qué: Pasa la pantalla de consulta a modo edición.
+   * Para qué: Reutilizar el mismo formulario para consultar y modificar (HU-35).
+   * Cómo: Limpia avisos anteriores, habilita el formulario y activa la señal editando.
+   */
+  protected iniciarEdicion(): void {
+    this.mensajeExito.set('');
+    this.errorGuardado.set('');
+    this.formulario.enable();
+    this.editando.set(true);
+  }
+
+  /**
+   * Qué: Descarta los cambios y vuelve al modo consulta.
+   * Para qué: Dejar que el cliente se arrepienta sin guardar nada.
+   * Cómo: Vuelca de nuevo el último perfil recibido en el formulario (que lo deshabilita) y
+   *     desactiva editando.
+   */
+  protected cancelarEdicion(): void {
+    const perfil = this.perfil();
+    if (perfil) {
+      this.aplicarPerfil(perfil);
+    }
+    this.errorGuardado.set('');
+    this.editando.set(false);
+  }
+
+  /**
+   * Qué: Oculta el aviso verde de "Tus datos se han guardado correctamente.".
+   * Para qué: Que el cliente pueda cerrarlo con la ✕ cuando ya lo ha leído.
+   * Cómo: Vacía la señal mensajeExito, y el @if de la plantilla deja de pintar el aviso.
+   */
+  protected ocultarMensajeExito(): void {
+    this.mensajeExito.set('');
+  }
+
+  /**
+   * Qué: Indica si un campo debe mostrar su mensaje de error.
+   * Para qué: Mostrar validaciones mientras se rellena, solo en campos ya tocados.
+   * Cómo: Devuelve true si el control es inválido y está touched.
+   */
+  protected campoInvalido(nombre: CampoPerfil): boolean {
+    const control = this.formulario.controls[nombre];
+    return control.invalid && control.touched;
+  }
+
+  /**
+   * Qué: Gestiona el botón "Guardar cambios".
+   * Para qué: Validar y, si cambia el tipo de cliente, pedir confirmación antes de enviar (HU-35).
+   * Cómo: Si el formulario es inválido marca errores; si el tipo difiere del actual guarda los datos
+   *     en cambioTipoPendiente (se abre el aviso); si no, envía directamente.
+   */
+  protected guardar(): void {
+    if (this.formulario.invalid) {
+      this.formulario.markAllAsTouched();
+      return;
+    }
+
+    const datos = this.construirDatos();
+    if (datos.tipoCliente !== this.perfil()?.tipoCliente) {
+      this.cambioTipoPendiente.set(datos);
+      return;
+    }
+    this.enviar(datos);
+  }
+
+  /**
+   * Qué: Confirma el aviso de cambio de tipo de cliente.
+   * Para qué: Enviar el cambio solo cuando la persona ha leído que pasa a Premium o deja de serlo.
+   * Cómo: Recupera los datos pendientes, cierra el aviso y llama a enviar().
+   */
+  protected confirmarCambioTipo(): void {
+    const datos = this.cambioTipoPendiente();
+    this.cambioTipoPendiente.set(null);
+    if (datos) {
+      this.enviar(datos);
+    }
+  }
+
+  /**
+   * Qué: Cancela el aviso de cambio de tipo.
+   * Para qué: Permitir arrepentirse sin enviar nada al servidor.
+   * Cómo: Vacía cambioTipoPendiente y deja el formulario en edición.
+   */
+  protected cancelarCambioTipo(): void {
+    this.cambioTipoPendiente.set(null);
+  }
+
+  /**
+   * Qué: Calcula la URL completa de la foto de perfil.
+   * Para qué: Que el navegador la pida al backend y no al servidor de Angular.
+   * Cómo: Deja igual las URL absolutas y para las rutas relativas antepone el origen de la API (sin
+   *     "/api").
+   */
+  protected urlImagen(imagen: string): string {
+    if (/^https?:\/\//i.test(imagen)) {
+      return imagen;
+    }
+    return `${URL_API.replace(/\/api\/?$/, '')}${imagen}`;
+  }
+
+  /**
+   * Qué: Empieza la baja de la cuenta mostrando el primer aviso.
+   * Para qué: Que el cliente conozca las consecuencias antes de confirmar nada (HU-36).
+   * Cómo: Limpia el error anterior, desmarca la casilla de confirmación y abre el primer aviso.
+   */
+  protected solicitarBaja(): void {
+    this.errorBaja.set('');
+    this.bajaEntendida.set(false);
+    this.faseBaja.set('primer-aviso');
+  }
+
+  /**
+   * Qué: Pasa del primer aviso al segundo.
+   * Para qué: Mostrar el segundo aviso sobre los pedidos y el acceso a la cuenta (HU-36).
+   * Cómo: Cambia la fase a 'segundo-aviso'.
+   */
+  protected continuarBaja(): void {
+    this.faseBaja.set('segundo-aviso');
+  }
+
+  /**
+   * Qué: Cierra los avisos sin dar de baja la cuenta.
+   * Para qué: Permitir arrepentirse en cualquiera de los dos avisos.
+   * Cómo: Vuelve a la fase 'ninguna'. Mientras se está eliminando la cuenta no hace nada, para que
+   *     cerrar el diálogo no oculte el resultado.
+   */
+  protected cancelarBaja(): void {
+    if (this.eliminandoCuenta()) {
+      return;
+    }
+    this.faseBaja.set('ninguna');
+  }
+
+  /**
+   * Qué: Guarda si el cliente ha marcado la casilla "Entiendo que la baja es definitiva".
+   * Para qué: Exigir una confirmación explícita antes de eliminar la cuenta (HU-36).
+   * Cómo: Lee el estado del checkbox y lo guarda en bajaEntendida, que habilita el botón final.
+   */
+  protected marcarBajaEntendida(evento: Event): void {
+    this.bajaEntendida.set((evento.target as HTMLInputElement).checked);
+  }
+
+  /**
+   * Qué: Confirma la baja definitiva de la cuenta.
+   * Para qué: Eliminar la cuenta del cliente y sus datos (HU-36).
+   * Cómo: Llama a PerfilService.darDeBaja. Si va bien, borra la sesión del navegador (el backend ya la
+   *     ha revocado), vuelve a la Home y avisa. Si falla, cierra el aviso y explica el motivo; la cuenta
+   *     sigue intacta porque el backend deshace la operación.
+   */
+  protected confirmarBaja(): void {
+    if (this.eliminandoCuenta() || !this.bajaEntendida() || this.faseBaja() !== 'segundo-aviso') {
+      return;
+    }
+    this.eliminandoCuenta.set(true);
+    this.errorBaja.set('');
+    this.perfilService.darDeBaja().subscribe({
+      next: () => {
+        this.eliminandoCuenta.set(false);
+        this.faseBaja.set('ninguna');
+        this.sesionService.olvidarSesion();
+        void this.router.navigateByUrl('/');
+        this.notificacionService.mostrar('Tu cuenta se ha eliminado correctamente.');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.eliminandoCuenta.set(false);
+        this.faseBaja.set('ninguna');
+        if (error.status === 401) {
+          this.sesionService.olvidarSesion();
+          void this.router.navigateByUrl('/iniciar-sesion');
+          return;
+        }
+        this.errorBaja.set(obtenerMensajeErrorBaja(error));
+      },
+    });
+  }
+
+  /**
+   * Qué: Envía los datos del perfil al backend.
+   * Para qué: Guardar los cambios del cliente (HU-35).
+   * Cómo: Llama a modificarPerfil; al responder actualiza la pantalla, el nombre de la cabecera y el
+   *     aviso de éxito, y si falla muestra el mensaje del servidor.
+   */
+  private enviar(datos: DatosPerfil): void {
+    this.guardando.set(true);
+    this.errorGuardado.set('');
+    this.perfilService.modificarPerfil(datos).subscribe({
+      next: (perfil) => {
+        this.guardando.set(false);
+        this.aplicarPerfil(perfil);
+        this.actualizarNombreEnSesion(perfil.nombre);
+        this.editando.set(false);
+        this.mensajeExito.set('Tus datos se han guardado correctamente.');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.guardando.set(false);
+        this.errorGuardado.set(obtenerMensajeError(error, 'No se han podido guardar los cambios.'));
+      },
+    });
+  }
+
+  /**
+   * Qué: Vuelca un perfil recibido en la pantalla.
+   * Para qué: Mantener el formulario sincronizado con lo que hay guardado, tanto al cargar como al
+   *     guardar o cancelar.
+   * Cómo: Guarda el perfil en la señal, hace setValue en el formulario, lo marca como pristine y lo
+   *     deshabilita (modo consulta).
+   */
+  private aplicarPerfil(perfil: PerfilCliente): void {
+    this.perfil.set(perfil);
+    this.formulario.setValue({
+      nombre: perfil.nombre,
+      apellidos: perfil.apellidos,
+      dni: perfil.dni ?? '',
+      telefono: perfil.telefono ?? '',
+      fechaNacimiento: perfil.fechaNacimiento ?? '',
+      tipoCliente: perfil.tipoCliente,
+    });
+    this.formulario.markAsPristine();
+    this.formulario.disable();
+  }
+
+  /**
+   * Qué: Construye el DatosPerfil que se envía al backend.
+   * Para qué: Enviar los valores limpios y solo los campos modificables (nunca email ni contraseña).
+   * Cómo: Lee getRawValue (funciona aunque el formulario esté deshabilitado) y recorta espacios.
+   */
+  private construirDatos(): DatosPerfil {
+    const valores = this.formulario.getRawValue();
+    return {
+      nombre: valores.nombre.trim(),
+      apellidos: valores.apellidos.trim(),
+      dni: valores.dni.trim(),
+      telefono: valores.telefono.trim(),
+      fechaNacimiento: valores.fechaNacimiento,
+      tipoCliente: valores.tipoCliente,
+    };
+  }
+
+  /**
+   * Qué: Actualiza el nombre guardado en la sesión del navegador.
+   * Para qué: Que la cabecera muestre el nombre nuevo sin tener que volver a iniciar sesión.
+   * Cómo: Si el nombre cambia, vuelve a guardar la sesión con el nombre nuevo (guardarSesion).
+   */
+  private actualizarNombreEnSesion(nombre: string): void {
+    const usuario = this.sesionService.usuario();
+    if (usuario && usuario.nombre !== nombre) {
+      this.sesionService.guardarSesion({ ...usuario, nombre });
+    }
+  }
+}
+
+/**
+ * Qué: Traduce un error de la baja de la cuenta a un mensaje para el cliente (HU-36).
+ * Para qué: Explicar por qué no se ha podido eliminar la cuenta y dejar claro que sigue intacta.
+ * Cómo: Contempla la falta de conexión; para el resto usa el "mensaje" del backend (por ejemplo, el 409
+ *     de pedidos en curso) o un texto por defecto.
+ */
+function obtenerMensajeErrorBaja(error: HttpErrorResponse): string {
+  if (error.status === 0) {
+    return 'No se pudo conectar con ESIBuy. Tu cuenta no se ha eliminado; inténtalo de nuevo más tarde.';
+  }
+  return error.error?.mensaje ?? 'No se ha podido eliminar tu cuenta. Tu cuenta no se ha modificado; inténtalo de nuevo.';
+}
+
+/**
+ * Qué: Traduce un error HTTP a un mensaje para la persona usuaria.
+ * Para qué: Informar de fallos de conexión, permisos o validaciones del servidor.
+ * Cómo: Contempla estado 0 y 403 y, en otro caso, el "mensaje" del backend o el texto por defecto.
+ */
+function obtenerMensajeError(error: HttpErrorResponse, porDefecto: string): string {
+  if (error.status === 0) {
+    return 'No se pudo conectar con ESIBuy. Comprueba que el servidor esté disponible.';
+  }
+  if (error.status === 403) {
+    return 'No tienes permisos para consultar este perfil.';
+  }
+  return error.error?.mensaje ?? porDefecto;
+}

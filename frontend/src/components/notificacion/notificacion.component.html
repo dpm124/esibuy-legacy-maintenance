@@ -1,0 +1,22 @@
+@if (notificacionService.notificacion(); as notificacion) {
+  <output
+    class="notificacion"
+    [class.notificacion-exito]="notificacion.tipo === 'exito'"
+    [class.notificacion-error]="notificacion.tipo === 'error'"
+    [class.notificacion-info]="notificacion.tipo === 'info'"
+    aria-live="polite"
+  >
+    <span class="material-symbols-outlined icono" aria-hidden="true">
+      {{ icono(notificacion.tipo) }}
+    </span>
+    <p>{{ notificacion.mensaje }}</p>
+    <button
+      class="cerrar"
+      type="button"
+      aria-label="Cerrar notificación"
+      (click)="notificacionService.ocultar()"
+    >
+      ✕
+    </button>
+  </output>
+}

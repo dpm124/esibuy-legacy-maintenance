@@ -1,0 +1,191 @@
+<main class="product-detail-page">
+  <nav class="product-breadcrumb" aria-label="Ruta de navegación">
+    <a [routerLink]="esVendedor() ? '/vendedor/productos' : '/catalogo'">
+      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+      {{ esVendedor() ? 'Volver a mis productos' : 'Volver al catálogo' }}
+    </a>
+    <span aria-hidden="true">/</span>
+    <span>Detalle del producto</span>
+  </nav>
+
+  @if (cargando()) {
+    <output class="detail-state">Cargando el detalle del producto...</output>
+  } @else if (mensajeError(); as mensaje) {
+    <div class="detail-state detail-error" role="alert">
+      <p>{{ mensaje }}</p>
+      @if (idProducto) {
+        <button class="secondary-button" type="button" (click)="cargarDetalle()">Reintentar</button>
+      }
+    </div>
+  } @else if (producto(); as producto) {
+    <article class="product-detail">
+      <section class="product-gallery" aria-label="Imágenes del producto">
+        <div class="product-image-frame">
+          @if (producto.imagen) {
+            <img
+              class="product-image"
+              [src]="urlImagen(producto.imagen)"
+              [alt]="producto.nombre"
+            />
+          } @else {
+            <div class="image-unavailable">
+              <span class="material-symbols-outlined" aria-hidden="true">image</span>
+              Imagen no disponible
+            </div>
+          }
+          @if (producto.pocoStock) {
+            <span class="stock-warning">
+              <span class="material-symbols-outlined" aria-hidden="true">priority_high</span>
+              ¡Poco stock!
+            </span>
+          }
+        </div>
+
+        <p class="image-caption">
+          <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
+          Imagen del producto
+        </p>
+      </section>
+
+      <section class="product-information" aria-labelledby="product-name">
+        @if (producto.categorias.length > 0) {
+          <div class="product-categories" aria-label="Categorías del producto">
+            @for (categoria of producto.categorias; track categoria) {
+              <span class="product-category">{{ categoria }}</span>
+            }
+          </div>
+        } @else {
+          <span class="product-category">Sin categoría</span>
+        }
+        <h1 id="product-name">{{ producto.nombre }}</h1>
+
+        @if (!esVendedor()) {
+          <app-valoracion-producto [idProducto]="producto.id" />
+        }
+
+        @if (producto.descripcion) {
+          <p class="product-description">{{ producto.descripcion }}</p>
+        } @else {
+          <p class="product-description">No hay una descripción disponible.</p>
+        }
+
+        @if (esVendedor()) {
+          <div class="seller-product-status">
+            <div class="availability" [class.status-unavailable]="!producto.disponible">
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ producto.disponible ? 'check_circle' : 'cancel' }}
+              </span>
+              {{ producto.disponible ? 'Visible en el catálogo' : 'No visible en el catálogo' }}
+            </div>
+            <p class="product-stock">Stock: <strong>{{ producto.stock }}</strong> unidades</p>
+          </div>
+          <dl class="seller-product-details">
+            <div class="seller-detail-item">
+              <dt>Descuento</dt>
+              <dd>
+                @if (producto.descuento !== null && producto.descuento !== undefined) {
+                  {{ producto.descuento | number: '1.0-2' }} %
+                } @else {
+                  Sin descuento
+                }
+              </dd>
+            </div>
+            <div class="seller-detail-item">
+              <dt>Descuento Premium</dt>
+              <dd>
+                @if (producto.descuentoPremium !== null && producto.descuentoPremium !== undefined) {
+                  {{ producto.descuentoPremium | number: '1.0-2' }} %
+                } @else {
+                  Sin descuento
+                }
+              </dd>
+            </div>
+            <div class="seller-detail-item product-created">
+              <dt>Fecha de creación</dt>
+              <dd>
+                @if (producto.fechaCreacion) {
+                  {{ producto.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }}
+                } @else {
+                  No disponible
+                }
+              </dd>
+            </div>
+          </dl>
+        } @else {
+          <div class="availability">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            Disponible
+          </div>
+        }
+
+        <div class="product-price">
+          <span>Precio</span>
+          <strong>{{ producto.precio | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</strong>
+        </div>
+
+        @if (esVendedor()) {
+          <a class="edit-product-link" [routerLink]="['/vendedor/productos', producto.id, 'editar']">
+            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+            Modificar producto
+          </a>
+        } @else {
+          <div class="product-actions" aria-label="Acciones del producto">
+            <button
+              class="favorite-detail-button"
+              type="button"
+              [class.favorite-active]="esFavorito()"
+              [attr.aria-pressed]="esFavorito()"
+              [disabled]="!favoritosCargados() || favoritoGuardando()"
+              (click)="alternarFavorito()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ esFavorito() ? 'favorite' : 'favorite_border' }}
+              </span>
+              {{ esFavorito() ? 'Quitar de favoritos' : 'Añadir a favoritos' }}
+            </button>
+
+            @if (producto.requierePremium) {
+              <div class="premium-cta premium-cta-detail" role="note">
+                <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+                <span>
+                  <strong>Este producto es exclusivo para Premium</strong>
+                  <span>Hazte cliente Premium para poder comprarlo.</span>
+                </span>
+              </div>
+            } @else {
+              <button class="secondary-button list-detail-button" type="button" (click)="abrirSelectorLista()">
+                <span class="material-symbols-outlined" aria-hidden="true">playlist_add</span>
+                Añadir a una lista
+              </button>
+
+              <button
+                class="add-cart-button"
+                type="button"
+                [disabled]="anadiendoACesta()"
+                (click)="anadirACesta(producto)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
+                {{ anadiendoACesta() ? 'Añadiendo...' : 'Añadir a la cesta' }}
+              </button>
+
+              @if (avisoCesta(); as aviso) {
+                @if (aviso.tipo === 'exito') {
+                  <output class="cart-notice cart-notice-success">
+                    <span>{{ aviso.texto }}</span>
+                    <a class="cart-notice-link" routerLink="/cesta">Ver cesta</a>
+                  </output>
+                } @else {
+                  <p class="cart-notice cart-notice-error" role="alert">{{ aviso.texto }}</p>
+                }
+              }
+            }
+          </div>
+        }
+      </section>
+    </article>
+
+    @if (mostrarSelectorLista()) {
+      <app-selector-lista [producto]="producto" (cerrar)="cerrarSelectorLista()" />
+    }
+  }
+</main>

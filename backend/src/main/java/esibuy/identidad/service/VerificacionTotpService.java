@@ -1,0 +1,208 @@
+
+package esibuy.identidad.service;
+
+import java.time.Instant;
+import java.util.OptionalLong;
+
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import esibuy.identidad.model.AutenticacionPendiente;
+import esibuy.identidad.model.ConfiguracionTotp;
+import esibuy.identidad.model.EstadoAutenticacion;
+import esibuy.identidad.repository.ConfiguracionTotpRepository;
+import esibuy.security.mfa.CifradoTotpService;
+import esibuy.security.mfa.TotpService;
+
+/**
+ * Verifica el segundo factor TOTP durante el inicio de sesión.
+ *
+ * Impide reutilizar periodos TOTP previamente aceptados.
+ * No crea sesiones definitivas.
+ */
+@Service
+public class VerificacionTotpService {
+
+    private static final EstadoAutenticacion ESTADO_PENDIENTE =
+            EstadoAutenticacion.SEGUNDO_FACTOR_PENDIENTE;
+
+    private final AutenticacionPendienteService procesos;
+    private final ConfiguracionTotpRepository configuraciones;
+    private final TotpService totpService;
+    private final CifradoTotpService cifradoTotpService;
+    private final MongoTemplate mongoTemplate;
+
+    private final ControlIntentosAutenticacionService controlIntentos;
+
+    public VerificacionTotpService(
+            AutenticacionPendienteService procesos,
+            ConfiguracionTotpRepository configuraciones,
+            TotpService totpService,
+            CifradoTotpService cifradoTotpService,
+            MongoTemplate mongoTemplate,
+            ControlIntentosAutenticacionService controlIntentos) {
+
+        this.procesos = procesos;
+        this.configuraciones = configuraciones;
+        this.totpService = totpService;
+        this.cifradoTotpService = cifradoTotpService;
+        this.mongoTemplate = mongoTemplate;
+        this.controlIntentos = controlIntentos;
+    }
+
+    /**
+     * Verifica un código TOTP y avanza el proceso MFA.
+     *
+     * El periodo aceptado y la transición del proceso
+     * se actualizan dentro de la misma transacción.
+     *
+     * @param tokenProceso token temporal del proceso
+     * @param codigo código de seis dígitos del autenticador
+     * @return true si se verifica correctamente
+     */
+    @Transactional(transactionManager = "mfaMongoTransactionManager")
+    public boolean verificarSegundoFactor(
+            String tokenProceso,
+            String codigo) {
+
+        if (tokenProceso == null || tokenProceso.isBlank()) {
+            return false;
+        }
+
+        AutenticacionPendiente proceso = procesos
+                .buscarProcesoVigente(tokenProceso)
+                .filter(p -> p.getEstado() == ESTADO_PENDIENTE)
+                .orElse(null);
+
+        if (proceso == null) {
+            return false;
+        }
+
+        if (!controlIntentos.permitirIntento(
+                ControlIntentosAutenticacionService.Factor.TOTP,
+                proceso.getUsuarioId())) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "Demasiados intentos de verificación. "
+                                + "Inténtalo más tarde");
+        }
+
+        if (codigo == null || !codigo.matches("\\d{6}")) {
+            registrarFallo(tokenProceso);
+            return false;
+        }
+
+        ConfiguracionTotp configuracion = configuraciones
+                .findByUsuarioId(proceso.getUsuarioId())
+                .filter(ConfiguracionTotp::estaActiva)
+                .orElse(null);
+
+        if (configuracion == null) {
+            return false;
+        }
+
+        String secreto = cifradoTotpService.descifrar(
+                proceso.getUsuarioId(),
+                configuracion.getSecretoCifrado(),
+                configuracion.getVectorInicializacion());
+
+        Instant ahora = Instant.now();
+
+        OptionalLong periodoValido =
+                totpService.buscarPeriodoValido(
+                        secreto, codigo, ahora);
+
+        if (periodoValido.isEmpty()) {
+            registrarFallo(tokenProceso);
+            return false;
+        }
+
+        long periodo = periodoValido.getAsLong();
+
+        if (!reservarPeriodoTotp(proceso, periodo)) {
+            // El código puede ser válido matemáticamente,
+            // pero pertenecer a un periodo ya utilizado.
+            registrarFallo(tokenProceso);
+            return false;
+        }
+
+        Query consultaProceso = Query.query(
+                Criteria.where(AutenticacionPendiente::getHashTokenProceso)
+                        .is(proceso.getHashTokenProceso())
+                        .and(AutenticacionPendiente::getUsuarioId)
+                        .is(proceso.getUsuarioId())
+                        .and(AutenticacionPendiente::getEstado)
+                        .is(ESTADO_PENDIENTE)
+                        .and(AutenticacionPendiente::getFechaExpiracion)
+                        .gt(Instant.now())
+                        .and(AutenticacionPendiente::getIntentosFallidos)
+                        .lt(AutenticacionPendiente.MAX_INTENTOS_FALLIDOS));
+
+        Update actualizacionProceso = new Update()
+                .set(AutenticacionPendiente::getEstado,
+                        EstadoAutenticacion.SEGUNDO_FACTOR_VERIFICADO);
+
+        long modificados = mongoTemplate.updateFirst(
+                consultaProceso,
+                actualizacionProceso,
+                AutenticacionPendiente.class
+        ).getModifiedCount();
+
+        if (modificados != 1) {
+            // La excepción provoca rollback de la reserva
+            // del periodo TOTP realizada anteriormente.
+            throw new IllegalStateException(
+                    "No se pudo finalizar la verificación TOTP");
+        }
+
+        return true;
+    }
+
+    /**
+     * Reserva un periodo TOTP únicamente si es posterior
+     * al último periodo aceptado para este usuario.
+     */
+    private boolean reservarPeriodoTotp(
+            AutenticacionPendiente proceso,
+            long periodo) {
+
+        Criteria periodoNoUtilizado = new Criteria().orOperator(
+                Criteria.where(ConfiguracionTotp::getUltimoPeriodoAceptado).is(null),
+                Criteria.where(ConfiguracionTotp::getUltimoPeriodoAceptado).lt(periodo));
+
+        Query consulta = Query.query(new Criteria().andOperator(
+                Criteria.where(ConfiguracionTotp::getUsuarioId).is(proceso.getUsuarioId()),
+                Criteria.where(ConfiguracionTotp::getFechaActivacion).ne(null),
+                periodoNoUtilizado));
+
+        Update actualizacion = new Update()
+                .set(ConfiguracionTotp::getUltimoPeriodoAceptado, periodo);
+
+        ConfiguracionTotp actualizada =
+                mongoTemplate.findAndModify(
+                        consulta,
+                        actualizacion,
+                        FindAndModifyOptions.options().returnNew(true),
+                        ConfiguracionTotp.class);
+
+        return actualizada != null;
+    }
+
+    /**
+     * Qué: Registra un intento fallido de verificación.
+     * Para qué: Mantener el control de intentos del proceso pendiente.
+     * Cómo: Delega el registro usando el token y el estado pendiente.
+     */
+    private void registrarFallo(String tokenProceso) {
+        procesos.registrarIntentoFallido(
+                tokenProceso, ESTADO_PENDIENTE);
+    }
+}

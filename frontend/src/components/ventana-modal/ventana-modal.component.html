@@ -1,0 +1,17 @@
+<!-- El clic en el fondo oscuro se escucha en el propio componente (host), ver pulsarFondo() -->
+<div #fondo class="fondo">
+  <dialog
+    #ventana
+    open
+    class="ventana"
+    [style.max-width]="anchoMaximo()"
+    aria-modal="true"
+    [attr.aria-labelledby]="idTitulo"
+  >
+    <header class="cabecera">
+      <h2 [id]="idTitulo">{{ titulo() }}</h2>
+      <button type="button" class="cerrar" aria-label="Cerrar ventana" (click)="cerrar.emit()">✕</button>
+    </header>
+    <ng-content />
+  </dialog>
+</div>

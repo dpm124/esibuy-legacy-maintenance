@@ -1,0 +1,313 @@
+<section
+  class="seller-layout"
+  aria-labelledby="page-title">
+
+  <aside class="seller-sidebar">
+    <nav aria-label="Navegación del vendedor">
+      <a
+        class="sidebar-link sidebar-link-active"
+        routerLink="/vendedor/productos"
+        aria-current="page">
+        Productos
+      </a>
+
+      <a class="sidebar-link" routerLink="/vendedor/pedidos">
+        Pedidos por tramitar
+      </a>
+
+      <a class="sidebar-link" routerLink="/vendedor/pedidos/historial">
+        Historial de pedidos
+      </a>
+    </nav>
+  </aside>
+
+  <div class="seller-content">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">Vendedor</p>
+
+        <h1 id="page-title">
+          Mis productos
+        </h1>
+
+        <p class="page-description">
+          Gestiona y consulta los productos de tu tienda.
+        </p>
+      </div>
+
+    </div>
+
+    <section
+      class="panel-section"
+      aria-labelledby="products-title">
+
+      <div class="section-heading">
+        <div class="heading-actions">
+          @if (!cargando() && !mensajeError()) {
+            <span class="result-count">
+              {{ productosFiltrados().length }}
+              {{ productosFiltrados().length === 1 ? 'producto' : 'productos' }}
+            </span>
+          }
+
+          <button
+            class="primary-button"
+            type="button"
+            (click)="abrirFormularioCrear()">
+            Crear producto
+          </button>
+        </div>
+      </div>
+
+      @if (avisoProductoCreado()) {
+        <output class="data-message data-success">Producto creado correctamente.</output>
+      }
+
+      @if (mensajeDisponibilidad()) {
+        <output class="data-message data-success">{{ mensajeDisponibilidad() }}</output>
+      }
+
+      <div
+        class="filters"
+        aria-label="Filtros de productos">
+
+        <label class="filter-field select-field">
+          <span>Estado</span>
+
+          <select
+            [value]="filtroEstado()"
+            (change)="cambiarEstado($event)">
+
+            <option value="TODOS">
+              Todos los estados
+            </option>
+
+            <option value="DISPONIBLE">
+              Disponibles
+            </option>
+
+            <option value="NO_DISPONIBLE">
+              No disponibles
+            </option>
+          </select>
+        </label>
+
+        <label class="filter-field search-filter">
+          <span>Buscar producto</span>
+
+          <input
+            type="search"
+            placeholder="Nombre del producto"
+            [value]="busqueda()"
+            (input)="cambiarBusqueda($event)" />
+        </label>
+
+        <button
+          class="secondary-button clear-button"
+          type="button"
+          (click)="limpiarFiltros()">
+          Limpiar filtros
+        </button>
+      </div>
+
+      @if (cargando()) {
+        <output class="data-message">
+          Cargando productos...
+        </output>
+      } @else if (sinPermisos()) {
+        <div
+          class="data-message data-error"
+          role="alert">
+
+          <p>
+            No tienes permisos para ver esta sección.
+          </p>
+        </div>
+      } @else if (mensajeError()) {
+        <div
+          class="data-message data-error"
+          role="alert">
+
+          <p>
+            {{ mensajeError() }}
+          </p>
+
+          <button
+            class="secondary-button"
+            type="button"
+            (click)="cargarProductos()">
+            Reintentar
+          </button>
+        </div>
+      } @else {
+        <div class="table-wrapper">
+          <table class="products-table">
+            <caption class="visually-hidden">
+              Listado de productos del vendedor
+            </caption>
+
+            <thead>
+              <tr>
+                <th scope="col" [attr.aria-sort]="obtenerOrdenAria('producto')">
+                  <button class="sort-button" [class.sort-active]="orden().campo === 'producto'" [class.sort-desc]="orden().campo === 'producto' && orden().direccion === 'DESC'" type="button" aria-label="Ordenar por producto" (click)="ordenarPor('producto')">Producto</button>
+                </th>
+                <th scope="col" [attr.aria-sort]="obtenerOrdenAria('precio')">
+                  <button class="sort-button" [class.sort-active]="orden().campo === 'precio'" [class.sort-desc]="orden().campo === 'precio' && orden().direccion === 'DESC'" type="button" aria-label="Ordenar por precio" (click)="ordenarPor('precio')">Precio</button>
+                </th>
+                <th scope="col" [attr.aria-sort]="obtenerOrdenAria('stock')">
+                  <button class="sort-button" [class.sort-active]="orden().campo === 'stock'" [class.sort-desc]="orden().campo === 'stock' && orden().direccion === 'DESC'" type="button" aria-label="Ordenar por stock" (click)="ordenarPor('stock')">Stock</button>
+                </th>
+                <th scope="col" [attr.aria-sort]="obtenerOrdenAria('estado')">
+                  <button class="sort-button" [class.sort-active]="orden().campo === 'estado'" [class.sort-desc]="orden().campo === 'estado' && orden().direccion === 'DESC'" type="button" aria-label="Ordenar por estado" (click)="ordenarPor('estado')">Estado</button>
+                </th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (
+                producto of productosFiltrados();
+                track producto.id
+              ) {
+                <tr>
+                  <td class="product-cell">
+                    @if (producto.imagen) {
+                    <img
+                      class="product-image"
+                      [src]="urlImagen(producto.imagen)"
+                      [alt]="producto.nombre" />
+                  } @else {
+                      <div
+                        class="product-image product-image-placeholder"
+                        aria-hidden="true">
+                        Sin imagen
+                      </div>
+                    }
+
+                    <span
+                      class="product-name"
+                      [title]="producto.nombre"
+                      [attr.aria-label]="producto.nombre">
+                      {{ nombreProductoVisible(producto.nombre) }}
+                    </span>
+                  </td>
+
+                  <td>
+                    {{
+                      producto.precio
+                        | currency: 'EUR' : 'symbol' : '1.2-2' : 'es'
+                    }}
+                  </td>
+
+                  <td>
+                    {{ producto.stock }}
+                  </td>
+
+                  <td>
+                    <span
+                      class="status"
+                      [class.status-active]="producto.disponible"
+                      [class.status-inactive]="!producto.disponible">
+
+                      <span aria-hidden="true">●</span>
+
+                      {{
+                        producto.disponible
+                          ? 'Disponible'
+                          : 'No disponible'
+                      }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <div class="icon-actions">
+                        <button
+                          class="icon-button"
+                          type="button"
+                          title="Ver producto"
+                          [attr.aria-label]="'Ver ' + producto.nombre"
+                          [routerLink]="['/vendedor/productos', producto.id]">
+                          <span
+                            class="material-symbols-outlined"
+                            aria-hidden="true">
+                            visibility
+                          </span>
+                        </button>
+
+                      <button
+                        class="icon-button"
+                        type="button"
+                        title="Editar producto"
+                        [attr.aria-label]="'Editar ' + producto.nombre"
+                        [routerLink]="['/vendedor/productos', producto.id, 'editar']">
+                        <span
+                          class="material-symbols-outlined"
+                          aria-hidden="true">
+                          edit
+                        </span>
+                      </button>
+
+                       <button
+                          class="icon-button"
+                          type="button"
+                          [title]="producto.disponible
+                            ? 'Desactivar producto'
+                            : producto.stock < 1
+                              ? 'No puedes activar un producto sin stock'
+                              : 'Activar producto'"
+                          [attr.aria-label]="producto.disponible
+                            ? 'Desactivar ' + producto.nombre
+                            : 'Activar ' + producto.nombre"
+                          [disabled]="productoActualizandoDisponibilidad() !== null
+                            || (!producto.disponible && producto.stock < 1)"
+                          (click)="solicitarCambioDisponibilidad(producto)">
+                          <span
+                            class="material-symbols-outlined"
+                            aria-hidden="true">
+                            power_settings_new
+                          </span>
+                        </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td
+                    class="empty-table-message"
+                    colspan="5">
+                    No hay productos que coincidan con los filtros.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+</section>
+
+@if (mostrarFormularioCrear()) {
+  <app-crear-producto
+    (cerrar)="cerrarFormularioCrear()"
+    (productoCreado)="productoCreado()"
+  />
+}
+
+@if (productoPendienteDisponibilidad(); as producto) {
+  <app-dialogo-confirmacion
+    [titulo]="producto.disponible ? 'Desactivar producto' : 'Activar producto'"
+    [mensaje]="producto.disponible
+      ? '¿Seguro que quieres desactivar «' + producto.nombre + '»? Dejará de mostrarse en el catálogo.'
+      : '¿Seguro que quieres activar «' + producto.nombre + '»? Solo aparecerá en el catálogo si cumple las condiciones de stock y acceso.'"
+    [textoConfirmar]="producto.disponible ? 'Sí, desactivar' : 'Sí, activar'"
+    [peligroso]="producto.disponible"
+    [ocupado]="productoActualizandoDisponibilidad() === producto.id"
+    (confirmar)="confirmarCambioDisponibilidad()"
+    (cancelar)="cancelarCambioDisponibilidad()"
+  >
+    @if (errorDisponibilidad(); as mensaje) {
+      <p class="data-message data-error" role="alert">{{ mensaje }}</p>
+    }
+  </app-dialogo-confirmacion>
+}

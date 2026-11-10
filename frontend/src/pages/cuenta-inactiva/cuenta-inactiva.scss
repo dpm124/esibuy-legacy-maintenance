@@ -1,0 +1,24 @@
+.cuenta-inactiva {
+  max-width: 640px;
+  margin: var(--space-10) auto;
+  text-align: center;
+}
+
+.icono {
+  display: block;
+  margin-bottom: var(--space-3);
+  font-size: 2.5rem;
+}
+
+.mensaje {
+  margin: var(--space-3) auto 0;
+  font-size: 1rem;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}

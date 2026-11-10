@@ -1,0 +1,48 @@
+<form class="formulario" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+  <div class="campo">
+    <label for="nombre-categoria">Nombre <span class="obligatorio" aria-hidden="true">*</span></label>
+    <input
+      id="nombre-categoria"
+      type="text"
+      formControlName="nombre"
+      [maxlength]="maximoNombre"
+      placeholder="Ej.: Electrónica"
+      autocomplete="off"
+      [attr.aria-invalid]="nombre.touched && nombre.invalid"
+      aria-describedby="error-nombre-categoria"
+    />
+    @if (nombre.touched && nombre.invalid) {
+      <p id="error-nombre-categoria" class="error-campo">El nombre es obligatorio y debe tener entre 2 y 50 caracteres.</p>
+    }
+  </div>
+
+  <div class="campo">
+    <label for="descripcion-categoria">Descripción <span class="obligatorio" aria-hidden="true">*</span></label>
+    <textarea
+      id="descripcion-categoria"
+      formControlName="descripcion"
+      rows="4"
+      [maxlength]="maximoDescripcion"
+      placeholder="Ej.: Móviles, ordenadores, televisores y accesorios"
+      [attr.aria-invalid]="descripcion.touched && descripcion.invalid"
+      aria-describedby="error-descripcion-categoria contador-descripcion"
+    ></textarea>
+    <div class="pie-campo">
+      @if (descripcion.touched && descripcion.invalid) {
+        <p id="error-descripcion-categoria" class="error-campo">La descripción es obligatoria (máximo 255 caracteres).</p>
+      }
+      <span id="contador-descripcion" class="contador">{{ descripcion.value.length }}/{{ maximoDescripcion }}</span>
+    </div>
+  </div>
+
+  @if (errorServidor()) {
+    <p class="aviso aviso-error" role="alert">{{ errorServidor() }}</p>
+  }
+
+  <div class="acciones">
+    <button type="button" class="secondary-button" (click)="cancelar.emit()">Cancelar</button>
+    <button type="submit" class="primary-button" [disabled]="guardando()">
+      {{ categoria() ? 'Guardar cambios' : 'Añadir categoría' }}
+    </button>
+  </div>
+</form>

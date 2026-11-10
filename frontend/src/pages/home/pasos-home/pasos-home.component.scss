@@ -1,0 +1,144 @@
+/*
+ * HU-00 · Sección "Así de sencillo": aparece al bajar, debajo de la portada azul.
+ * En tablet los pasos siguen en tres columnas y en móvil van uno debajo de otro.
+ */
+:host {
+  display: block;
+}
+
+.contenedor {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-inline: var(--space-8);
+}
+
+.material-symbols-outlined {
+  line-height: 1;
+}
+
+.como-funciona {
+  padding: var(--space-16) 0 calc(var(--space-16) + var(--space-8));
+}
+
+.sobrelinea {
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cabecera-pasos {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+
+  h2 {
+    margin-top: var(--space-4);
+    font-size: 2.75rem;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+}
+
+.subtitulo-pasos {
+  display: grid;
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  text-align: right;
+}
+
+.pasos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-12);
+  margin: var(--space-12) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paso {
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--color-border);
+
+  h3 {
+    margin-top: var(--space-6);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  p {
+    max-width: 36ch;
+    margin-top: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: 1.0625rem;
+    line-height: 1.7;
+  }
+}
+
+.paso-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.icono-paso {
+  color: var(--color-primary);
+  font-size: 2.25rem;
+}
+
+.numero-paso {
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* ---------- Tablet (640 px a 1023 px) ---------- */
+
+@media (max-width: 1023px) {
+  .como-funciona {
+    padding: var(--space-12) 0;
+  }
+
+  .cabecera-pasos h2 {
+    font-size: 2.25rem;
+  }
+
+  .pasos {
+    gap: var(--space-6);
+  }
+
+  .paso h3 {
+    font-size: 1.25rem;
+  }
+}
+
+/* ---------- Móvil (hasta 639 px) ---------- */
+
+@media (max-width: 639px) {
+  .contenedor {
+    padding-inline: var(--space-4);
+  }
+
+  .cabecera-pasos {
+    flex-direction: column;
+    align-items: flex-start;
+
+    h2 {
+      font-size: 2rem;
+    }
+  }
+
+  .subtitulo-pasos {
+    text-align: left;
+  }
+
+  .pasos {
+    grid-template-columns: 1fr;
+    gap: var(--space-8);
+  }
+}

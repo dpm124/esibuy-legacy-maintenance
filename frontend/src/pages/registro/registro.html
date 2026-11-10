@@ -1,0 +1,516 @@
+<div class="registro-overlay">
+  <dialog class="registro-modal" open aria-modal="true" aria-labelledby="registro-titulo">
+    <div class="registro-contenido">
+      <header class="modal-header">
+        <h2 id="registro-titulo">Crear una cuenta</h2>
+        <a class="cerrar" routerLink="/" aria-label="Cerrar registro"> &times; </a>
+      </header>
+
+      <!-- SELECCIÓN DE TIPO -->
+      <div *ngIf="vista === 'seleccion'">
+        <p class="subtitulo">¿Cómo quieres utilizar ESIBuy?</p>
+
+        <div class="opciones">
+          <button type="button" class="opcion" (click)="seleccionarTipo('cliente')">
+            <span class="opcion-icono">👤</span>
+            <strong>Cliente</strong>
+            <small>Compra productos en ESIBuy</small>
+          </button>
+
+          <button type="button" class="opcion" (click)="seleccionarTipo('vendedor')">
+            <span class="opcion-icono">🏬</span>
+            <strong>Vendedor</strong>
+            <small>Ofrece tus productos</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- FORMULARIOS -->
+      <ng-container *ngIf="vista === 'formulario'">
+        <button type="button" class="volver" (click)="volver()" [disabled]="cargando">
+          ← Volver
+        </button>
+
+        <h3>Registro de {{ tipo === 'cliente' ? 'cliente' : 'vendedor' }}</h3>
+
+        <output *ngIf="exito" class="mensaje exito">
+          Cuenta creada correctamente. Un administrador revisará tus datos y te llegará un correo
+          cuando tu cuenta esté activa.
+          <br />
+          <a class="enlace-login" routerLink="/iniciar-sesion">Ir a iniciar sesión</a>
+        </output>
+
+        <div *ngIf="error" class="mensaje error" role="alert">
+          {{ error }}
+        </div>
+
+        <!-- CLIENTE -->
+        <form *ngIf="tipo === 'cliente' && !exito" [formGroup]="clienteForm" (ngSubmit)="enviar()">
+          <div class="fila">
+            <label>
+              <span>
+                Nombre
+                <span class="campo-obligatorio" aria-hidden="true">*</span>
+              </span>
+
+              <input
+                type="text"
+                formControlName="nombre"
+                autocomplete="given-name"
+                maxlength="100"
+                placeholder="Ej.: María José"
+              />
+
+              <small class="campo-error" *ngIf="campoInvalido('nombre')">
+                El nombre solo puede contener letras y espacios.
+              </small>
+            </label>
+
+            <label>
+              <span>
+                Apellidos
+                <span class="campo-obligatorio" aria-hidden="true">*</span>
+              </span>
+
+              <input
+                type="text"
+                formControlName="apellidos"
+                autocomplete="family-name"
+                maxlength="150"
+                placeholder="Ej.: García López"
+              />
+
+              <small class="campo-error" *ngIf="campoInvalido('apellidos')">
+                Los apellidos solo pueden contener letras, espacios y guiones.
+              </small>
+            </label>
+          </div>
+
+          <label>
+            <span
+              >Fecha de nacimiento <span class="campo-obligatorio" aria-hidden="true">*</span></span
+            >
+            <input type="date" formControlName="fechaNacimiento" autocomplete="bday" />
+            <small class="campo-error" *ngIf="campoInvalido('fechaNacimiento')">
+              Debes tener al menos 18 años.
+            </small>
+          </label>
+
+          <label>
+            <span>DNI <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <input formControlName="dni" maxlength="9" placeholder="Ej.: 12345678Z" />
+            <small class="campo-error" *ngIf="campoInvalido('dni')">
+              Introduce 8 números y una letra.
+            </small>
+          </label>
+
+          <label>
+            <span>Email <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <input
+              type="email"
+              formControlName="email"
+              autocomplete="email"
+              placeholder="Ej.: nombre@correo.com"
+            />
+            <small class="campo-error" *ngIf="campoInvalido('email')">
+              Introduce un email válido.
+            </small>
+          </label>
+
+          <label>
+            <span>Teléfono <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <input
+              type="tel"
+              formControlName="telefono"
+              autocomplete="tel"
+              maxlength="9"
+              inputmode="numeric"
+              placeholder="Ej.: 123456789"
+            />
+            <small class="campo-error" *ngIf="campoInvalido('telefono')">
+              El teléfono debe tener 9 dígitos.
+            </small>
+          </label>
+
+          <label>
+            <span>Tipo de cliente <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <select formControlName="tipoCliente">
+              <option value="NORMAL">Normal</option>
+              <option value="PREMIUM">Premium</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Contraseña <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <div class="campo-contrasena">
+              <input
+                *ngIf="!mostrarContrasena"
+                id="contrasena-cliente"
+                type="password"
+                formControlName="password"
+                autocomplete="new-password"
+              />
+              <input
+                *ngIf="mostrarContrasena"
+                id="contrasena-cliente"
+                type="text"
+                formControlName="password"
+                autocomplete="new-password"
+              />
+              <button
+                class="boton-visibilidad"
+                type="button"
+                [attr.aria-label]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                [attr.aria-pressed]="mostrarContrasena"
+                aria-controls="contrasena-cliente"
+                (click)="alternarVisibilidadContrasena()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">{{
+                  mostrarContrasena ? 'visibility_off' : 'visibility'
+                }}</span>
+              </button>
+            </div>
+            <small
+              class="campo-error"
+              *ngIf="campoInvalido('password') && contrasenaActual.length === 0"
+            >
+              La contraseña es obligatoria.
+            </small>
+
+            <div class="requisitos-contrasena" *ngIf="contrasenaActual.length > 0">
+              <p>La contraseña debe contener:</p>
+              <ul>
+                <li
+                  *ngFor="let requisito of requisitosContrasena"
+                  [class.cumple]="cumpleRequisito(requisito)"
+                  [class.pendiente]="!cumpleRequisito(requisito)"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">
+                    {{ cumpleRequisito(requisito) ? 'check_circle' : 'cancel' }}
+                  </span>
+                  {{ requisito.texto }}
+                  <span class="sr-only">{{
+                    cumpleRequisito(requisito) ? '(cumplido)' : '(pendiente)'
+                  }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Validación de datos personales -->
+            <small
+              class="campo-error"
+              *ngIf="contrasenaActual && errorDatosPersonales"
+              role="alert"
+            >
+              {{ errorDatosPersonales }}
+            </small>
+          </label>
+          <label>
+            <span>
+              Repetir contraseña
+              <span class="campo-obligatorio" aria-hidden="true">*</span>
+            </span>
+
+            <div class="campo-contrasena">
+              <!-- Dos cajas con el tipo fijo (como en la contraseña) para que el autocomplete sea válido -->
+              @if (mostrarConfirmacion) {
+                <input
+                  id="confirmar-contrasena-cliente"
+                  type="text"
+                  formControlName="confirmarPassword"
+                  autocomplete="new-password"
+                />
+              } @else {
+                <input
+                  id="confirmar-contrasena-cliente"
+                  type="password"
+                  formControlName="confirmarPassword"
+                  autocomplete="new-password"
+                />
+              }
+
+              <button
+                class="boton-visibilidad"
+                type="button"
+                [attr.aria-label]="
+                  mostrarConfirmacion
+                    ? 'Ocultar confirmación de contraseña'
+                    : 'Mostrar confirmación de contraseña'
+                "
+                [attr.aria-pressed]="mostrarConfirmacion"
+                aria-controls="confirmar-contrasena-cliente"
+                (click)="alternarVisibilidadConfirmacion()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">
+                  {{ mostrarConfirmacion ? 'visibility_off' : 'visibility' }}
+                </span>
+              </button>
+            </div>
+
+            <small class="campo-error" *ngIf="campoInvalido('confirmarPassword')">
+              Debes repetir la contraseña.
+            </small>
+
+            <small class="campo-error" *ngIf="contrasenasNoCoinciden()">
+              Las contraseñas no coinciden.
+            </small>
+          </label>
+
+          <div class="campo-imagen">
+            <label for="imagen-perfil-cliente"> Imagen de perfil (opcional) </label>
+
+            <input
+              id="imagen-perfil-cliente"
+              type="file"
+              accept="image/jpeg,image/png"
+              (change)="seleccionarImagen($event)"
+            />
+
+            <small class="campo-ayuda">
+              Formatos JPG o PNG. Máximo 2 MB. Si no seleccionas ninguna, se utilizará una imagen
+              predeterminada.
+            </small>
+          </div>
+
+          <button class="enviar" type="submit" [disabled]="cargando">
+            {{ cargando ? 'Registrando...' : 'Crear cuenta' }}
+          </button>
+        </form>
+
+        <!-- VENDEDOR -->
+        <form
+          *ngIf="tipo === 'vendedor' && !exito"
+          [formGroup]="vendedorForm"
+          (ngSubmit)="enviar()"
+        >
+          <div class="fila">
+            <label>
+              <span>Nombre <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+              <input
+                type="text"
+                formControlName="nombre"
+                autocomplete="given-name"
+                maxlength="100"
+                placeholder="Ej.: María José"
+              />
+              <small class="campo-error" *ngIf="campoInvalido('nombre')">
+                El nombre solo puede contener letras y espacios.
+              </small>
+            </label>
+
+            <label>
+              <span>Apellidos <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+              <input
+                type="text"
+                formControlName="apellidos"
+                autocomplete="family-name"
+                maxlength="150"
+                placeholder="Ej.: García López"
+              />
+              <small class="campo-error" *ngIf="campoInvalido('apellidos')">
+                Los apellidos solo pueden contener letras, espacios y guiones.
+              </small>
+            </label>
+          </div>
+
+          <label>
+            <span
+              >Nombre comercial <span class="campo-obligatorio" aria-hidden="true">*</span></span
+            >
+            <input
+              type="text"
+              formControlName="nombreComercial"
+              autocomplete="organization"
+              maxlength="150"
+              placeholder="Ej.: Tienda de Ana"
+            />
+            <small class="campo-error" *ngIf="campoInvalido('nombreComercial')">
+              Introduce un nombre comercial.
+            </small>
+          </label>
+
+          <label>
+            <span>Categoría <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <select formControlName="categoriaId">
+              <option value="">Selecciona una categoría</option>
+              <option *ngFor="let categoria of categorias" [value]="categoria.id">
+                {{ categoria.nombre }}
+              </option>
+            </select>
+            <small class="campo-error" *ngIf="campoInvalido('categoriaId')">
+              Selecciona una categoría.
+            </small>
+            <small class="campo-ayuda" *ngIf="categorias.length === 0">
+              Todavía no hay categorías disponibles. Inténtalo más tarde.
+            </small>
+          </label>
+
+          <label>
+            <span>DNI <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <input formControlName="dni" maxlength="9" placeholder="Ej.: 12345678Z" />
+            <small class="campo-error" *ngIf="campoInvalido('dni')">
+              Introduce 8 números y una letra.
+            </small>
+          </label>
+
+          <label>
+            <span>Email <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <input
+              type="email"
+              formControlName="email"
+              autocomplete="email"
+              placeholder="Ej.: nombre@correo.com"
+            />
+            <small class="campo-error" *ngIf="campoInvalido('email')">
+              Introduce un email válido.
+            </small>
+          </label>
+
+          <label>
+            <span>Teléfono <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <input
+              type="tel"
+              formControlName="telefono"
+              autocomplete="tel"
+              maxlength="9"
+              inputmode="numeric"
+              placeholder="Ej.: 123456789"
+            />
+            <small class="campo-error" *ngIf="campoInvalido('telefono')">
+              El teléfono debe tener 9 dígitos.
+            </small>
+          </label>
+
+          <label>
+            <span>Contraseña <span class="campo-obligatorio" aria-hidden="true">*</span></span>
+            <div class="campo-contrasena">
+              <input
+                *ngIf="!mostrarContrasena"
+                id="contrasena-vendedor"
+                type="password"
+                formControlName="password"
+                autocomplete="new-password"
+              />
+              <input
+                *ngIf="mostrarContrasena"
+                id="contrasena-vendedor"
+                type="text"
+                formControlName="password"
+                autocomplete="new-password"
+              />
+              <button
+                class="boton-visibilidad"
+                type="button"
+                [attr.aria-label]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                [attr.aria-pressed]="mostrarContrasena"
+                aria-controls="contrasena-vendedor"
+                (click)="alternarVisibilidadContrasena()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">{{
+                  mostrarContrasena ? 'visibility_off' : 'visibility'
+                }}</span>
+              </button>
+            </div>
+            <div class="requisitos-contrasena" *ngIf="contrasenaActual.length > 0">
+              <p>La contraseña debe contener:</p>
+              <ul>
+                <li
+                  *ngFor="let requisito of requisitosContrasena"
+                  [class.cumple]="cumpleRequisito(requisito)"
+                  [class.pendiente]="!cumpleRequisito(requisito)"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">
+                    {{ cumpleRequisito(requisito) ? 'check_circle' : 'cancel' }}
+                  </span>
+                  {{ requisito.texto }}
+                  <span class="sr-only">
+                    {{ cumpleRequisito(requisito) ? '(cumplido)' : '(pendiente)' }}
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Validación de datos personales -->
+            <small
+              class="campo-error"
+              *ngIf="contrasenaActual && errorDatosPersonales"
+              role="alert"
+            >
+              {{ errorDatosPersonales }}
+            </small>
+          </label>
+
+          <label>
+            <span>
+              Repetir contraseña
+              <span class="campo-obligatorio" aria-hidden="true">*</span>
+            </span>
+
+            <div class="campo-contrasena">
+              <!-- Dos cajas con el tipo fijo (como en la contraseña) para que el autocomplete sea válido -->
+              @if (mostrarConfirmacion) {
+                <input
+                  id="confirmar-contrasena-vendedor"
+                  type="text"
+                  formControlName="confirmarPassword"
+                  autocomplete="new-password"
+                />
+              } @else {
+                <input
+                  id="confirmar-contrasena-vendedor"
+                  type="password"
+                  formControlName="confirmarPassword"
+                  autocomplete="new-password"
+                />
+              }
+
+              <button
+                class="boton-visibilidad"
+                type="button"
+                [attr.aria-label]="
+                  mostrarConfirmacion
+                    ? 'Ocultar confirmación de contraseña'
+                    : 'Mostrar confirmación de contraseña'
+                "
+                [attr.aria-pressed]="mostrarConfirmacion"
+                aria-controls="confirmar-contrasena-vendedor"
+                (click)="alternarVisibilidadConfirmacion()"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">
+                  {{ mostrarConfirmacion ? 'visibility_off' : 'visibility' }}
+                </span>
+              </button>
+            </div>
+
+            <small class="campo-error" *ngIf="campoInvalido('confirmarPassword')">
+              Debes repetir la contraseña.
+            </small>
+
+            <small class="campo-error" *ngIf="contrasenasNoCoinciden()">
+              Las contraseñas no coinciden.
+            </small>
+          </label>
+          <div class="campo-imagen">
+            <label for="imagen-perfil-vendedor"> Imagen de perfil (opcional) </label>
+
+            <input
+              id="imagen-perfil-vendedor"
+              type="file"
+              accept="image/jpeg,image/png"
+              (change)="seleccionarImagen($event)"
+            />
+
+            <small class="campo-ayuda">
+              Formatos JPG o PNG. Máximo 2 MB. Si no seleccionas ninguna, se utilizará una imagen
+              predeterminada.
+            </small>
+          </div>
+
+          <button class="enviar" type="submit" [disabled]="cargando">
+            {{ cargando ? 'Registrando...' : 'Crear cuenta' }}
+          </button>
+        </form>
+      </ng-container>
+    </div>
+  </dialog>
+</div>
