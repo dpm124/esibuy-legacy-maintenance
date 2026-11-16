@@ -11,6 +11,7 @@ export interface PerfilCliente {
   tipoCliente: TipoCliente;
   imagen: string | null;
   fechaRegistro: string | null;
+  categoriasFavoritas?: string[];
 }
 
 /** Datos que el cliente puede modificar (HU-35): el email y la contraseña no se cambian aquí. */

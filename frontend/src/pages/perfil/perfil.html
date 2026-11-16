@@ -232,6 +232,72 @@
         </div>
       </form>
 
+      <!-- HDU 48.1 - Tarea 307: Selector múltiple para marcar categorías favoritas -->
+      <section class="perfil-seccion perfil-categorias" aria-labelledby="titulo-categorias-favoritas">
+        <div class="perfil-seccion-cabecera">
+          <div>
+            <h3 id="titulo-categorias-favoritas">Marcar categorías favoritas</h3>
+            <p class="perfil-seccion-descripcion">
+              Selecciona las categorías sobre las que deseas recibir avisos y ofertas especiales. Las marcadas en verde son tus favoritas.
+            </p>
+          </div>
+          @if (categoriasFavoritasSeleccionadas().size > 0) {
+            <span class="contador-seleccion">
+              {{ categoriasFavoritasSeleccionadas().size }}
+              {{ categoriasFavoritasSeleccionadas().size === 1 ? 'seleccionada' : 'seleccionadas' }}
+            </span>
+          }
+        </div>
+
+        @if (mensajeExitoCategorias()) {
+          <output class="aviso aviso-exito aviso-cerrable">
+            <span>{{ mensajeExitoCategorias() }}</span>
+            <button
+              type="button"
+              class="cerrar-aviso"
+              aria-label="Ocultar aviso"
+              (click)="ocultarMensajeExitoCategorias()"
+            >
+              ✕
+            </button>
+          </output>
+        }
+        @if (errorCategorias()) {
+          <p class="aviso aviso-error" role="alert">{{ errorCategorias() }}</p>
+        }
+
+        <div class="chips-categorias" role="group" aria-label="Selector de categorías favoritas">
+          @for (cat of categoriasDisponibles(); track cat.id) {
+            <button
+              type="button"
+              class="chip-categoria"
+              [class.chip-seleccionado]="esCategoriaFavorita(cat.nombre)"
+              [attr.aria-pressed]="esCategoriaFavorita(cat.nombre)"
+              (click)="alternarCategoriaFavorita(cat.nombre)"
+            >
+              <span class="material-symbols-outlined chip-icono" aria-hidden="true">
+                {{ esCategoriaFavorita(cat.nombre) ? 'check_circle' : 'sell' }}
+              </span>
+              <span>{{ cat.nombre }}</span>
+            </button>
+          } @empty {
+            <p class="texto-secundario">Cargando categorías...</p>
+          }
+        </div>
+
+        <div class="categorias-acciones">
+          <button
+            type="button"
+            class="primary-button boton-guardar-categorias"
+            [disabled]="guardandoCategorias()"
+            (click)="guardarCategoriasFavoritas()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">bookmark</span>
+            {{ guardandoCategorias() ? 'Guardando…' : 'Guardar categorías favoritas' }}
+          </button>
+        </div>
+      </section>
+
       <!-- HU-36: baja de la cuenta. Oculta mientras se editan los datos, para no mezclar las dos acciones -->
       @if (!editando()) {
         @if (errorBaja()) {
