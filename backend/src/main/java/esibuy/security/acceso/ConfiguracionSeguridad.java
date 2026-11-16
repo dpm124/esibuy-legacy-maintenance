@@ -73,8 +73,8 @@ public class ConfiguracionSeguridad {
                 .requestMatchers(HttpMethod.GET, "/api/sesiones/actual").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/categorias/publicas").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
-                // Perfil del cliente (HU-03 y HU-35)
-                .requestMatchers("/api/perfil/**").hasRole(ROLE_CLIENTE)
+                // Perfil del cliente y categorías favoritas (HU-03, HU-35, HDU 48.1)
+                .requestMatchers("/api/perfil", "/api/perfil/**").hasRole(ROLE_CLIENTE)
                 // Administración: usuarios, categorías (HU-26) y consulta de productos en solo lectura
                 .requestMatchers("/api/usuarios/**", "/api/categorias/**", "/api/admin/**").hasRole("ADMIN")
                 // Valoración de productos (HU-19): consultar y valorar desde el detalle del catálogo

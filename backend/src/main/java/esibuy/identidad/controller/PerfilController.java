@@ -1,24 +1,27 @@
 package esibuy.identidad.controller;
 
 import java.security.Principal;
+import java.util.Set;
 
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import esibuy.identidad.dto.CategoriasFavoritasPeticionDTO;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
 import esibuy.identidad.dto.PerfilClienteDto;
 import esibuy.identidad.service.PerfilService;
 import jakarta.validation.Valid;
 
 /**
- * HU-03 y HU-35: perfil del cliente autenticado. Solo hay rutas "del propio
- * usuario": el id sale de la
- * sesión (Principal), de modo que un cliente nunca puede consultar ni cambiar
- * el perfil de otra persona.
+ * HU-03, HU-35 y HDU 48.1: perfil del cliente autenticado. Solo hay rutas "del propio
+ * usuario": el id sale de la sesión (token JWT / Principal), de modo que un cliente nunca puede
+ * consultar ni cambiar el perfil de otra persona. Restringido exclusivamente al rol CLIENTE.
  */
 @RestController
 @RequestMapping("/api/perfil")
@@ -34,8 +37,7 @@ public class PerfilController {
      * Qué: Endpoint GET /api/perfil: devuelve el perfil del cliente autenticado.
      * Para qué: Alimentar la página "Mi perfil" (HU-03).
      * Cómo: Exige rol CLIENTE y usa el id de la sesión (Principal), de modo que
-     * nadie consulta el
-     * perfil de otra persona.
+     * nadie consulta el perfil de otra persona.
      */
     @GetMapping
     @PreAuthorize("hasRole('CLIENTE')")
@@ -55,5 +57,32 @@ public class PerfilController {
     public PerfilClienteDto modificarPerfil(@Valid @RequestBody ModificarPerfilPeticion peticion,
             Principal cliente) {
         return perfilService.modificarPerfil(cliente.getName(), peticion);
+    }
+
+    /**
+     * Qué: Endpoint PUT /api/perfil/categorias-favoritas: actualiza las categorías favoritas (HDU 48.1).
+     * Para qué: Guardar la selección de categorías de interés para alertas personalizadas.
+     * Cómo: Valida el cuerpo, exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')"),
+     *       extrae el usuario directamente del token JWT (@AuthenticationPrincipal) y delega en PerfilService.
+     */
+    @PutMapping("/categorias-favoritas")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public Set<String> actualizarCategoriasFavoritasPut(
+            @Valid @RequestBody CategoriasFavoritasPeticionDTO peticion,
+            @AuthenticationPrincipal String idCliente) {
+        return perfilService.actualizarCategoriasFavoritas(idCliente, peticion.categoriasFavoritas());
+    }
+
+    /**
+     * Qué: Endpoint PATCH /api/perfil/categorias-favoritas: actualiza las categorías favoritas (HDU 48.1).
+     * Para qué: Permitir actualización de las categorías favoritas.
+     * Cómo: Exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')") y extrae usuario con @AuthenticationPrincipal.
+     */
+    @PatchMapping("/categorias-favoritas")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public Set<String> actualizarCategoriasFavoritasPatch(
+            @Valid @RequestBody CategoriasFavoritasPeticionDTO peticion,
+            @AuthenticationPrincipal String idCliente) {
+        return perfilService.actualizarCategoriasFavoritas(idCliente, peticion.categoriasFavoritas());
     }
 }

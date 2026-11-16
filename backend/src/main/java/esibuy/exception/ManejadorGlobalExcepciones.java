@@ -128,6 +128,28 @@ public class ManejadorGlobalExcepciones {
     }
 
     /**
+     * Qué: Intercepta denegaciones de acceso de Spring Security (RBAC).
+     * Para qué: Garantizar que cuando un vendedor o admin intente acceder a endpoints de CLIENTE,
+     *           se devuelva un 403 Forbidden neutro y seguro.
+     */
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<RespuestaError> manejarAccesoDenegadoSeguridad(
+            org.springframework.security.access.AccessDeniedException excepcion) {
+        return construirRespuesta(HttpStatus.FORBIDDEN, "Acceso denegado: se requieren permisos de cliente");
+    }
+
+    /**
+     * Qué: Intercepta cualquier excepción no controlada del sistema o de la base de datos (Anti-fugas).
+     * Para qué: Evitar exponer al exterior trazas internas de MongoDB, nombres de colecciones o datos del servidor.
+     * Cómo: Devuelve un estado 500 con un mensaje neutro y controlado.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<RespuestaError> manejarErrorInesperado(Exception excepcion) {
+        return construirRespuesta(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Ha ocurrido un error interno al procesar la solicitud");
+    }
+
+    /**
      * Qué: Construye la respuesta común de error.
      * Para qué: Mantener coherentes el estado HTTP y el cuerpo de la API.
      * Cómo: Inserta el código numérico y el mensaje en un objeto RespuestaError.

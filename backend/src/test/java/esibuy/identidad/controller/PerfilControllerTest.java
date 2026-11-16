@@ -5,12 +5,14 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,5 +112,39 @@ class PerfilControllerTest {
                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value("Debes seleccionar un tipo de cliente"));
+    }
+
+    @Test
+    void actualizarCategoriasFavoritasPut_devuelveOk() throws Exception {
+        when(perfilService.actualizarCategoriasFavoritas(eq("cliente-1"), any()))
+                .thenReturn(Set.of("cat-1", "cat-2"));
+
+        mockMvc.perform(put("/api/perfil/categorias-favoritas")
+                .principal(() -> "cliente-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "categoriasFavoritas": ["cat-1", "cat-2"]
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void actualizarCategoriasFavoritasPatch_devuelveOk() throws Exception {
+        when(perfilService.actualizarCategoriasFavoritas(eq("cliente-1"), any()))
+                .thenReturn(Set.of("cat-1"));
+
+        mockMvc.perform(patch("/api/perfil/categorias-favoritas")
+                .principal(() -> "cliente-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "categoriasFavoritas": ["cat-1"]
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
     }
 }
