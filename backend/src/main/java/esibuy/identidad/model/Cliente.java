@@ -1,6 +1,9 @@
 package esibuy.identidad.model;
 
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -16,6 +19,8 @@ public class Cliente {
     private String dni;
     private String telefono;
     private TipoCliente tipoCliente;
+    private Set<String> categoriasFavoritas = new HashSet<>();
+
 
     // Constructores, getters y setters
     public String getId() {
@@ -54,4 +59,20 @@ public class Cliente {
     public void setTipoCliente(TipoCliente tipoCliente) {
         this.tipoCliente = tipoCliente;
     }
+    
+    public Set<String> getCategoriasFavoritas() {
+        if (categoriasFavoritas == null) {
+            categoriasFavoritas = new HashSet<>();
+        }
+        return categoriasFavoritas;
+    }
+
+    public void setCategoriasFavoritas(Set<String> categoriasFavoritas) {
+        if (categoriasFavoritas != null) {
+            this.categoriasFavoritas = new HashSet<>(categoriasFavoritas);
+        } else {
+            this.categoriasFavoritas = new HashSet<>();
+        }
+    }
+    
 }

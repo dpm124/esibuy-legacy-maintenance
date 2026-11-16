@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Backend - Spring Boot (smtp)",
+      "request": "launch",
+      "mainClass": "esibuy.EsiBuyBackendApplication",
+      "projectName": "backend",
+      "args": "--spring.profiles.active=smtp",
+      "vmArgs": "-Dspring.profiles.active=smtp",
+      "envFile": "${workspaceFolder}/backend/.env",
+      "env": {
+        "SPRING_PROFILES_ACTIVE": "smtp",
+        "ESIBUY_OTP_HMAC_KEY": "h6xhsNh2ZsWklh6iGWnn46vQ5HPfyHI5l13oVopzJZw=",
+        "ESIBUY_TOTP_AES_KEY": "YNPEojY8jSiY5Cbt3wyBFZYOfEYCE8hpRbd7LTreXxY="
+      }
+    }
+  ]
+}
