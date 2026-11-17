@@ -136,4 +136,28 @@ class PerfilServiceTest {
         verify(clienteRepository).save(c);
         assertThat(c.getCategoriasFavoritas()).isEmpty();
     }
+
+    @Test
+    @DisplayName("HDU 288 / Tarea 308: Obtener categorías favoritas devuelve las asignadas al cliente")
+    void obtenerCategoriasFavoritas_clienteConFavoritas_devuelveConjunto() {
+        Cliente c = cliente();
+        c.setCategoriasFavoritas(Set.of("cat-tecnologia", "cat-hogar"));
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(c));
+
+        Set<String> resultado = servicio.obtenerCategoriasFavoritas(ID);
+
+        assertThat(resultado).containsExactlyInAnyOrder("cat-tecnologia", "cat-hogar");
+    }
+
+    @Test
+    @DisplayName("HDU 288 / Tarea 308: Obtener categorías favoritas cuando no tiene asignadas devuelve conjunto vacío")
+    void obtenerCategoriasFavoritas_clienteSinFavoritas_devuelveVacio() {
+        Cliente c = cliente();
+        c.setCategoriasFavoritas(null);
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(c));
+
+        Set<String> resultado = servicio.obtenerCategoriasFavoritas(ID);
+
+        assertThat(resultado).isEmpty();
+    }
 }

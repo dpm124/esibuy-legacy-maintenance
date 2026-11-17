@@ -40,6 +40,15 @@ export class PerfilService {
   }
 
   /**
+   * Qué: Obtiene las categorías favoritas activas del cliente autenticado (HDU 48.3 / Tarea 308).
+   * Para qué: Permitir consultar específicamente el listado de categorías de interés del cliente.
+   * Cómo: GET a /api/perfil/categorias-favoritas.
+   */
+  obtenerCategoriasFavoritas(): Observable<string[]> {
+    return this.http.get<string[]>(`${URL_PERFIL}/categorias-favoritas`);
+  }
+
+  /**
    * Qué: Actualiza las categorías favoritas del cliente autenticado (HDU 48.1).
    * Para qué: Conectar el selector múltiple de la vista de cuenta con el backend.
    * Cómo: PUT a /api/perfil/categorias-favoritas con { categoriasFavoritas }.

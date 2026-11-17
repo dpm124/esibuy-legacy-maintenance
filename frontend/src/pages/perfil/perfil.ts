@@ -55,6 +55,18 @@ export class Perfil implements OnInit {
   protected readonly mensajeExitoCategorias = signal('');
   protected readonly errorCategorias = signal('');
 
+  /** HDU 48.3 / Tarea 309: Categorías disponibles que aún no han sido añadidas como favoritas. */
+  protected readonly categoriasDisponiblesParaAgregar = computed(() => {
+    const favs = this.categoriasFavoritasSeleccionadas();
+    return this.categoriasDisponibles().filter((cat) => !favs.has(cat.nombre));
+  });
+
+  /** HDU 48.3 / Tarea 309: Categorías que el cliente tiene marcadas como favoritas activas. */
+  protected readonly categoriasFavoritasActivas = computed(() => {
+    const favs = this.categoriasFavoritasSeleccionadas();
+    return this.categoriasDisponibles().filter((cat) => favs.has(cat.nombre));
+  });
+
   /** HU-36: estado de la baja de la cuenta. */
   protected readonly faseBaja = signal<FaseBaja>('ninguna');
   protected readonly bajaEntendida = signal(false);
@@ -377,25 +389,14 @@ export class Perfil implements OnInit {
   }
 
   /**
-   * Qué: Comprueba si una categoría está marcada como favorita por el cliente (HDU 48.1).
+   * Qué: Transfiere una categoría disponible al listado de favoritas activas (HDU 48.3 / Tarea 309).
+   * Para qué: Permitir agregar una categoría con un clic sin fricción.
    */
-  protected esCategoriaFavorita(nombre: string): boolean {
-    return this.categoriasFavoritasSeleccionadas().has(nombre);
-  }
-
-  /**
-   * Qué: Alterna la selección de una categoría favorita al pulsar en su chip (HDU 48.1).
-   * Para qué: Permitir marcar o desmarcar con cero fricción sin recargar la página.
-   */
-  protected alternarCategoriaFavorita(nombre: string): void {
+  protected agregarAFavoritas(nombre: string): void {
     this.mensajeExitoCategorias.set('');
     this.errorCategorias.set('');
     const seleccionadas = new Set(this.categoriasFavoritasSeleccionadas());
-    if (seleccionadas.has(nombre)) {
-      seleccionadas.delete(nombre);
-    } else {
-      seleccionadas.add(nombre);
-    }
+    seleccionadas.add(nombre);
     this.categoriasFavoritasSeleccionadas.set(seleccionadas);
   }
 

@@ -60,6 +60,18 @@ public class PerfilController {
     }
 
     /**
+     * Qué: Endpoint GET /api/perfil/categorias-favoritas: consulta las categorías favoritas activas (HDU 288 / Tarea 308).
+     * Para qué: Permitir al cliente autenticado visualizar sus categorías favoritas activas.
+     * Cómo: Exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')"), extrae el id del cliente del token
+     *       mediante @AuthenticationPrincipal y delega en PerfilService.
+     */
+    @GetMapping("/categorias-favoritas")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public Set<String> obtenerCategoriasFavoritas(Principal cliente) {
+        return perfilService.obtenerCategoriasFavoritas(cliente.getName());
+    }
+
+    /**
      * Qué: Endpoint PUT /api/perfil/categorias-favoritas: actualiza las categorías favoritas (HDU 48.1).
      * Para qué: Guardar la selección de categorías de interés para alertas personalizadas.
      * Cómo: Valida el cuerpo, exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')"),
