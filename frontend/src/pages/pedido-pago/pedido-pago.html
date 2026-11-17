@@ -1,7 +1,7 @@
 <section class="pago" [attr.aria-busy]="cargando()">
   <header>
     @if (!pagado()) {
-      <app-enlace-volver ruta="/mis-pedidos" texto="Volver a mis pedidos" />
+      <app-enlace-volver ruta="/cesta" texto="Volver a la cesta" />
     }
     <p class="eyebrow">{{ pagado() ? 'Compra finalizada' : 'Paso 3 de 3' }}</p>
     <h1>{{ pagado() ? 'Pago completado' : 'Pagar pedido' }}</h1>

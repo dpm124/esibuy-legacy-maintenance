@@ -4,7 +4,6 @@ import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } fr
 import { RouterLink } from '@angular/router';
 
 import { EnlaceVolverComponent } from '../../components/enlace-volver/enlace-volver.component';
-import { CestaService } from '../../services/tienda/cesta.service';
 import { PedidoRespuesta, PedidoService } from '../../services/tienda/pedido.service';
 import { contarArticulos, referenciaDePedido } from '../../utils/pedido.utils';
 
@@ -19,7 +18,6 @@ const FINALIZADO = 'FINALIZADO';
 const CANCELADO = 'CANCELADO';
 
 const ETIQUETAS_ESTADO: Record<string, string> = {
-  [EN_PROCESO]: 'En proceso',
   [PAGADO]: 'Pagado',
   [TRAMITADO]: 'Tramitado',
   [FINALIZADO]: 'Finalizado',
@@ -36,7 +34,6 @@ const ETIQUETAS_ESTADO: Record<string, string> = {
 export class MisPedidos implements OnInit {
 
   private readonly pedidoService = inject(PedidoService);
-  private readonly cestaService = inject(CestaService);
   private readonly dialogo = viewChild<ElementRef<HTMLDialogElement>>('dialogoCancelar');
 
   pedidos = signal<PedidoRespuesta[]>([]);
@@ -50,7 +47,9 @@ export class MisPedidos implements OnInit {
   mensajeExito = signal<string | null>(null);
   pedidoPorCancelar = signal<PedidoRespuesta | null>(null);
 
-  enCurso = computed(() => this.pedidos().filter((pedido) => !this.estaEnHistorial(pedido)));
+  enCurso = computed(() =>
+    this.pedidos().filter((pedido) => pedido.estado === PAGADO || pedido.estado === TRAMITADO)
+  );
 
   // Los pedidos del historial se ordenan por la fecha en que se cerraron, el más reciente primero
   historial = computed(() =>
@@ -72,7 +71,7 @@ export class MisPedidos implements OnInit {
 
     this.pedidoService.listarPedidos().subscribe({
       next: (pedidos) => {
-        this.pedidos.set(pedidos);
+        this.pedidos.set(pedidos.filter((pedido) => pedido.estado !== EN_PROCESO));
         this.cargando.set(false);
       },
       error: (error: HttpErrorResponse) => {
@@ -110,7 +109,6 @@ export class MisPedidos implements OnInit {
     this.pedidoService.cancelarPedido(pedido.id).subscribe({
       next: (cancelado) => {
         this.sustituirPedido(cancelado);
-        this.actualizarContadorDeCesta(pedido);
         this.mensajeExito.set(
           `El pedido ${this.referencia(pedido)} se ha cancelado correctamente. Lo encontrarás en el Historial.`
         );
@@ -179,12 +177,8 @@ export class MisPedidos implements OnInit {
     return pedido.estado === FINALIZADO ? 'Recibido el' : 'Cancelado el';
   }
 
-  esEnProceso(pedido: PedidoRespuesta): boolean {
-    return pedido.estado === EN_PROCESO;
-  }
-
   esCancelable(pedido: PedidoRespuesta): boolean {
-    return pedido.estado === EN_PROCESO || pedido.estado === PAGADO;
+    return pedido.estado === PAGADO;
   }
 
   esTramitado(pedido: PedidoRespuesta): boolean {
@@ -201,13 +195,6 @@ export class MisPedidos implements OnInit {
 
   private sustituirPedido(actualizado: PedidoRespuesta): void {
     this.pedidos.update((lista) => lista.map((pedido) => (pedido.id === actualizado.id ? actualizado : pedido)));
-  }
-
-  // Solo el pedido en proceso es la cesta abierta; cancelar uno ya pagado no cambia la cesta
-  private actualizarContadorDeCesta(pedidoCancelado: PedidoRespuesta): void {
-    if (this.esEnProceso(pedidoCancelado)) {
-      this.cestaService.actualizarContador();
-    }
   }
 
   private terminarCancelacion(): void {

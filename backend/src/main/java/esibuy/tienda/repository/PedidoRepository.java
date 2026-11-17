@@ -47,6 +47,13 @@ public interface PedidoRepository extends MongoRepository<Pedido, ObjectId> {
     List<Pedido> findByClienteIdOrderByFechaCreacionDesc(ObjectId clienteId);
 
     /**
+     * Qué: Lista los pedidos pagados o cerrados de un cliente, excluyendo las cestas abiertas.
+     * Para qué: Alimentar "Mis pedidos" solo con compras completadas (HDU 79 / HU-42).
+     * Cómo: Spring Data filtra por clienteId y estado distinto de EN_PROCESO, ordenando por fechaCreacion descendente.
+     */
+    List<Pedido> findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(ObjectId clienteId, EstadoPedido estado);
+
+    /**
      * Qué: Lista los pedidos de un vendedor en un estado, del pago más antiguo al más reciente.
      * Para qué: Mostrar los pedidos pagados que debe tramitar, atendiendo antes a los más antiguos (HU-46).
      * Cómo: Spring Data filtra por vendedorId y estado y ordena por fechaPago ascendente.

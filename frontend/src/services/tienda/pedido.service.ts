@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 
 import { CestaService } from './cesta.service';
 import { URL_API } from '../comunes/api.config';
@@ -72,7 +72,9 @@ export class PedidoService {
   }
 
   listarPedidos(): Observable<PedidoRespuesta[]> {
-    return this.http.get<PedidoRespuesta[]>(this.URL_PEDIDOS);
+    return this.http.get<PedidoRespuesta[]>(this.URL_PEDIDOS).pipe(
+      map((pedidos) => pedidos.filter((pedido) => pedido.estado !== 'EN_PROCESO'))
+    );
   }
 
   cancelarPedido(idPedido: string): Observable<PedidoRespuesta> {
