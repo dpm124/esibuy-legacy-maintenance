@@ -87,13 +87,16 @@ class PedidoTest {
     }
 
     @Test
-    void conDireccionYMetodoDePagoYaNoEsUnaCesta() {
+    void conDireccionYMetodoDePagoSigueSiendoCestaHastaElPago() {
         Pedido pedido = Pedido.nuevaCesta(ID_CLIENTE, ID_VENDEDOR);
 
         pedido.establecerDatosEntrega(new Document("ciudad", "Madrid"),
                 new MetodoPagoPedido(new ObjectId(), "Visa", "4242"));
 
         assertTrue(pedido.tieneDatosDeEntrega());
+        assertTrue(pedido.esCesta());
+
+        pedido.marcarComoPagado();
         assertFalse(pedido.esCesta());
     }
 

@@ -119,13 +119,13 @@ public class PedidoService {
     }
 
     /**
-     * Qué: Lista los pedidos del cliente, sin las cestas abiertas, de más reciente a más antiguo.
-     * Para qué: Alimentar las pestañas En curso e Historial de "Mis pedidos" (HU-42).
-     * Cómo: Consulta todos sus pedidos, descarta las cestas y convierte el resto a su respuesta; el
-     *     frontend reparte los pedidos entre En curso e Historial según su estado.
+     * Qué: Lista los pedidos del cliente excluyendo cualquier cesta abierta (estado EN_PROCESO), de más reciente a más antiguo.
+     * Para qué: Alimentar las pestañas En curso e Historial de "Mis pedidos" solo con compras pagadas (HU-42, HDU 79).
+     * Cómo: Consulta los pedidos cuyo estado no es EN_PROCESO, aplica el filtro de cesta y convierte a DTO.
      */
     public List<PedidoRespuestaDto> listarPedidos(String idCliente) {
-        return pedidoRepository.findByClienteIdOrderByFechaCreacionDesc(ConversorObjectId.aObjectId(idCliente))
+        return pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(
+                        ConversorObjectId.aObjectId(idCliente), EstadoPedido.EN_PROCESO)
                 .stream()
                 .filter(pedido -> !pedido.esCesta())
                 .map(PedidoMapper::aRespuesta)
