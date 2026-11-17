@@ -126,7 +126,11 @@ public class PerfilService {
      */
     public Set<String> obtenerCategoriasFavoritas(String idUsuario) {
         Cliente cliente = buscarCliente(idUsuario);
-        return cliente.getCategoriasFavoritas() != null ? cliente.getCategoriasFavoritas() : Collections.emptySet();
+        Set<String> categoriasFavoritas = cliente.getCategoriasFavoritas();
+        if (categoriasFavoritas == null) {
+            return Collections.emptySet();
+        }
+        return categoriasFavoritas;
     }
 
     /**
