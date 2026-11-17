@@ -8,6 +8,8 @@ import { URL_API } from '../../services/comunes/api.config';
 import { NotificacionService } from '../../services/comunes/notificacion.service';
 import { PerfilService } from '../../services/identidad/perfil.service';
 import { SesionService } from '../../services/identidad/sesion.service';
+import { CategoriaService } from '../../services/tienda/categoria.service';
+import { CategoriaOpcion } from '../../types/categoria';
 import { DatosPerfil, PerfilCliente } from '../../types/perfil';
 import { TipoCliente } from '../../types/usuario';
 import { PATRON_APELLIDOS, PATRON_NOMBRE, mayorDeEdad } from '../../utils/usuario.validators';
@@ -33,6 +35,7 @@ export class Perfil implements OnInit {
   private readonly perfilService = inject(PerfilService);
   private readonly sesionService = inject(SesionService);
   private readonly notificacionService = inject(NotificacionService);
+  private readonly categoriaService = inject(CategoriaService);
   private readonly router = inject(Router);
 
   protected readonly perfil = signal<PerfilCliente | null>(null);
@@ -44,6 +47,13 @@ export class Perfil implements OnInit {
   protected readonly mensajeExito = signal('');
   /** Datos pendientes de confirmar cuando el cliente cambia de tipo (Normal ↔ Premium). */
   protected readonly cambioTipoPendiente = signal<DatosPerfil | null>(null);
+
+  /** HDU 48.1: Estado del selector múltiple de categorías favoritas. */
+  protected readonly categoriasDisponibles = signal<CategoriaOpcion[]>([]);
+  protected readonly categoriasFavoritasSeleccionadas = signal<Set<string>>(new Set());
+  protected readonly guardandoCategorias = signal(false);
+  protected readonly mensajeExitoCategorias = signal('');
+  protected readonly errorCategorias = signal('');
 
   /** HU-36: estado de la baja de la cuenta. */
   protected readonly faseBaja = signal<FaseBaja>('ninguna');
@@ -83,12 +93,24 @@ export class Perfil implements OnInit {
   });
 
   /**
-   * Qué: Arranca la página cargando el perfil.
-   * Para qué: Que el cliente vea sus datos nada más entrar en /perfil.
-   * Cómo: Llama a cargarPerfil().
+   * Qué: Arranca la página cargando el perfil y las categorías del catálogo.
+   * Para qué: Que el cliente vea sus datos y pueda interactuar con el selector de favoritas nada más entrar.
+   * Cómo: Llama a cargarPerfil() y cargarCategoriasDisponibles().
    */
   ngOnInit(): void {
     this.cargarPerfil();
+    this.cargarCategoriasDisponibles();
+  }
+
+  /**
+   * Qué: Carga las categorías públicas del catálogo (HDU 48.1).
+   * Para qué: Permitir al cliente elegir sus favoritas en el selector.
+   */
+  protected cargarCategoriasDisponibles(): void {
+    this.categoriaService.listarCategoriasPublicas().subscribe({
+      next: (categorias) => this.categoriasDisponibles.set(categorias),
+      error: () => this.categoriasDisponibles.set([]),
+    });
   }
 
   /**
@@ -324,6 +346,7 @@ export class Perfil implements OnInit {
    */
   private aplicarPerfil(perfil: PerfilCliente): void {
     this.perfil.set(perfil);
+    this.categoriasFavoritasSeleccionadas.set(new Set(perfil.categoriasFavoritas ?? []));
     this.formulario.setValue({
       nombre: perfil.nombre,
       apellidos: perfil.apellidos,
@@ -351,6 +374,63 @@ export class Perfil implements OnInit {
       fechaNacimiento: valores.fechaNacimiento,
       tipoCliente: valores.tipoCliente,
     };
+  }
+
+  /**
+   * Qué: Comprueba si una categoría está marcada como favorita por el cliente (HDU 48.1).
+   */
+  protected esCategoriaFavorita(nombre: string): boolean {
+    return this.categoriasFavoritasSeleccionadas().has(nombre);
+  }
+
+  /**
+   * Qué: Alterna la selección de una categoría favorita al pulsar en su chip (HDU 48.1).
+   * Para qué: Permitir marcar o desmarcar con cero fricción sin recargar la página.
+   */
+  protected alternarCategoriaFavorita(nombre: string): void {
+    this.mensajeExitoCategorias.set('');
+    this.errorCategorias.set('');
+    const seleccionadas = new Set(this.categoriasFavoritasSeleccionadas());
+    if (seleccionadas.has(nombre)) {
+      seleccionadas.delete(nombre);
+    } else {
+      seleccionadas.add(nombre);
+    }
+    this.categoriasFavoritasSeleccionadas.set(seleccionadas);
+  }
+
+  /**
+   * Qué: Envía al backend las categorías favoritas seleccionadas (HDU 48.1).
+   * Para qué: Persistir la selección del cliente y mostrar avisos amigables de éxito o error.
+   */
+  protected guardarCategoriasFavoritas(): void {
+    this.guardandoCategorias.set(true);
+    this.mensajeExitoCategorias.set('');
+    this.errorCategorias.set('');
+    const categorias = Array.from(this.categoriasFavoritasSeleccionadas());
+
+    this.perfilService.actualizarCategoriasFavoritas(categorias).subscribe({
+      next: (actualizadas) => {
+        this.guardandoCategorias.set(false);
+        this.categoriasFavoritasSeleccionadas.set(new Set(actualizadas));
+        const mensaje = 'Tus categorías favoritas se han guardado correctamente.';
+        this.mensajeExitoCategorias.set(mensaje);
+        this.notificacionService.mostrar(mensaje, 'exito');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.guardandoCategorias.set(false);
+        const mensaje = obtenerMensajeError(error, 'No se han podido guardar tus categorías favoritas.');
+        this.errorCategorias.set(mensaje);
+        this.notificacionService.mostrar(mensaje, 'error');
+      },
+    });
+  }
+
+  /**
+   * Qué: Oculta el aviso de éxito de categorías favoritas.
+   */
+  protected ocultarMensajeExitoCategorias(): void {
+    this.mensajeExitoCategorias.set('');
   }
 
   /**

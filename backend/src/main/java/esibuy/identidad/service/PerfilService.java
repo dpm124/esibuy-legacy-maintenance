@@ -1,6 +1,9 @@
 package esibuy.identidad.service;
 
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 
@@ -12,17 +15,21 @@ import esibuy.identidad.model.Cliente;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ClienteRepository;
 import esibuy.identidad.repository.UsuarioRepository;
+import esibuy.tienda.repository.CategoriaRepository;
 
-/** HU-03 y HU-35: el cliente consulta y modifica su propio perfil. */
+/** HU-03, HU-35 y HDU 48.1: el cliente consulta y modifica su propio perfil y categorías favoritas. */
 @Service
 public class PerfilService {
 
     private final UsuarioRepository usuarioRepository;
     private final ClienteRepository clienteRepository;
+    private final CategoriaRepository categoriaRepository;
 
-    public PerfilService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository) {
+    public PerfilService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
+            CategoriaRepository categoriaRepository) {
         this.usuarioRepository = usuarioRepository;
         this.clienteRepository = clienteRepository;
+        this.categoriaRepository = categoriaRepository;
     }
 
     /**
@@ -108,6 +115,46 @@ public class PerfilService {
                 cliente.getFechaNacimiento(),
                 cliente.getTipoCliente(),
                 usuario.getImagen(),
-                usuario.getFechaRegistro());
+                usuario.getFechaRegistro(),
+                cliente.getCategoriasFavoritas());
+    }
+
+    /**
+     * Qué: Actualiza las categorías favoritas del cliente autenticado (HDU 48.1).
+     * Para qué: Permitir configurar avisos personalizados de productos afines a sus gustos.
+     * Cómo: Valida que cada categoría exista en la plataforma (por ID o por nombre),
+     *       elimina duplicados automáticamente mediante Set y persiste en MongoDB.
+     */
+    public Set<String> actualizarCategoriasFavoritas(String idUsuario, Set<String> categoriasFavoritas) {
+        Cliente cliente = buscarCliente(idUsuario);
+
+        if (categoriasFavoritas == null || categoriasFavoritas.isEmpty()) {
+            cliente.setCategoriasFavoritas(Collections.emptySet());
+            clienteRepository.save(cliente);
+            return Collections.emptySet();
+        }
+
+        Set<String> categoriasValidadas = new HashSet<>();
+
+        // Validar que todas las categorías proporcionadas existan en la tienda
+        for (String categoria : categoriasFavoritas) {
+            if (categoria == null || categoria.trim().isEmpty()) {
+                throw new RecursoNoEncontradoException("El identificador de categoría no puede estar vacío");
+            }
+            String categoriaLimpia = categoria.trim();
+
+            boolean existe = categoriaRepository.existsById(categoriaLimpia)
+                    || categoriaRepository.existsByNombreIgnoreCase(categoriaLimpia);
+
+            if (!existe) {
+                throw new RecursoNoEncontradoException(
+                        "La categoría '" + categoriaLimpia + "' no existe en la plataforma");
+            }
+            categoriasValidadas.add(categoriaLimpia);
+        }
+
+        cliente.setCategoriasFavoritas(categoriasValidadas);
+        clienteRepository.save(cliente);
+        return cliente.getCategoriasFavoritas();
     }
 }

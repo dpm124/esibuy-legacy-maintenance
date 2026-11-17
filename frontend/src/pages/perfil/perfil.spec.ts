@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { URL_PERFIL } from '../../services/identidad/perfil.service';
 import { SesionService } from '../../services/identidad/sesion.service';
+import { URL_CATEGORIAS } from '../../services/tienda/categoria.service';
 import { PerfilCliente } from '../../types/perfil';
 import { Perfil } from './perfil';
 
@@ -17,7 +18,14 @@ const PERFIL: PerfilCliente = {
   tipoCliente: 'NORMAL',
   imagen: '/imagenes/usuarios/default-avatar-user.jpg',
   fechaRegistro: '2026-01-01T00:00:00Z',
+  categoriasFavoritas: ['Tecnología'],
 };
+
+const CATEGORIAS_MOCK = [
+  { id: 'cat-1', nombre: 'Tecnología' },
+  { id: 'cat-2', nombre: 'Hogar' },
+  { id: 'cat-3', nombre: 'Deportes' },
+];
 
 describe('Perfil (HU-03 y HU-35)', () => {
   let fixture: ComponentFixture<Perfil>;
@@ -41,6 +49,7 @@ describe('Perfil (HU-03 y HU-35)', () => {
     elemento = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     http.expectOne(URL_PERFIL).flush(PERFIL);
+    http.expectOne(`${URL_CATEGORIAS}/publicas`).flush(CATEGORIAS_MOCK);
     fixture.detectChanges();
   });
 
@@ -220,5 +229,80 @@ describe('Perfil (HU-03 y HU-35)', () => {
 
     expect(campo('#perfil-nombre').value).toBe('Laura');
     expect(campo('#perfil-nombre').disabled).toBe(true);
+  });
+
+  it('muestra el selector de categorías favoritas con las categorías del catálogo y la selección previa (HDU 48.1)', () => {
+    const chips = elemento.querySelectorAll('.chip-categoria');
+    expect(chips.length).toBe(3);
+
+    const chipTecnologia = chips[0];
+    const chipHogar = chips[1];
+
+    expect(chipTecnologia.textContent).toContain('Tecnología');
+    expect(chipTecnologia.classList).toContain('chip-seleccionado');
+    expect(chipTecnologia.getAttribute('aria-pressed')).toBe('true');
+
+    expect(chipHogar.textContent).toContain('Hogar');
+    expect(chipHogar.classList).not.toContain('chip-seleccionado');
+    expect(chipHogar.getAttribute('aria-pressed')).toBe('false');
+
+    expect(elemento.querySelector('.contador-seleccion')?.textContent).toContain('1 seleccionada');
+  });
+
+  it('permite alternar la selección de categorías favoritas al pulsar sobre los chips con cero fricción (HDU 48.1)', () => {
+    const chips = elemento.querySelectorAll('.chip-categoria');
+    const chipHogar = chips[1] as HTMLButtonElement;
+    const chipTecnologia = chips[0] as HTMLButtonElement;
+
+    // Seleccionar Hogar
+    chipHogar.click();
+    fixture.detectChanges();
+
+    expect(chipHogar.classList).toContain('chip-seleccionado');
+    expect(elemento.querySelector('.contador-seleccion')?.textContent).toContain('2 seleccionadas');
+
+    // Deseleccionar Tecnología
+    chipTecnologia.click();
+    fixture.detectChanges();
+
+    expect(chipTecnologia.classList).not.toContain('chip-seleccionado');
+    expect(elemento.querySelector('.contador-seleccion')?.textContent).toContain('1 seleccionada');
+  });
+
+  it('guarda las categorías favoritas y muestra aviso amigable de confirmación (HDU 48.1)', () => {
+    const chipHogar = elemento.querySelectorAll('.chip-categoria')[1] as HTMLButtonElement;
+    chipHogar.click();
+    fixture.detectChanges();
+
+    const botonGuardar = elemento.querySelector('.boton-guardar-categorias') as HTMLButtonElement;
+    botonGuardar.click();
+    fixture.detectChanges();
+
+    const peticion = http.expectOne(`${URL_PERFIL}/categorias-favoritas`);
+    expect(peticion.request.method).toBe('PUT');
+    expect(peticion.request.body).toEqual({
+      categoriasFavoritas: ['Tecnología', 'Hogar'],
+    });
+
+    peticion.flush(['Tecnología', 'Hogar']);
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.perfil-categorias .aviso-exito')?.textContent).toContain(
+      'Tus categorías favoritas se han guardado correctamente.',
+    );
+  });
+
+  it('muestra aviso amigable de error si la petición de guardado falla por red (HDU 48.1)', () => {
+    const botonGuardar = elemento.querySelector('.boton-guardar-categorias') as HTMLButtonElement;
+    botonGuardar.click();
+    fixture.detectChanges();
+
+    const peticion = http.expectOne(`${URL_PERFIL}/categorias-favoritas`);
+    peticion.flush(null, { status: 0, statusText: 'Unknown Error' });
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.perfil-categorias .aviso-error')?.textContent).toContain(
+      'No se pudo conectar con ESIBuy',
+    );
   });
 });

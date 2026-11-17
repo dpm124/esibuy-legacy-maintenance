@@ -38,4 +38,13 @@ export class PerfilService {
   darDeBaja(): Observable<void> {
     return this.http.delete<void>(URL_PERFIL);
   }
+
+  /**
+   * Qué: Actualiza las categorías favoritas del cliente autenticado (HDU 48.1).
+   * Para qué: Conectar el selector múltiple de la vista de cuenta con el backend.
+   * Cómo: PUT a /api/perfil/categorias-favoritas con { categoriasFavoritas }.
+   */
+  actualizarCategoriasFavoritas(categoriasFavoritas: string[]): Observable<string[]> {
+    return this.http.put<string[]>(`${URL_PERFIL}/categorias-favoritas`, { categoriasFavoritas });
+  }
 }

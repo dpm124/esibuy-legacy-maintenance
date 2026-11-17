@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -25,6 +26,7 @@ import esibuy.identidad.model.TipoCliente;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ClienteRepository;
 import esibuy.identidad.repository.UsuarioRepository;
+import esibuy.tienda.repository.CategoriaRepository;
 
 class PerfilServiceTest {
 
@@ -32,13 +34,15 @@ class PerfilServiceTest {
 
     private UsuarioRepository usuarioRepository;
     private ClienteRepository clienteRepository;
+    private CategoriaRepository categoriaRepository;
     private PerfilService servicio;
 
     @BeforeEach
     void preparar() {
         usuarioRepository = mock(UsuarioRepository.class);
         clienteRepository = mock(ClienteRepository.class);
-        servicio = new PerfilService(usuarioRepository, clienteRepository);
+        categoriaRepository = mock(CategoriaRepository.class);
+        servicio = new PerfilService(usuarioRepository, clienteRepository, categoriaRepository);
         when(usuarioRepository.findById(ID)).thenReturn(Optional.of(
                 new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
                         EstadoUsuario.ACTIVO, Instant.parse("2026-01-01T00:00:00Z"))));
@@ -90,5 +94,46 @@ class PerfilServiceTest {
         verify(usuarioRepository).actualizarDatosBasicos(ID, "Laura María", "García López", "laura@esibuy.com");
         assertThat(perfil.nombre()).isEqualTo("Laura María");
         assertThat(perfil.tipoCliente()).isEqualTo(TipoCliente.PREMIUM);
+    }
+
+    @Test
+    @DisplayName("HDU 48.1: Actualizar categorías favoritas con categorías existentes guarda en el cliente")
+    void actualizarCategoriasFavoritas_validas_guardaEnCliente() {
+        Cliente c = cliente();
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(c));
+        when(categoriaRepository.existsById("cat-tecnologia")).thenReturn(true);
+        when(categoriaRepository.existsById("cat-hogar")).thenReturn(true);
+
+        Set<String> resultado = servicio.actualizarCategoriasFavoritas(ID, Set.of("cat-tecnologia", "cat-hogar"));
+
+        assertThat(resultado).containsExactlyInAnyOrder("cat-tecnologia", "cat-hogar");
+        verify(clienteRepository).save(c);
+        assertThat(c.getCategoriasFavoritas()).containsExactlyInAnyOrder("cat-tecnologia", "cat-hogar");
+    }
+
+    @Test
+    @DisplayName("HDU 48.1: Actualizar categorías favoritas con una inexistente lanza RecursoNoEncontradoException")
+    void actualizarCategoriasFavoritas_inexistente_lanzaExcepcion() {
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(cliente()));
+        when(categoriaRepository.existsById("cat-inexistente")).thenReturn(false);
+        when(categoriaRepository.existsByNombreIgnoreCase("cat-inexistente")).thenReturn(false);
+
+        assertThatThrownBy(() -> servicio.actualizarCategoriasFavoritas(ID, Set.of("cat-inexistente")))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessageContaining("no existe en la plataforma");
+    }
+
+    @Test
+    @DisplayName("HDU 48.1: Enviar conjunto vacío limpia las categorías favoritas")
+    void actualizarCategoriasFavoritas_vacio_limpiaCategorias() {
+        Cliente c = cliente();
+        c.setCategoriasFavoritas(Set.of("cat-1"));
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(c));
+
+        Set<String> resultado = servicio.actualizarCategoriasFavoritas(ID, Set.of());
+
+        assertThat(resultado).isEmpty();
+        verify(clienteRepository).save(c);
+        assertThat(c.getCategoriasFavoritas()).isEmpty();
     }
 }
