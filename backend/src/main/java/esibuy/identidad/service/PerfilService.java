@@ -120,6 +120,16 @@ public class PerfilService {
     }
 
     /**
+     * Qué: Devuelve las categorías favoritas activas del cliente autenticado (HDU 288 / Tarea 308).
+     * Para qué: Permitir la consulta específica de las categorías de interés configuradas por el cliente.
+     * Cómo: Busca la ficha de cliente por su usuarioId y devuelve el conjunto de categorías favoritas (o vacío si no tiene).
+     */
+    public Set<String> obtenerCategoriasFavoritas(String idUsuario) {
+        Cliente cliente = buscarCliente(idUsuario);
+        return cliente.getCategoriasFavoritas() != null ? cliente.getCategoriasFavoritas() : Collections.emptySet();
+    }
+
+    /**
      * Qué: Actualiza las categorías favoritas del cliente autenticado (HDU 48.1).
      * Para qué: Permitir configurar avisos personalizados de productos afines a sus gustos.
      * Cómo: Valida que cada categoría exista en la plataforma (por ID o por nombre),
