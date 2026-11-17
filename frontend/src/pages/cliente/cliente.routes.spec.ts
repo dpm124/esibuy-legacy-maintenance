@@ -14,7 +14,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { URL_DIRECCIONES } from '../../services/identidad/direccion.service';
 import { URL_METODOS_PAGO } from '../../services/identidad/metodo-pago.service';
-import { SesionService } from '../../services/identidad/sesion.service';
+import { SesionService, URL_SESION_ACTUAL } from '../../services/identidad/sesion.service';
 import { RolUsuario } from '../../types/usuario';
 import { RUTAS_CLIENTE } from './cliente.routes';
 
@@ -27,7 +27,11 @@ describe('Rutas del cliente (HU-04 y HU-10)', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: '', component: PaginaDestino }, ...RUTAS_CLIENTE]),
+        provideRouter([
+          { path: '', component: PaginaDestino },
+          { path: 'iniciar-sesion', component: PaginaDestino },
+          ...RUTAS_CLIENTE,
+        ]),
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
@@ -41,17 +45,28 @@ describe('Rutas del cliente (HU-04 y HU-10)', () => {
     TestBed.inject(SesionService).guardarSesion({ email: 'u@esibuy.es', nombre: 'Laura', rol, token: 'token' });
   }
 
-  /** Intenta abrir "Mis direcciones" y devuelve el arnés para inspeccionar la página mostrada. */
-  async function abrirMisDirecciones(): Promise<RouterTestingHarness> {
+  /**
+   * Abre una ruta como lo haría el navegador. El guard pregunta al servidor si la sesión es real,
+   * así que, si hay sesión, se espera a esa petición y se contesta con el rol que tiene la cuenta.
+   */
+  async function abrirRuta(url: string, rolEnServidor?: RolUsuario): Promise<RouterTestingHarness> {
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/perfil/direcciones');
+    const navegacion = harness.navigateByUrl(url);
+    if (rolEnServidor) {
+      await vi.waitFor(() =>
+        TestBed.inject(HttpTestingController)
+          .expectOne(URL_SESION_ACTUAL)
+          .flush({ usuarioId: 'u-1', rol: rolEnServidor, fechaExpiracion: '2030-01-01T00:00:00Z' }),
+      );
+    }
+    await navegacion;
     harness.detectChanges();
     return harness;
   }
 
   it('un cliente entra en "Mis direcciones" y la página pide sus direcciones', async () => {
     iniciarSesion('CLIENTE');
-    const harness = await abrirMisDirecciones();
+    const harness = await abrirRuta('/perfil/direcciones', 'CLIENTE');
 
     expect(TestBed.inject(Router).url).toBe('/perfil/direcciones');
     TestBed.inject(HttpTestingController).expectOne(URL_DIRECCIONES).flush([]);
@@ -61,32 +76,24 @@ describe('Rutas del cliente (HU-04 y HU-10)', () => {
 
   it('un vendedor no puede entrar: vuelve al inicio', async () => {
     iniciarSesion('VENDEDOR');
-    await abrirMisDirecciones();
+    await abrirRuta('/perfil/direcciones', 'VENDEDOR');
 
     expect(TestBed.inject(Router).url).toBe('/');
     TestBed.inject(HttpTestingController).expectNone(URL_DIRECCIONES);
   });
 
-  it('sin sesión tampoco se puede entrar', async () => {
-    await abrirMisDirecciones();
+  it('sin sesión tampoco se puede entrar: va al inicio de sesión', async () => {
+    await abrirRuta('/perfil/direcciones');
 
-    expect(TestBed.inject(Router).url).toBe('/');
+    expect(TestBed.inject(Router).url).toBe('/iniciar-sesion');
     TestBed.inject(HttpTestingController).expectNone(URL_DIRECCIONES);
   });
 
   // ---- HU-10: "Mis métodos de pago" ----
 
-  /** Intenta abrir "Mis métodos de pago" y devuelve el arnés para inspeccionar la página mostrada. */
-  async function abrirMisMetodosPago(): Promise<RouterTestingHarness> {
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/perfil/metodos-pago');
-    harness.detectChanges();
-    return harness;
-  }
-
   it('HU-10: un cliente entra en "Mis métodos de pago" y la página pide sus métodos', async () => {
     iniciarSesion('CLIENTE');
-    const harness = await abrirMisMetodosPago();
+    const harness = await abrirRuta('/perfil/metodos-pago', 'CLIENTE');
 
     expect(TestBed.inject(Router).url).toBe('/perfil/metodos-pago');
     TestBed.inject(HttpTestingController).expectOne(URL_METODOS_PAGO).flush([]);
@@ -96,16 +103,16 @@ describe('Rutas del cliente (HU-04 y HU-10)', () => {
 
   it('HU-10: un administrador no puede entrar en "Mis métodos de pago": vuelve al inicio', async () => {
     iniciarSesion('ADMIN');
-    await abrirMisMetodosPago();
+    await abrirRuta('/perfil/metodos-pago', 'ADMIN');
 
     expect(TestBed.inject(Router).url).toBe('/');
     TestBed.inject(HttpTestingController).expectNone(URL_METODOS_PAGO);
   });
 
   it('HU-10: sin sesión tampoco se puede entrar en "Mis métodos de pago"', async () => {
-    await abrirMisMetodosPago();
+    await abrirRuta('/perfil/metodos-pago');
 
-    expect(TestBed.inject(Router).url).toBe('/');
+    expect(TestBed.inject(Router).url).toBe('/iniciar-sesion');
     TestBed.inject(HttpTestingController).expectNone(URL_METODOS_PAGO);
   });
 });
