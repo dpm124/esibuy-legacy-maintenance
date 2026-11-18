@@ -4,7 +4,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ProductoCatalogo } from '../../services/tienda/producto';
+import {
+  PaginaRespuesta,
+  ProductoCatalogo,
+  TAMANO_PAGINA_CATALOGO,
+} from '../../services/tienda/producto';
 import { URL_API } from '../../services/comunes/api.config';
 import { SesionService } from '../../services/identidad/sesion.service';
 import { NotificacionService } from '../../services/comunes/notificacion.service';
@@ -77,15 +81,41 @@ describe('Catalogo', () => {
     TestBed.inject(NotificacionService).ocultar();
   });
 
-  /** Crea el catálogo y responde a sus tres peticiones iniciales: categorías, catálogo y Favoritos. */
-  function cargarCatalogo(productos: ProductoCatalogo[] = []): {
+  function paginaDe(
+    productos: ProductoCatalogo[] = [],
+    opciones: { totalElements?: number; totalPages?: number; number?: number; size?: number } = {},
+  ): PaginaRespuesta<ProductoCatalogo> {
+    const size = opciones.size ?? TAMANO_PAGINA_CATALOGO;
+    const totalElements = opciones.totalElements ?? productos.length;
+    const totalPages =
+      opciones.totalPages ?? (totalElements === 0 ? 0 : Math.ceil(totalElements / size));
+    const number = opciones.number ?? 0;
+    return {
+      content: productos,
+      totalElements,
+      totalPages,
+      number,
+      size,
+      first: number === 0,
+      last: totalPages === 0 || number >= totalPages - 1,
+    };
+  }
+
+  /** Crea el catálogo y responde a sus tres peticiones iniciales: categorías, catálogo paginado y Favoritos. */
+  function cargarCatalogo(
+    productos: ProductoCatalogo[] = [],
+    opcionesPagina?: { totalElements?: number; totalPages?: number; number?: number },
+  ): {
     fixture: ComponentFixture<Catalogo>;
     pagina: HTMLElement;
   } {
     const fixture = TestBed.createComponent(Catalogo);
     fixture.detectChanges();
     http.expectOne(URL_CATEGORIAS_PUBLICAS).flush(CATEGORIAS);
-    http.expectOne(URL_BUSCAR).flush(productos);
+    const peticion = http.expectOne((req) => req.url === URL_BUSCAR);
+    expect(peticion.request.params.get('page')).toBe('0');
+    expect(peticion.request.params.get('size')).toBe(String(TAMANO_PAGINA_CATALOGO));
+    peticion.flush(paginaDe(productos, opcionesPagina));
     http.expectOne(URL_FAVORITOS).flush(FAVORITOS);
     fixture.detectChanges();
 
@@ -181,7 +211,8 @@ describe('Catalogo', () => {
 
     const peticion = http.expectOne((req) => req.url === URL_BUSCAR);
     expect(peticion.request.params.get('nombre')).toBe('tecla');
-    peticion.flush([PRODUCTOS[1]]);
+    expect(peticion.request.params.get('page')).toBe('0');
+    peticion.flush(paginaDe([PRODUCTOS[1]]));
     fixture.detectChanges();
 
     expect(pagina.querySelectorAll('.product-card')).toHaveLength(1);
@@ -204,7 +235,7 @@ describe('Catalogo', () => {
 
     const peticion = http.expectOne((req) => req.url === URL_BUSCAR);
     expect(peticion.request.params.get('categoria')).toBe('Informática');
-    peticion.flush([PRODUCTOS[0]]);
+    peticion.flush(paginaDe([PRODUCTOS[0]]));
     fixture.detectChanges();
 
     expect(pagina.querySelectorAll('.product-card')).toHaveLength(1);
@@ -220,7 +251,7 @@ describe('Catalogo', () => {
     fixture.detectChanges();
     const primera = http.expectOne((req) => req.url === URL_BUSCAR);
     expect(primera.request.params.get('soloFavoritos')).toBe('true');
-    primera.flush(PRODUCTOS);
+    primera.flush(paginaDe(PRODUCTOS));
     fixture.detectChanges();
 
     // Segundo filtro: al elegir disponibilidad se busca con los dos a la vez.
@@ -231,7 +262,7 @@ describe('Catalogo', () => {
     const segunda = http.expectOne((req) => req.url === URL_BUSCAR);
     expect(segunda.request.params.get('soloFavoritos')).toBe('true');
     expect(segunda.request.params.get('disponibilidad')).toBe('HOLGADO');
-    segunda.flush([PRODUCTOS[1]]);
+    segunda.flush(paginaDe([PRODUCTOS[1]]));
     fixture.detectChanges();
 
     expect(pagina.querySelectorAll('.product-card')).toHaveLength(1);
@@ -245,7 +276,7 @@ describe('Catalogo', () => {
     disponibilidad.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    http.expectOne((req) => req.url === URL_BUSCAR).flush([]);
+    http.expectOne((req) => req.url === URL_BUSCAR).flush(paginaDe([]));
     fixture.detectChanges();
 
     expect(pagina.querySelector('.catalog-message')?.textContent).toContain(
@@ -265,15 +296,16 @@ describe('Catalogo', () => {
     disponibilidad.value = 'POCO';
     disponibilidad.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    http.expectOne((req) => req.url === URL_BUSCAR).flush([PRODUCTOS[0]]);
+    http.expectOne((req) => req.url === URL_BUSCAR).flush(paginaDe([PRODUCTOS[0]]));
     fixture.detectChanges();
 
     (botonQuitar as HTMLButtonElement).click();
     fixture.detectChanges();
 
     const peticion = http.expectOne((req) => req.url === URL_BUSCAR);
-    expect(peticion.request.params.keys()).toHaveLength(0);
-    peticion.flush(PRODUCTOS);
+    expect(peticion.request.params.keys().sort()).toEqual(['page', 'size']);
+    expect(peticion.request.params.get('page')).toBe('0');
+    peticion.flush(paginaDe(PRODUCTOS));
     fixture.detectChanges();
 
     expect(pagina.querySelectorAll('.product-card')).toHaveLength(2);
@@ -284,7 +316,7 @@ describe('Catalogo', () => {
     const fixture = TestBed.createComponent(Catalogo);
     fixture.detectChanges();
     http.expectOne(URL_CATEGORIAS_PUBLICAS).flush(CATEGORIAS);
-    http.expectOne(URL_BUSCAR).flush(PRODUCTOS);
+    http.expectOne((req) => req.url === URL_BUSCAR).flush(paginaDe(PRODUCTOS));
     http.expectOne(URL_FAVORITOS).flush(favoritoConProducto);
     fixture.detectChanges();
 
@@ -293,5 +325,118 @@ describe('Catalogo', () => {
     expect(corazon.classList.contains('favorite-active')).toBe(true);
     expect(corazon.getAttribute('aria-pressed')).toBe('true');
     expect(corazon.querySelector('.material-symbols-outlined')?.textContent?.trim()).toBe('favorite');
+  });
+
+  // --- Paginación del catálogo ---
+
+  it('muestra el total real de elementos y navega entre páginas con los controles', () => {
+    const { fixture, pagina } = cargarCatalogo(PRODUCTOS, {
+      totalElements: 30,
+      totalPages: 3,
+      number: 0,
+    });
+
+    expect(pagina.querySelector('.result-count')?.textContent?.trim()).toBe('30 productos');
+    const nav = pagina.querySelector('.catalog-pagination');
+    expect(nav).not.toBeNull();
+    expect(pagina.querySelector('.pagination-summary')?.textContent).toContain('Página 1 de 3');
+
+    const botonesNav = Array.from(pagina.querySelectorAll('.pagination-nav')) as HTMLButtonElement[];
+    expect(botonesNav[0].disabled).toBe(true); // Anterior deshabilitado en página 0
+    expect(botonesNav[1].disabled).toBe(false); // Siguiente habilitado
+
+    botonesNav[1].click();
+    fixture.detectChanges();
+
+    const peticionPagina1 = http.expectOne((req) => req.url === URL_BUSCAR);
+    expect(peticionPagina1.request.params.get('page')).toBe('1');
+    peticionPagina1.flush(paginaDe([PRODUCTOS[1]], { totalElements: 30, totalPages: 3, number: 1 }));
+    fixture.detectChanges();
+
+    expect(pagina.querySelector('.pagination-summary')?.textContent).toContain('Página 2 de 3');
+    expect(pagina.querySelector('.pagination-page[aria-current="page"]')?.textContent?.trim()).toBe(
+      '2',
+    );
+  });
+
+  it('reinicia a page = 0 al aplicar o limpiar el filtro por estrellas desde una página posterior', () => {
+    const { fixture, pagina } = cargarCatalogo(PRODUCTOS, {
+      totalElements: 30,
+      totalPages: 3,
+      number: 0,
+    });
+
+    // Avanzar a página 2 (índice 1)
+    const botonSiguiente = pagina.querySelectorAll('.pagination-nav')[1] as HTMLButtonElement;
+    botonSiguiente.click();
+    fixture.detectChanges();
+    http
+      .expectOne((req) => req.url === URL_BUSCAR && req.params.get('page') === '1')
+      .flush(paginaDe(PRODUCTOS, { totalElements: 30, totalPages: 3, number: 1 }));
+    fixture.detectChanges();
+
+    // Aplicar filtro de valoración mínima -> debe volver a page = 0
+    const selectValoracion = pagina.querySelector('#filtro-valoracion') as HTMLSelectElement;
+    selectValoracion.value = '4';
+    selectValoracion.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const peticionConEstrellas = http.expectOne((req) => req.url === URL_BUSCAR);
+    expect(peticionConEstrellas.request.params.get('page')).toBe('0');
+    expect(peticionConEstrellas.request.params.get('valoracionMin')).toBe('4');
+    peticionConEstrellas.flush(
+      paginaDe([PRODUCTOS[0]], { totalElements: 20, totalPages: 2, number: 0 }),
+    );
+    fixture.detectChanges();
+
+    // Ir a página 2 dentro del filtro de estrellas
+    const siguienteConFiltro = pagina.querySelectorAll('.pagination-nav')[1] as HTMLButtonElement;
+    siguienteConFiltro.click();
+    fixture.detectChanges();
+    http
+      .expectOne(
+        (req) =>
+          req.url === URL_BUSCAR &&
+          req.params.get('page') === '1' &&
+          req.params.get('valoracionMin') === '4',
+      )
+      .flush(paginaDe([PRODUCTOS[1]], { totalElements: 20, totalPages: 2, number: 1 }));
+    fixture.detectChanges();
+
+    // Limpiar el filtro de estrellas -> debe volver a page = 0
+    selectValoracion.value = '';
+    selectValoracion.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const peticionSinEstrellas = http.expectOne((req) => req.url === URL_BUSCAR);
+    expect(peticionSinEstrellas.request.params.get('page')).toBe('0');
+    expect(peticionSinEstrellas.request.params.get('valoracionMin')).toBeNull();
+    peticionSinEstrellas.flush(paginaDe(PRODUCTOS, { totalElements: 30, totalPages: 3, number: 0 }));
+    fixture.detectChanges();
+  });
+
+  it('muestra un aviso amigable ante fallos de red y permite reintentar', () => {
+    const fixture = TestBed.createComponent(Catalogo);
+    fixture.detectChanges();
+    http.expectOne(URL_CATEGORIAS_PUBLICAS).flush(CATEGORIAS);
+    http
+      .expectOne((req) => req.url === URL_BUSCAR)
+      .error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+    http.expectOne(URL_FAVORITOS).flush(FAVORITOS);
+    fixture.detectChanges();
+
+    const pagina = fixture.nativeElement as HTMLElement;
+    expect(pagina.querySelector('.catalog-error')?.textContent).toContain(
+      'No se pudo conectar con ESIBuy',
+    );
+
+    const botonReintentar = pagina.querySelector('.catalog-error button') as HTMLButtonElement;
+    botonReintentar.click();
+    fixture.detectChanges();
+
+    http.expectOne((req) => req.url === URL_BUSCAR).flush(paginaDe(PRODUCTOS));
+    fixture.detectChanges();
+
+    expect(pagina.querySelectorAll('.product-card')).toHaveLength(2);
   });
 });

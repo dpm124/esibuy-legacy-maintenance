@@ -15,7 +15,9 @@
       <h2 id="catalog-products-title">Descubre el catálogo</h2>
     </div>
     @if (!cargando() && !mensajeError()) {
-      <span class="result-count">{{ productos().length }} productos</span>
+      <span class="result-count">
+        {{ totalElementos() }} {{ totalElementos() === 1 ? 'producto' : 'productos' }}
+      </span>
     }
   </div>
 
@@ -296,6 +298,54 @@
         </article>
       }
     </div>
+
+    @if (totalPaginas() > 1) {
+      <nav class="catalog-pagination" aria-label="Paginación del catálogo">
+        <button
+          class="secondary-button pagination-nav"
+          type="button"
+          [disabled]="paginaActual() === 0"
+          (click)="irAPagina(paginaActual() - 1)"
+        >
+          Anterior
+        </button>
+
+        <div class="pagination-pages">
+          @for (item of paginasVisibles(); track $index) {
+            @if (item === 'ellipsis') {
+              <span class="pagination-ellipsis" aria-hidden="true">…</span>
+            } @else {
+              <button
+                type="button"
+                [class]="
+                  item === paginaActual()
+                    ? 'primary-button pagination-page'
+                    : 'secondary-button pagination-page'
+                "
+                [attr.aria-current]="item === paginaActual() ? 'page' : null"
+                [attr.aria-label]="'Ir a la página ' + (item + 1)"
+                (click)="irAPagina(item)"
+              >
+                {{ item + 1 }}
+              </button>
+            }
+          }
+        </div>
+
+        <button
+          class="secondary-button pagination-nav"
+          type="button"
+          [disabled]="paginaActual() >= totalPaginas() - 1"
+          (click)="irAPagina(paginaActual() + 1)"
+        >
+          Siguiente
+        </button>
+
+        <span class="pagination-summary">
+          Página {{ paginaActual() + 1 }} de {{ totalPaginas() }}
+        </span>
+      </nav>
+    }
   }
 </section>
 

@@ -3,12 +3,14 @@ package esibuy.exception;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.mongodb.MongoException;
@@ -125,6 +127,16 @@ public class ManejadorGlobalExcepciones {
                 .map(FieldError::getDefaultMessage)
                 .orElse(MENSAJE_DATOS_NO_VALIDOS);
         return construirRespuesta(HttpStatus.BAD_REQUEST, mensaje);
+    }
+
+    /**
+     * Qué: Gestiona parámetros de URL con formato incorrecto sin exponer tipos internos ni trazas.
+     * Para qué: Devolver 400 con un mensaje neutro ante consultas mal formadas (por ejemplo page o precioMin no numéricos).
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<RespuestaError> manejarTipoParametroInvalido(
+            MethodArgumentTypeMismatchException excepcion) {
+        return construirRespuesta(HttpStatus.BAD_REQUEST, MENSAJE_DATOS_NO_VALIDOS);
     }
 
     /**
