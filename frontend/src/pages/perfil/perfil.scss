@@ -443,6 +443,18 @@
       font-size: 1.125rem;
       font-variation-settings: 'FILL' 1;
     }
+
+    .chip-icono-quitar {
+      font-size: 1.125rem;
+      margin-left: var(--space-1);
+      color: #13544C;
+      transition: all 0.15s ease-in-out;
+    }
+
+    &:hover .chip-icono-quitar {
+      color: var(--color-danger);
+      transform: scale(1.2);
+    }
   }
 }
 
