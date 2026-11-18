@@ -1,0 +1,82 @@
+package esibuy.tienda.model;
+
+import java.time.Instant;
+
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+/**
+ * Alerta que recibe un cliente cuando se publica un producto nuevo en una de sus categorías favoritas
+ * (HDU 292). Se guarda en la colección "alertas_producto_nuevo", una por cliente y producto.
+ */
+@Document(collection = "alertas_producto_nuevo")
+public class AlertaProductoNuevo {
+
+    @Id
+    private String id;
+
+    /** Id del usuario cliente al que va dirigida (el mismo que identifica su sesión). */
+    private String usuarioId;
+
+    /** Id del producto nuevo, en hexadecimal. */
+    private String productoId;
+
+    private String nombreProducto;
+
+    /** Nombre de la categoría favorita del cliente por la que se le avisa. */
+    private String categoria;
+
+    private Instant fecha;
+
+    private boolean leida;
+
+    protected AlertaProductoNuevo() {
+        // Constructor requerido por Spring Data
+    }
+
+    public AlertaProductoNuevo(String usuarioId, String productoId, String nombreProducto, String categoria) {
+        this.usuarioId = usuarioId;
+        this.productoId = productoId;
+        this.nombreProducto = nombreProducto;
+        this.categoria = categoria;
+        this.fecha = Instant.now();
+        this.leida = false;
+    }
+
+    /**
+     * Qué: Marca la alerta como leída.
+     * Para qué: Que el cliente deje de verla como pendiente una vez que la ha atendido.
+     * Cómo: Pone a true el indicador de lectura.
+     */
+    public void marcarLeida() {
+        this.leida = true;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getUsuarioId() {
+        return usuarioId;
+    }
+
+    public String getProductoId() {
+        return productoId;
+    }
+
+    public String getNombreProducto() {
+        return nombreProducto;
+    }
+
+    public String getCategoria() {
+        return categoria;
+    }
+
+    public Instant getFecha() {
+        return fecha;
+    }
+
+    public boolean isLeida() {
+        return leida;
+    }
+}

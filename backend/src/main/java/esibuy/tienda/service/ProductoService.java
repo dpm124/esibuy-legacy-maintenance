@@ -68,17 +68,21 @@ public class ProductoService {
 
     private final ValoracionResumenRepository valoracionResumenRepository;
 
+    private final AlertaProductoNuevoService alertaProductoNuevoService;
+    
     public ProductoService(
             ProductoRepository productoRepository,
             ClienteRepository clienteRepository,
             CategoriaRepository categoriaRepository,
             ImagenProductoService imagenProductoService,
-            ValoracionResumenRepository valoracionResumenRepository) {
+            ValoracionResumenRepository valoracionResumenRepository,
+            AlertaProductoNuevoService alertaProductoNuevoService) {
         this.productoRepository = productoRepository;
         this.clienteRepository = clienteRepository;
         this.categoriaRepository = categoriaRepository;
         this.imagenProductoService = imagenProductoService;
         this.valoracionResumenRepository = valoracionResumenRepository;
+        this.alertaProductoNuevoService = alertaProductoNuevoService;
     }
 
     /**
@@ -213,6 +217,7 @@ public class ProductoService {
 
         try {
             Producto guardado = productoRepository.save(producto);
+            notificarProductoNuevo(guardado);
             return ProductoMapper.aRespuesta(guardado);
 
         } catch (RuntimeException excepcion) {
@@ -224,6 +229,20 @@ public class ProductoService {
             }
 
             throw excepcion;
+        }
+    }
+
+    /**
+     * Qué: Avisa a los clientes interesados de que hay un producto nuevo (HDU 292 / tarea 320).
+     * Para qué: Que quien tenga alguna de sus categorías como favorita reciba la alerta.
+     * Cómo: Pide al servicio de alertas que las genere. Si falla solo lo registra: el producto ya está guardado y
+     *     el alta no debe devolver error ni deshacerse por un problema con los avisos.
+     */
+    private void notificarProductoNuevo(Producto producto) {
+        try {
+            alertaProductoNuevoService.generarAlertas(producto);
+        } catch (RuntimeException excepcion) {
+            LOGGER.warn("No se han podido generar las alertas del producto nuevo {}", producto.getId(), excepcion);
         }
     }
 
