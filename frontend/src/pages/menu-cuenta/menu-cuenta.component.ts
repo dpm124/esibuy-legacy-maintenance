@@ -14,7 +14,7 @@ const NOMBRES_ROL: Record<RolUsuario, string> = {
 /**
  * Menú de la cuenta de la cabecera (como el de Gmail): un botón con la inicial, el nombre y el rol que abre un
  * desplegable con los datos del usuario, las opciones de su rol y "Cerrar sesión".
- * Clientes: "Gestionar mi perfil" y "Mis pedidos". Vendedores: "Pedidos por tramitar" e "Historial de pedidos".
+ * Clientes: "Gestionar mi perfil" y "Mis pedidos". Vendedores: "Pedidos por tramitar", "Historial de pedidos" y "Valoraciones".
  *
  * Se cierra al pulsar fuera, con la tecla Escape (y el foco vuelve al botón), al elegir una opción o al cambiar de
  * página. "Cerrar sesión" no cierra la sesión aquí: avisa a la cabecera con (cerrarSesion), que pide confirmación (HU-07).

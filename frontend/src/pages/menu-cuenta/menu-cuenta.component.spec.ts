@@ -15,6 +15,7 @@ class PaginaVacia {}
 
 const LAURA: UsuarioSesion = { email: 'laura.cliente@esibuy.com', nombre: 'Laura', rol: 'CLIENTE' };
 const ANA_ADMIN: UsuarioSesion = { email: 'ana.admin@esibuy.com', nombre: 'Ana', rol: 'ADMIN' };
+const MARTA_VENDEDORA: UsuarioSesion = { email: 'marta.vendedora@esibuy.com', nombre: 'Marta', rol: 'VENDEDOR' };
 
 describe('MenuCuentaComponent', () => {
   let fixture: ComponentFixture<MenuCuentaComponent>;
@@ -23,7 +24,10 @@ describe('MenuCuentaComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [MenuCuentaComponent],
-      providers: [provideRouter([{ path: 'perfil', component: PaginaVacia }])],
+      providers: [provideRouter([
+        { path: 'perfil', component: PaginaVacia },
+        { path: 'vendedor/valoraciones', component: PaginaVacia },
+      ])],
     }).compileComponents();
   });
 
@@ -73,6 +77,15 @@ describe('MenuCuentaComponent', () => {
     expect(elemento.querySelector('.panel-rol')?.textContent).toContain('Administrador');
     expect(elemento.querySelector('.opcion-perfil')).toBeNull();
     expect(elemento.querySelector('.opcion-cerrar-sesion')).not.toBeNull();
+  });
+
+  it('a un vendedor le ofrece el acceso a sus valoraciones (PBI 286)', () => {
+    crear(MARTA_VENDEDORA);
+
+    pulsar('.boton-cuenta');
+
+    expect(elemento.querySelector('.opcion-valoraciones')?.getAttribute('href')).toBe('/vendedor/valoraciones');
+    expect(elemento.querySelector('.opcion-valoraciones')?.textContent).toContain('Valoraciones');
   });
 
   it('se cierra al volver a pulsar el botón y al pulsar fuera del menú', () => {

@@ -158,4 +158,12 @@ describe('VendedorProductos', () => {
       .toContain('No se pudo guardar el cambio.');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-dialogo-confirmacion')).not.toBeNull();
   });
+
+  it('ofrece en el menú lateral el acceso a las valoraciones (PBI 286)', () => {
+    TestBed.inject(HttpTestingController).expectOne('http://localhost:8081/api/productos/mis-productos').flush([]);
+    fixture.detectChanges();
+
+    const enlace = (fixture.nativeElement as HTMLElement).querySelector('a.sidebar-link[href="/vendedor/valoraciones"]');
+    expect(enlace?.textContent).toContain('Valoraciones');
+  });
 });
