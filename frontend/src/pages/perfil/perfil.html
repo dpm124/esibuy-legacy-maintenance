@@ -232,19 +232,20 @@
         </div>
       </form>
 
-      <!-- HDU 48.1 - Tarea 307: Selector múltiple para marcar categorías favoritas -->
+      <!-- HDU 48.3 - Tarea 309: Vista del listado de categorías favoritas (Transfer List de doble panel) -->
       <section class="perfil-seccion perfil-categorias" aria-labelledby="titulo-categorias-favoritas">
         <div class="perfil-seccion-cabecera">
           <div>
-            <h3 id="titulo-categorias-favoritas">Marcar categorías favoritas</h3>
+            <h3 id="titulo-categorias-favoritas">Mis categorías favoritas</h3>
             <p class="perfil-seccion-descripcion">
-              Selecciona las categorías sobre las que deseas recibir avisos y ofertas especiales. Las marcadas en verde son tus favoritas.
+              Personaliza tus intereses. Las categorías resaltadas en verde son tus favoritas actuales.
             </p>
           </div>
           @if (categoriasFavoritasSeleccionadas().size > 0) {
             <span class="contador-seleccion">
+              <span class="material-symbols-outlined icono-contador" aria-hidden="true">star</span>
               {{ categoriasFavoritasSeleccionadas().size }}
-              {{ categoriasFavoritasSeleccionadas().size === 1 ? 'seleccionada' : 'seleccionadas' }}
+              {{ categoriasFavoritasSeleccionadas().size === 1 ? 'favorita activa' : 'favoritas activas' }}
             </span>
           }
         </div>
@@ -266,23 +267,62 @@
           <p class="aviso aviso-error" role="alert">{{ errorCategorias() }}</p>
         }
 
-        <div class="chips-categorias" role="group" aria-label="Selector de categorías favoritas">
-          @for (cat of categoriasDisponibles(); track cat.id) {
-            <button
-              type="button"
-              class="chip-categoria"
-              [class.chip-seleccionado]="esCategoriaFavorita(cat.nombre)"
-              [attr.aria-pressed]="esCategoriaFavorita(cat.nombre)"
-              (click)="alternarCategoriaFavorita(cat.nombre)"
-            >
-              <span class="material-symbols-outlined chip-icono" aria-hidden="true">
-                {{ esCategoriaFavorita(cat.nombre) ? 'check_circle' : 'sell' }}
-              </span>
-              <span>{{ cat.nombre }}</span>
-            </button>
-          } @empty {
-            <p class="texto-secundario">Cargando categorías...</p>
-          }
+        <div class="paneles-categorias">
+          <!-- Panel Izquierdo: Disponibles -->
+          <div class="panel-categoria-columna panel-disponibles">
+            <div class="panel-columna-cabecera">
+              <span class="material-symbols-outlined panel-icono" aria-hidden="true">category</span>
+              <h4>Disponibles para añadir</h4>
+              <span class="insignia-conteo">{{ categoriasDisponiblesParaAgregar().length }}</span>
+            </div>
+            <p class="panel-columna-guia">Haz clic en una categoría para pasarla a tus favoritas:</p>
+
+            <div class="lista-chips-transfer" role="group" aria-label="Categorías disponibles">
+              @for (cat of categoriasDisponiblesParaAgregar(); track cat.id) {
+                <button
+                  type="button"
+                  class="chip-categoria chip-disponible"
+                  [attr.aria-pressed]="false"
+                  (click)="agregarAFavoritas(cat.nombre)"
+                >
+                  <span class="material-symbols-outlined chip-icono-accion" aria-hidden="true">add_circle</span>
+                  <span class="chip-nombre">{{ cat.nombre }}</span>
+                </button>
+              } @empty {
+                <div class="panel-vacio">
+                  <span class="material-symbols-outlined icono-vacio" aria-hidden="true">done_all</span>
+                  <p>¡Has añadido todas las categorías disponibles a tus favoritas!</p>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Panel Derecho: Mis Favoritas (Resaltadas en verde) -->
+          <div class="panel-categoria-columna panel-favoritas">
+            <div class="panel-columna-cabecera cabecera-verde">
+              <span class="material-symbols-outlined panel-icono icono-verde" aria-hidden="true">star</span>
+              <h4>Mis favoritas (activas)</h4>
+              <span class="insignia-conteo insignia-verde">{{ categoriasFavoritasActivas().length }}</span>
+            </div>
+            <p class="panel-columna-guia guia-verde">Destacadas en verde con estrella:</p>
+
+            <div class="lista-chips-transfer" role="group" aria-label="Mis categorías favoritas">
+              @for (cat of categoriasFavoritasActivas(); track cat.id) {
+                <div
+                  class="chip-categoria chip-seleccionado chip-favorita"
+                  [attr.aria-label]="cat.nombre"
+                >
+                  <span class="material-symbols-outlined chip-icono-estrella" aria-hidden="true">star</span>
+                  <span class="chip-nombre">{{ cat.nombre }}</span>
+                </div>
+              } @empty {
+                <div class="panel-vacio vacio-favoritas">
+                  <span class="material-symbols-outlined icono-vacio" aria-hidden="true">bookmark_add</span>
+                  <p>Aún no tienes favoritas. Haz clic en las de la izquierda para agregarlas aquí.</p>
+                </div>
+              }
+            </div>
+          </div>
         </div>
 
         <div class="categorias-acciones">

@@ -231,46 +231,55 @@ describe('Perfil (HU-03 y HU-35)', () => {
     expect(campo('#perfil-nombre').disabled).toBe(true);
   });
 
-  it('muestra el selector de categorías favoritas con las categorías del catálogo y la selección previa (HDU 48.1)', () => {
-    const chips = elemento.querySelectorAll('.chip-categoria');
-    expect(chips.length).toBe(3);
+  it('muestra las categorías favoritas en el panel derecho (activas) y las disponibles en el panel izquierdo (HDU 48.3)', () => {
+    const panelDisponibles = elemento.querySelector('.panel-disponibles') as HTMLElement;
+    const panelFavoritas = elemento.querySelector('.panel-favoritas') as HTMLElement;
 
-    const chipTecnologia = chips[0];
-    const chipHogar = chips[1];
+    // Panel izquierdo (disponibles para añadir)
+    const chipsDisponibles = panelDisponibles.querySelectorAll('.chip-disponible');
+    expect(chipsDisponibles.length).toBe(2);
+    expect(chipsDisponibles[0].textContent).toContain('Hogar');
+    expect(chipsDisponibles[1].textContent).toContain('Deportes');
+    expect(panelDisponibles.querySelector('.insignia-conteo')?.textContent).toBe('2');
 
-    expect(chipTecnologia.textContent).toContain('Tecnología');
-    expect(chipTecnologia.classList).toContain('chip-seleccionado');
-    expect(chipTecnologia.getAttribute('aria-pressed')).toBe('true');
+    // Panel derecho (favoritas activas)
+    const chipsFavoritas = panelFavoritas.querySelectorAll('.chip-favorita');
+    expect(chipsFavoritas.length).toBe(1);
+    expect(chipsFavoritas[0].textContent).toContain('Tecnología');
+    expect(chipsFavoritas[0].classList).toContain('chip-seleccionado');
+    expect(panelFavoritas.querySelector('.insignia-conteo')?.textContent).toBe('1');
 
-    expect(chipHogar.textContent).toContain('Hogar');
-    expect(chipHogar.classList).not.toContain('chip-seleccionado');
-    expect(chipHogar.getAttribute('aria-pressed')).toBe('false');
-
-    expect(elemento.querySelector('.contador-seleccion')?.textContent).toContain('1 seleccionada');
+    // Contador de favoritas activas
+    expect(elemento.querySelector('.contador-seleccion')?.textContent).toContain('1 favorita activa');
   });
 
-  it('permite alternar la selección de categorías favoritas al pulsar sobre los chips con cero fricción (HDU 48.1)', () => {
-    const chips = elemento.querySelectorAll('.chip-categoria');
-    const chipHogar = chips[1] as HTMLButtonElement;
-    const chipTecnologia = chips[0] as HTMLButtonElement;
+  it('permite transferir una categoría disponible a favoritas al hacer clic (HDU 48.3)', () => {
+    const panelDisponibles = elemento.querySelector('.panel-disponibles') as HTMLElement;
+    const panelFavoritas = elemento.querySelector('.panel-favoritas') as HTMLElement;
 
-    // Seleccionar Hogar
-    chipHogar.click();
+    const primerChipDisponible = panelDisponibles.querySelector('.chip-disponible') as HTMLButtonElement;
+    expect(primerChipDisponible.textContent).toContain('Hogar');
+
+    // Transferir "Hogar" a favoritas
+    primerChipDisponible.click();
     fixture.detectChanges();
 
-    expect(chipHogar.classList).toContain('chip-seleccionado');
-    expect(elemento.querySelector('.contador-seleccion')?.textContent).toContain('2 seleccionadas');
+    // Ahora Hogar está en favoritas y quedan solo 1 disponible
+    const chipsDisponiblesDespues = panelDisponibles.querySelectorAll('.chip-disponible');
+    expect(chipsDisponiblesDespues.length).toBe(1);
+    expect(chipsDisponiblesDespues[0].textContent).toContain('Deportes');
 
-    // Deseleccionar Tecnología
-    chipTecnologia.click();
-    fixture.detectChanges();
+    const chipsFavoritasDespues = panelFavoritas.querySelectorAll('.chip-favorita');
+    expect(chipsFavoritasDespues.length).toBe(2);
+    expect(chipsFavoritasDespues[0].textContent).toContain('Tecnología');
+    expect(chipsFavoritasDespues[1].textContent).toContain('Hogar');
 
-    expect(chipTecnologia.classList).not.toContain('chip-seleccionado');
-    expect(elemento.querySelector('.contador-seleccion')?.textContent).toContain('1 seleccionada');
+    expect(elemento.querySelector('.contador-seleccion')?.textContent).toContain('2 favoritas activas');
   });
 
-  it('guarda las categorías favoritas y muestra aviso amigable de confirmación (HDU 48.1)', () => {
-    const chipHogar = elemento.querySelectorAll('.chip-categoria')[1] as HTMLButtonElement;
+  it('guarda las categorías favoritas y muestra aviso amigable de confirmación (HDU 48.3)', () => {
+    const panelDisponibles = elemento.querySelector('.panel-disponibles') as HTMLElement;
+    const chipHogar = panelDisponibles.querySelector('.chip-disponible') as HTMLButtonElement;
     chipHogar.click();
     fixture.detectChanges();
 
@@ -292,7 +301,7 @@ describe('Perfil (HU-03 y HU-35)', () => {
     );
   });
 
-  it('muestra aviso amigable de error si la petición de guardado falla por red (HDU 48.1)', () => {
+  it('muestra aviso amigable de error si la petición de guardado falla por red (HDU 48.3)', () => {
     const botonGuardar = elemento.querySelector('.boton-guardar-categorias') as HTMLButtonElement;
     botonGuardar.click();
     fixture.detectChanges();

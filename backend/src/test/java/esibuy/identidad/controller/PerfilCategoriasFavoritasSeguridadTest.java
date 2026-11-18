@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -78,6 +79,8 @@ class PerfilCategoriasFavoritasSeguridadTest {
         sesionVigente(TOKEN_ADMIN, "admin-1", RolUsuario.ADMIN);
 
         when(perfilService.actualizarCategoriasFavoritas(eq(ID_CLIENTE), any()))
+                .thenReturn(Set.of("cat-informatica", "cat-hogar"));
+        when(perfilService.obtenerCategoriasFavoritas(eq(ID_CLIENTE)))
                 .thenReturn(Set.of("cat-informatica", "cat-hogar"));
     }
 
@@ -170,6 +173,45 @@ class PerfilCategoriasFavoritasSeguridadTest {
         mockMvc.perform(put(URL_CATEGORIAS_FAVORITAS)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CUERPO_CATEGORIAS_VALIDO))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(perfilService);
+    }
+
+    @Test
+    @DisplayName("HDU 288 RBAC: Un cliente autenticado puede consultar sus categorías favoritas por GET (200 OK)")
+    void clientePuedeConsultarCategoriasGet_devuelve200() throws Exception {
+        mockMvc.perform(get(URL_CATEGORIAS_FAVORITAS)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_CLIENTE)))
+                .andExpect(status().isOk());
+
+        verify(perfilService).obtenerCategoriasFavoritas(eq(ID_CLIENTE));
+    }
+
+    @Test
+    @DisplayName("HDU 288 RBAC: Un vendedor es bloqueado al intentar hacer GET en categorías favoritas (403 Forbidden)")
+    void vendedorBloqueadoGet_devuelve403() throws Exception {
+        mockMvc.perform(get(URL_CATEGORIAS_FAVORITAS)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_VENDEDOR)))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(perfilService);
+    }
+
+    @Test
+    @DisplayName("HDU 288 RBAC: Un administrador es bloqueado al intentar hacer GET en categorías favoritas (403 Forbidden)")
+    void adminBloqueadoGet_devuelve403() throws Exception {
+        mockMvc.perform(get(URL_CATEGORIAS_FAVORITAS)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_ADMIN)))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(perfilService);
+    }
+
+    @Test
+    @DisplayName("HDU 288 RBAC: Petición GET sin autenticación devuelve 401 Unauthorized")
+    void sinSesionGetDevuelve401() throws Exception {
+        mockMvc.perform(get(URL_CATEGORIAS_FAVORITAS))
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(perfilService);

@@ -216,7 +216,7 @@ class PedidoServiceTest {
         Pedido cesta = crearCesta();
         Pedido pagado = crearCesta();
         pagado.marcarComoPagado();
-        when(pedidoRepository.findByClienteIdOrderByFechaCreacionDesc(ID_CLIENTE))
+        when(pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(ID_CLIENTE, EstadoPedido.EN_PROCESO))
                 .thenReturn(List.of(cesta, pagado));
 
         List<PedidoRespuestaDto> pedidos = pedidoService.listarPedidos(ID_CLIENTE_TEXTO);
@@ -226,11 +226,28 @@ class PedidoServiceTest {
     }
 
     @Test
+    void listarPedidosOcultaCestaConDatosDeEntregaMientrasNoSeCompleteElPago() {
+        Pedido cestaConDireccion = crearCestaConUnaLinea();
+        cestaConDireccion.establecerDatosEntrega(new Document("ciudad", "Madrid"),
+                new MetodoPagoPedido(ID_METODO_PAGO, "Visa", "4242"));
+        Pedido tramitado = crearPedidoConEstado(EstadoPedido.TRAMITADO);
+
+        when(pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(cestaConDireccion, tramitado));
+
+        List<PedidoRespuestaDto> pedidos = pedidoService.listarPedidos(ID_CLIENTE_TEXTO);
+
+        assertEquals(1, pedidos.size());
+        assertEquals(EstadoPedido.TRAMITADO.name(), pedidos.get(0).estado());
+    }
+
+    @Test
     void listarPedidosDevuelveTambienLosFinalizadosYCanceladosParaElHistorial() {
-        when(pedidoRepository.findByClienteIdOrderByFechaCreacionDesc(ID_CLIENTE)).thenReturn(List.of(
-                crearPedidoConEstado(EstadoPedido.FINALIZADO),
-                crearPedidoConEstado(EstadoPedido.CANCELADO),
-                crearCesta()));
+        when(pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(
+                        crearPedidoConEstado(EstadoPedido.FINALIZADO),
+                        crearPedidoConEstado(EstadoPedido.CANCELADO),
+                        crearCesta()));
 
         List<PedidoRespuestaDto> pedidos = pedidoService.listarPedidos(ID_CLIENTE_TEXTO);
 
@@ -241,7 +258,8 @@ class PedidoServiceTest {
 
     @Test
     void listarPedidosSinPedidosDevuelveUnaListaVacia() {
-        when(pedidoRepository.findByClienteIdOrderByFechaCreacionDesc(ID_CLIENTE)).thenReturn(List.of());
+        when(pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of());
 
         assertTrue(pedidoService.listarPedidos(ID_CLIENTE_TEXTO).isEmpty());
     }

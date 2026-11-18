@@ -115,6 +115,18 @@ class PerfilControllerTest {
     }
 
     @Test
+    void obtenerCategoriasFavoritas_devuelveOk() throws Exception {
+        when(perfilService.obtenerCategoriasFavoritas("cliente-1"))
+                .thenReturn(Set.of("cat-1", "cat-2"));
+
+        mockMvc.perform(get("/api/perfil/categorias-favoritas")
+                .principal(() -> "cliente-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
     void actualizarCategoriasFavoritasPut_devuelveOk() throws Exception {
         when(perfilService.actualizarCategoriasFavoritas(eq("cliente-1"), any()))
                 .thenReturn(Set.of("cat-1", "cat-2"));
