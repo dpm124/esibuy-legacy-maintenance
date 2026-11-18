@@ -140,15 +140,6 @@ public class ManejadorGlobalExcepciones {
     }
 
     /**
-     * Qué: Gestiona cuerpos JSON mal formados o con propiedades no permitidas sin exponer detalles del parser.
-     * Para qué: Devolver 400 con mensaje neutro en lugar de 500 ante errores de deserialización.
-     */
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<RespuestaError> manejarCuerpoNoLegible(HttpMessageNotReadableException excepcion) {
-        return construirRespuesta(HttpStatus.BAD_REQUEST, MENSAJE_DATOS_NO_VALIDOS);
-    }
-
-    /**
      * Qué: Intercepta denegaciones de acceso de Spring Security (RBAC).
      * Para qué: Garantizar que cuando un vendedor o admin intente acceder a endpoints de CLIENTE,
      *           se devuelva un 403 Forbidden neutro y seguro.
