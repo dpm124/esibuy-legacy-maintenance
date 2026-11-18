@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
 
 import esibuy.tienda.dto.ProductoCrearDto;
 import esibuy.tienda.dto.ProductoModificarDto;
@@ -25,6 +26,7 @@ import esibuy.tienda.repository.CategoriaRepository;
 import esibuy.tienda.repository.ProductoRepository;
 import esibuy.tienda.repository.ValoracionResumenRepository;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -58,6 +60,9 @@ class ProductoServiceTest {
     @Mock
     private ValoracionResumenRepository valoracionResumenRepository;
 
+    @Mock
+    private AlertaProductoNuevoService alertaProductoNuevoService;
+    
     @InjectMocks
     private ProductoService productoService;
 
@@ -83,6 +88,39 @@ class ProductoServiceTest {
         assertThat(respuesta.nombre()).isEqualTo("Auriculares Bluetooth");
     }
 
+        @Test
+    @DisplayName("Crear un producto avisa a los clientes interesados con el producto ya guardado")
+    void crearProducto_datosValidos_generaAlertasDelProductoGuardado() {
+        ProductoCrearDto dto = new ProductoCrearDto("Auriculares Bluetooth", "Inalámbricos",
+                49.99, null, null, 50, true, null, List.of(new ObjectId().toHexString()));
+        Producto productoGuardado = new Producto();
+        productoGuardado.setId(new ObjectId());
+        productoGuardado.setNombre("Auriculares Bluetooth");
+        when(productoRepository.save(any(Producto.class))).thenReturn(productoGuardado);
+
+        crearConImagen(dto, new ObjectId().toHexString());
+
+        verify(alertaProductoNuevoService).generarAlertas(productoGuardado);
+    }
+
+    @Test
+    @DisplayName("Si falla la generación de alertas el producto se crea igualmente y su imagen se conserva")
+    void crearProducto_fallaLaGeneracionDeAlertas_creaElProductoIgualmente() throws IOException {
+        ProductoCrearDto dto = new ProductoCrearDto("Auriculares Bluetooth", "Inalámbricos",
+                49.99, null, null, 50, true, null, List.of(new ObjectId().toHexString()));
+        Producto productoGuardado = new Producto();
+        productoGuardado.setId(new ObjectId());
+        productoGuardado.setNombre("Auriculares Bluetooth");
+        when(productoRepository.save(any(Producto.class))).thenReturn(productoGuardado);
+        doThrow(new IllegalStateException("MongoDB no responde"))
+                .when(alertaProductoNuevoService).generarAlertas(productoGuardado);
+
+        ProductoRespuestaDto respuesta = crearConImagen(dto, new ObjectId().toHexString());
+
+        assertThat(respuesta.nombre()).isEqualTo("Auriculares Bluetooth");
+        verify(imagenProductoService, never()).eliminarImagen(any());
+    }
+    
     /**
      * Qué: Comprueba que se guarda la marca de exclusividad Premium.
      * Para qué: Asegurar que el catálogo puede aplicar posteriormente el control de acceso.
