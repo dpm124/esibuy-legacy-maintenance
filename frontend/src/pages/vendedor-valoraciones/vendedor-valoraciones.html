@@ -1,0 +1,98 @@
+<section class="valoraciones" [attr.aria-busy]="cargando()">
+  <header class="valoraciones-cabecera">
+    <app-enlace-volver ruta="/vendedor/productos" texto="Volver a mis productos" />
+    <p class="eyebrow">Vendedor</p>
+    <h1>Valoraciones de mis productos</h1>
+    <p class="subtitulo">
+      Así valoran los clientes tu tienda: tu nota media y los diez productos mejor y peor valorados.
+    </p>
+  </header>
+
+  @if (cargando()) {
+    <output class="skeleton" aria-label="Cargando las valoraciones">
+      <span class="skeleton-row"></span>
+      <span class="skeleton-row"></span>
+    </output>
+  } @else if (sinPermisos()) {
+    <div class="state-message" role="alert">
+      <p class="state-title">No tienes permisos para ver esta sección.</p>
+      <p>Inicia sesión con una cuenta de vendedor.</p>
+    </div>
+  } @else if (mensajeError(); as mensaje) {
+    <div class="state-message state-error" role="alert">
+      <p class="state-title">{{ mensaje }}</p>
+      <button class="secondary-button" type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else if (valoraciones(); as datos) {
+    @if (datos.notaMedia === null) {
+      <div class="state-message">
+        <p class="state-title">Todavía no tienes valoraciones</p>
+        <p>Cuando los clientes valoren tus productos, aquí verás tu nota media y los rankings.</p>
+      </div>
+    } @else {
+      <section class="nota-media" aria-labelledby="titulo-nota-media">
+        <h2 id="titulo-nota-media" class="nota-titulo">Nota media de tu tienda</h2>
+        <p class="nota-valor">
+          <strong>{{ datos.notaMedia | number: '1.1-1' : 'es' }}</strong>
+          <span>de 5</span>
+        </p>
+        <app-estrellas [valor]="datos.notaMedia" tamano="grande" />
+        <p class="nota-detalle">
+          Calculada con {{ textoValoraciones(datos.totalValoraciones) }} de todos tus productos.
+        </p>
+      </section>
+
+      <div class="rankings">
+        <section class="ranking-seccion ranking-mejor" aria-labelledby="titulo-mejores">
+          <header class="ranking-cabecera">
+            <h2 id="titulo-mejores">Mejor valorados</h2>
+            <p class="ayuda">Tus productos con la media más alta.</p>
+          </header>
+          <ng-container *ngTemplateOutlet="ranking; context: { $implicit: datos.mejorValorados }" />
+        </section>
+
+        <section class="ranking-seccion ranking-peor" aria-labelledby="titulo-peores">
+          <header class="ranking-cabecera">
+            <h2 id="titulo-peores">Peor valorados</h2>
+            <p class="ayuda">Tus productos con la media más baja: los que más margen de mejora tienen.</p>
+          </header>
+          <ng-container *ngTemplateOutlet="ranking; context: { $implicit: datos.peorValorados }" />
+        </section>
+      </div>
+
+      <p class="ayuda">
+        Solo aparecen los productos que ya tienen valoraciones. Si dos productos tienen la misma media,
+        va primero el que tiene más valoraciones.
+      </p>
+    }
+  }
+</section>
+
+<ng-template #ranking let-productos>
+  <ol class="ranking">
+    @for (producto of productos; track producto.id; let posicion = $index) {
+      <li class="ranking-item">
+        <span class="posicion" aria-hidden="true">{{ posicion + 1 }}</span>
+
+        @if (producto.imagen) {
+          <img class="producto-imagen" [src]="urlImagen(producto.imagen)" alt="" />
+        } @else {
+          <span class="producto-imagen producto-sin-imagen" aria-hidden="true">Sin imagen</span>
+        }
+
+        <div class="producto-datos">
+          <a class="producto-nombre" [routerLink]="['/vendedor/productos', producto.id]">
+            {{ producto.nombre }}
+          </a>
+          <p class="producto-nota">
+            <app-estrellas [valor]="producto.media" />
+            <span>
+              <strong>{{ producto.media | number: '1.1-1' : 'es' }}</strong>
+              · {{ textoValoraciones(producto.total) }}
+            </span>
+          </p>
+        </div>
+      </li>
+    }
+  </ol>
+</ng-template>

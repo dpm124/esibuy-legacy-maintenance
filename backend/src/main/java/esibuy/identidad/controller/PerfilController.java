@@ -5,7 +5,9 @@ import java.util.Set;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -69,6 +71,18 @@ public class PerfilController {
     @PreAuthorize("hasRole('CLIENTE')")
     public Set<String> obtenerCategoriasFavoritas(Principal cliente) {
         return perfilService.obtenerCategoriasFavoritas(cliente.getName());
+    }
+
+    /**
+     * Qué: Endpoint DELETE /api/perfil/categorias-favoritas/{categoria}: elimina una categoría favorita (HDU 48.3).
+     * Para qué: Permitir al cliente quitar una categoría de sus favoritas de forma atómica.
+     * Cómo: Exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')"), extrae el id del cliente de la sesión
+     *       y delega en PerfilService.
+     */
+    @DeleteMapping("/categorias-favoritas/{categoria}")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public Set<String> eliminarCategoriaFavorita(@PathVariable String categoria, Principal cliente) {
+        return perfilService.eliminarCategoriaFavorita(cliente.getName(), categoria);
     }
 
     /**

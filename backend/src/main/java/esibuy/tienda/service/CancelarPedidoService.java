@@ -30,6 +30,8 @@ public class CancelarPedidoService {
     private static final String MENSAJE_PEDIDO_TRAMITADO =
             "El pedido ya ha sido tramitado por el vendedor y no se puede cancelar";
     private static final String MENSAJE_NO_CANCELABLE = "El pedido ya no se puede cancelar";
+    private static final String MENSAJE_CESTA_NO_CANCELABLE =
+        "No se puede cancelar una cesta abierta como si fuera un pedido";
 
     private final PedidoRepository pedidoRepository;
     private final PedidoEstadoRepository pedidoEstadoRepository;
@@ -82,6 +84,11 @@ public class CancelarPedidoService {
      * Cómo: Si no es cancelable, lanza un conflicto 409 con un mensaje distinto para TRAMITADO.
      */
     private void validarCancelable(Pedido pedido) {
+
+        if (pedido.esCesta()) {
+            throw crearConflicto(MENSAJE_CESTA_NO_CANCELABLE);
+        }
+
         if (!pedido.esCancelable()) {
             throw crearConflicto(pedido.getEstado() == EstadoPedido.TRAMITADO
                     ? MENSAJE_PEDIDO_TRAMITADO

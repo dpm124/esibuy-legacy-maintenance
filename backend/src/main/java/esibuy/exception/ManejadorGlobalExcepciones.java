@@ -159,6 +159,14 @@ public class ManejadorGlobalExcepciones {
         return construirRespuesta(HttpStatus.FORBIDDEN, "Acceso denegado: se requieren permisos de cliente");
     }
 
+    @ExceptionHandler({
+            org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class
+    })
+    public ResponseEntity<RespuestaError> manejarSolicitudIncorrecta(Exception excepcion) {
+        return construirRespuesta(HttpStatus.BAD_REQUEST, MENSAJE_DATOS_NO_VALIDOS);
+    }
+
     /**
      * Qué: Intercepta cualquier excepción no controlada del sistema o de la base de datos (Anti-fugas).
      * Para qué: Evitar exponer al exterior trazas internas de MongoDB, nombres de colecciones o datos del servidor.

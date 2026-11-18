@@ -304,17 +304,20 @@
               <h4>Mis favoritas (activas)</h4>
               <span class="insignia-conteo insignia-verde">{{ categoriasFavoritasActivas().length }}</span>
             </div>
-            <p class="panel-columna-guia guia-verde">Destacadas en verde con estrella:</p>
+            <p class="panel-columna-guia guia-verde">Destacadas en verde. Haz clic para quitarlas:</p>
 
             <div class="lista-chips-transfer" role="group" aria-label="Mis categorías favoritas">
               @for (cat of categoriasFavoritasActivas(); track cat.id) {
-                <div
+                <button
+                  type="button"
                   class="chip-categoria chip-seleccionado chip-favorita"
-                  [attr.aria-label]="cat.nombre"
+                  [attr.aria-pressed]="true"
+                  (click)="quitarDeFavoritas(cat.nombre)"
                 >
                   <span class="material-symbols-outlined chip-icono-estrella" aria-hidden="true">star</span>
                   <span class="chip-nombre">{{ cat.nombre }}</span>
-                </div>
+                  <span class="material-symbols-outlined chip-icono-quitar" aria-hidden="true">close</span>
+                </button>
               } @empty {
                 <div class="panel-vacio vacio-favoritas">
                   <span class="material-symbols-outlined icono-vacio" aria-hidden="true">bookmark_add</span>
