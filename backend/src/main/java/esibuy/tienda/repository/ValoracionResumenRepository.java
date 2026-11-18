@@ -59,6 +59,28 @@ public class ValoracionResumenRepository {
     }
 
     /**
+     * Qué: Calcula la media y el número de valoraciones de un conjunto de productos como un único grupo.
+     * Para qué: Obtener la nota media global de un vendedor sobre todas sus valoraciones (PBI 286).
+     * Cómo: Una agregación sin clave de grupo con avg y count, así la media se redondea una sola vez y no
+     *     arrastra el redondeo de cada producto. Sin valoraciones devuelve media null y total 0.
+     */
+    public ResumenValoracionDto resumenGlobalDeProductos(Collection<ObjectId> productoIds) {
+        if (productoIds.isEmpty()) {
+            return new ResumenValoracionDto(null, 0);
+        }
+
+        Aggregation agregacion = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where(CAMPO_PRODUCTO_ID).in(productoIds)),
+                Aggregation.group()
+                        .avg(CAMPO_PUNTUACION).as(CAMPO_MEDIA)
+                        .count().as(CAMPO_TOTAL));
+
+        Document resultado = mongoTemplate.aggregate(agregacion, COLECCION, Document.class)
+                .getUniqueMappedResult();
+        return resultado == null ? new ResumenValoracionDto(null, 0) : aResumen(resultado);
+    }
+
+    /**
      * Qué: Calcula la media y el número de valoraciones de varios productos a la
      * vez.
      * Para qué: Mostrarlas en las tarjetas del catálogo sin lanzar una consulta por

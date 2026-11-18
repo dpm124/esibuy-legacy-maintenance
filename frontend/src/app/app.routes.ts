@@ -22,6 +22,7 @@ import { PedidoPago } from '../pages/pedido-pago/pedido-pago';
 import { MisPedidos } from '../pages/mis-pedidos/mis-pedidos';
 import { VendedorPedidos } from '../pages/vendedor-pedidos/vendedor-pedidos';
 import { VendedorHistorial } from '../pages/vendedor-historial/vendedor-historial';
+import { VendedorValoraciones } from '../pages/vendedor-valoraciones/vendedor-valoraciones';
 
 import { RecuperarContrasenaPage } from '../pages/recuperar-contrasena/recuperar-contrasena.page';
 import { RestablecerContrasenaPage } from '../pages/restablecer-contrasena/restablecer-contrasena.page';
@@ -115,6 +116,13 @@ export const routes: Routes = [
         canActivate: [rolGuard('VENDEDOR')],
         title: 'Pedidos por tramitar | ESIBuy',
         data: { menu: 'Pedidos por tramitar', rol: 'VENDEDOR' },
+      },
+      {
+        path: 'vendedor/valoraciones',
+        component: VendedorValoraciones,
+        canActivate: [rolGuard('VENDEDOR')],
+        title: 'Valoraciones | ESIBuy',
+        data: { menu: 'Valoraciones', rol: 'VENDEDOR' },
       },
       {
         path: 'catalogo',

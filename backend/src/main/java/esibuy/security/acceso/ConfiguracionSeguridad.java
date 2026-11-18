@@ -135,6 +135,9 @@ public class ConfiguracionSeguridad {
                         "/api/vendedor/pedidos/**"
                 ).hasRole(ROLE_VENDEDOR)
 
+                // Valoraciones de los productos del vendedor (PBI 286).
+                .requestMatchers(HttpMethod.GET, "/api/vendedor/valoraciones").hasRole(ROLE_VENDEDOR)
+
                 // Cualquier otra ruta queda prohibida.
                 .anyRequest().denyAll())
             .exceptionHandling(errores -> errores
