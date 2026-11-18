@@ -160,4 +160,30 @@ class PerfilServiceTest {
 
         assertThat(resultado).isEmpty();
     }
+
+    @Test
+    @DisplayName("HDU 48.3: Eliminar categoría favorita existente la quita del cliente y persiste")
+    void eliminarCategoriaFavorita_existente_laQuita() {
+        Cliente c = cliente();
+        c.setCategoriasFavoritas(new java.util.HashSet<>(Set.of("cat-tecnologia", "cat-hogar")));
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(c));
+
+        Set<String> resultado = servicio.eliminarCategoriaFavorita(ID, "cat-hogar");
+
+        assertThat(resultado).containsExactly("cat-tecnologia");
+        verify(clienteRepository).save(c);
+        assertThat(c.getCategoriasFavoritas()).containsExactly("cat-tecnologia");
+    }
+
+    @Test
+    @DisplayName("HDU 48.3: Eliminar categoría favorita inexistente o nula no altera el cliente")
+    void eliminarCategoriaFavorita_inexistente_noAltera() {
+        Cliente c = cliente();
+        c.setCategoriasFavoritas(new java.util.HashSet<>(Set.of("cat-tecnologia")));
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(c));
+
+        Set<String> resultado = servicio.eliminarCategoriaFavorita(ID, "cat-otra");
+
+        assertThat(resultado).containsExactly("cat-tecnologia");
+    }
 }

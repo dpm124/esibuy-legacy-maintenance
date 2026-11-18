@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -82,6 +83,8 @@ class PerfilCategoriasFavoritasSeguridadTest {
                 .thenReturn(Set.of("cat-informatica", "cat-hogar"));
         when(perfilService.obtenerCategoriasFavoritas(eq(ID_CLIENTE)))
                 .thenReturn(Set.of("cat-informatica", "cat-hogar"));
+        when(perfilService.eliminarCategoriaFavorita(eq(ID_CLIENTE), eq("cat-hogar")))
+                .thenReturn(Set.of("cat-informatica"));
     }
 
     private void sesionVigente(String token, String usuarioId, RolUsuario rol) {
@@ -212,6 +215,45 @@ class PerfilCategoriasFavoritasSeguridadTest {
     @DisplayName("HDU 288 RBAC: Petición GET sin autenticación devuelve 401 Unauthorized")
     void sinSesionGetDevuelve401() throws Exception {
         mockMvc.perform(get(URL_CATEGORIAS_FAVORITAS))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(perfilService);
+    }
+
+    @Test
+    @DisplayName("HDU 48.3 RBAC: Un cliente autenticado puede eliminar una categoría favorita por DELETE (200 OK)")
+    void clientePuedeEliminarCategoriaDelete_devuelve200() throws Exception {
+        mockMvc.perform(delete(URL_CATEGORIAS_FAVORITAS + "/cat-hogar")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_CLIENTE)))
+                .andExpect(status().isOk());
+
+        verify(perfilService).eliminarCategoriaFavorita(eq(ID_CLIENTE), eq("cat-hogar"));
+    }
+
+    @Test
+    @DisplayName("HDU 48.3 RBAC: Un vendedor es bloqueado al intentar hacer DELETE en categorías favoritas (403 Forbidden)")
+    void vendedorBloqueadoDelete_devuelve403() throws Exception {
+        mockMvc.perform(delete(URL_CATEGORIAS_FAVORITAS + "/cat-hogar")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_VENDEDOR)))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(perfilService);
+    }
+
+    @Test
+    @DisplayName("HDU 48.3 RBAC: Un administrador es bloqueado al intentar hacer DELETE en categorías favoritas (403 Forbidden)")
+    void adminBloqueadoDelete_devuelve403() throws Exception {
+        mockMvc.perform(delete(URL_CATEGORIAS_FAVORITAS + "/cat-hogar")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_ADMIN)))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(perfilService);
+    }
+
+    @Test
+    @DisplayName("HDU 48.3 RBAC: Petición DELETE sin autenticación devuelve 401 Unauthorized")
+    void sinSesionDeleteDevuelve401() throws Exception {
+        mockMvc.perform(delete(URL_CATEGORIAS_FAVORITAS + "/cat-hogar"))
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(perfilService);
