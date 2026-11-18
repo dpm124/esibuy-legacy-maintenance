@@ -1,12 +1,174 @@
 
 <section class="cuenta-vendedor">
-  <app-enlace-volver />
+  <app-enlace-volver [desactivado]="editando()" />
 
   <header class="cuenta-cabecera">
     <p class="eyebrow">Mi cuenta</p>
     <h1>Gestionar mi cuenta</h1>
     <p>Administra tu cuenta de vendedor en ESIBuy.</p>
   </header>
+
+  <div class="panel-section" aria-labelledby="titulo-datos-vendedor">
+    <h2 id="titulo-datos-vendedor">Mis datos</h2>
+    <p class="page-description">Consulta y actualiza los datos de tu cuenta y de tu tienda.</p>
+
+    @if (cargando()) {
+      <output class="cuenta-estado">Cargando tus datos...</output>
+    } @else if (errorCarga(); as mensaje) {
+      <div class="cuenta-estado cuenta-error" role="alert">
+        <p>{{ mensaje }}</p>
+        <button class="secondary-button" type="button" (click)="cargarPerfil()">Reintentar</button>
+      </div>
+    } @else if (perfil(); as datos) {
+      @if (mensajeExito()) {
+        <output class="aviso aviso-exito aviso-cerrable">
+          <span>{{ mensajeExito() }}</span>
+          <button type="button" class="cerrar-aviso" aria-label="Ocultar aviso" (click)="ocultarMensajeExito()">
+            ✕
+          </button>
+        </output>
+      }
+      @if (errorGuardado()) {
+        <p class="aviso aviso-error" role="alert">{{ errorGuardado() }}</p>
+      }
+
+      <form class="cuenta-formulario" [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+        <div class="campo">
+          <label for="vendedor-nombre">Nombre</label>
+          <input
+            id="vendedor-nombre"
+            type="text"
+            formControlName="nombre"
+            maxlength="100"
+            autocomplete="given-name"
+            [attr.aria-invalid]="campoInvalido('nombre')"
+          />
+          @if (campoInvalido('nombre')) {
+            <p class="error-campo">El nombre solo puede contener letras y espacios.</p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="vendedor-apellidos">Apellidos</label>
+          <input
+            id="vendedor-apellidos"
+            type="text"
+            formControlName="apellidos"
+            maxlength="150"
+            autocomplete="family-name"
+            [attr.aria-invalid]="campoInvalido('apellidos')"
+          />
+          @if (campoInvalido('apellidos')) {
+            <p class="error-campo">Los apellidos solo pueden contener letras, espacios y guiones.</p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="vendedor-email">Correo electrónico</label>
+          <input
+            id="vendedor-email"
+            type="email"
+            [value]="datos.email"
+            disabled
+            aria-describedby="ayuda-email-vendedor"
+          />
+          <p id="ayuda-email-vendedor" class="ayuda-campo">El correo no se puede modificar.</p>
+        </div>
+
+        <div class="campo">
+          <label for="vendedor-nombre-comercial">Nombre comercial</label>
+          <input
+            id="vendedor-nombre-comercial"
+            type="text"
+            formControlName="nombreComercial"
+            maxlength="150"
+            autocomplete="organization"
+            [attr.aria-invalid]="campoInvalido('nombreComercial')"
+          />
+          @if (campoInvalido('nombreComercial')) {
+            <p class="error-campo">
+              @if (formulario.controls.nombreComercial.hasError('repetido')) {
+                Otro vendedor ya usa ese nombre comercial. Elige uno distinto.
+              } @else {
+                Introduce un nombre comercial (máximo 150 caracteres).
+              }
+            </p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="vendedor-categoria">Categoría</label>
+          <select
+            id="vendedor-categoria"
+            formControlName="categoriaId"
+            [attr.aria-invalid]="campoInvalido('categoriaId')"
+          >
+            <option value="">Selecciona una categoría</option>
+            @for (categoria of categorias(); track categoria.id) {
+              <option [value]="categoria.id">{{ categoria.nombre }}</option>
+            }
+          </select>
+          @if (campoInvalido('categoriaId')) {
+            <p class="error-campo">Selecciona una categoría.</p>
+          }
+          @if (categorias().length === 0) {
+            <p class="ayuda-campo">No se han podido cargar las categorías. Recarga la página para reintentarlo.</p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="vendedor-dni">DNI</label>
+          <input
+            id="vendedor-dni"
+            type="text"
+            formControlName="dni"
+            maxlength="9"
+            [attr.aria-invalid]="campoInvalido('dni')"
+          />
+          @if (campoInvalido('dni')) {
+            <p class="error-campo">Introduce 8 números y una letra.</p>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="vendedor-telefono">Teléfono</label>
+          <input
+            id="vendedor-telefono"
+            type="tel"
+            formControlName="telefono"
+            maxlength="9"
+            inputmode="numeric"
+            autocomplete="tel"
+            [attr.aria-invalid]="campoInvalido('telefono')"
+          />
+          @if (campoInvalido('telefono')) {
+            <p class="error-campo">El teléfono debe tener 9 dígitos.</p>
+          }
+        </div>
+
+        <div class="cuenta-botones">
+          @if (editando()) {
+            <button
+              type="button"
+              class="secondary-button boton-cancelar"
+              [disabled]="guardando()"
+              (click)="cancelarEdicion()"
+            >
+              Cancelar
+            </button>
+            <button type="submit" class="primary-button boton-guardar" [disabled]="guardando()">
+              {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+            </button>
+          } @else {
+            <button type="button" class="primary-button boton-modificar" (click)="iniciarEdicion()">
+              <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+              Editar
+            </button>
+          }
+        </div>
+      </form>
+    }
+  </div>
 
   <div class="panel-section">
     <h2>Eliminar mi cuenta</h2>
