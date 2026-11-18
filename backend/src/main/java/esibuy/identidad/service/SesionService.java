@@ -106,14 +106,23 @@ public class SesionService {
                         .flatMap(usuario -> {
                             Duration limite = usuario.getRol() == RolUsuario.ADMIN
                                     ? INACTIVIDAD_ADMIN
-                                    : INACTIVIDAD_GENERAL;
-
+                                    : INACTIVIDAD_GENERAL;        
                             return actualizarActividadAtomica(
                                     sesion, hashToken, ahora, limite);
                         }));
     }
 
-
+    /**
+     * Qué: Devuelve el rol real de un usuario según la base de datos.
+     * Para qué: Que el front compare el rol guardado en el navegador con el verdadero (PBI 362).
+     * Cómo: Busca el usuario por id y devuelve su rol, o null si ya no existe.
+     */
+    public RolUsuario buscarRol(String usuarioId) {
+        return usuarioRepository.findById(usuarioId)
+                .map(Usuario::getRol)
+                .orElse(null);
+    }
+    
     /**
      * Comprueba y renueva la actividad de una sesión mediante
      * una única operación atómica de MongoDB.

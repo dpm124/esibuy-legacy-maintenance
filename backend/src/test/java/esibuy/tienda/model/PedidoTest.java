@@ -87,13 +87,16 @@ class PedidoTest {
     }
 
     @Test
-    void conDireccionYMetodoDePagoYaNoEsUnaCesta() {
+    void conDireccionYMetodoDePagoSigueSiendoCestaHastaElPago() {
         Pedido pedido = Pedido.nuevaCesta(ID_CLIENTE, ID_VENDEDOR);
 
         pedido.establecerDatosEntrega(new Document("ciudad", "Madrid"),
                 new MetodoPagoPedido(new ObjectId(), "Visa", "4242"));
 
         assertTrue(pedido.tieneDatosDeEntrega());
+        assertTrue(pedido.esCesta());
+
+        pedido.marcarComoPagado();
         assertFalse(pedido.esCesta());
     }
 
@@ -126,13 +129,13 @@ class PedidoTest {
 
     @ParameterizedTest
     @CsvSource({
-        "EN_PROCESO, true",
+        "EN_PROCESO, false",
         "PAGADO, true",
         "TRAMITADO, false",
         "FINALIZADO, false",
         "CANCELADO, false"
     })
-    void soloSePuedeCancelarAntesDeTramitar(EstadoPedido estado, boolean esperado) {
+    void soloSePuedeCancelarSiEstaPagado(EstadoPedido estado, boolean esperado) {
         Pedido pedido = Pedido.nuevaCesta(ID_CLIENTE, ID_VENDEDOR);
         ReflectionTestUtils.setField(pedido, "estado", estado);
 

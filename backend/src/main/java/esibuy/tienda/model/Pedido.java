@@ -168,19 +168,19 @@ public class Pedido {
      /**
      * Qué: Indica si el cliente todavía puede cancelar el pedido.
      * Para qué: Permitir cancelar solo antes de que el vendedor lo tramite (HU-44).
-     * Cómo: Devuelve true únicamente en los estados EN_PROCESO y PAGADO.
+     * Cómo: Devuelve true únicamente en estado PAGADO.
      */
     public boolean esCancelable() {
-        return estado == EstadoPedido.EN_PROCESO || estado == EstadoPedido.PAGADO;
+        return estado == EstadoPedido.PAGADO;
     }
 
     /**
-     * Qué: Indica si el pedido es una cesta abierta y no un pedido ya confirmado.
-     * Para qué: Excluir las cestas del listado "Mis pedidos" (HU-42).
-     * Cómo: Es una cesta si está en proceso y aún no tiene dirección ni método de pago.
+     * Qué: Indica si el pedido es una cesta abierta y no una compra completada/pagada.
+     * Para qué: Excluir las cestas abiertas del listado "Mis pedidos" (HU-42, HDU 79).
+     * Cómo: Es una cesta mientras su estado siga siendo EN_PROCESO, incluso si ya tiene datos de entrega.
      */
     public boolean esCesta() {
-        return estado == EstadoPedido.EN_PROCESO && !tieneDatosDeEntrega();
+        return estado == EstadoPedido.EN_PROCESO;
     }
 
     /**

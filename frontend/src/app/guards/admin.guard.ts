@@ -1,16 +1,24 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { SesionService } from '../../services/identidad/sesion.service';
 import { RolUsuario } from '../../types/usuario';
 
 /**
- * Solo deja entrar a usuarios con sesión de ese rol. El resto vuelve a la Home, que a su vez
- * lleva a cada usuario con sesión a su propia página principal.
+ * Solo deja entrar a usuarios con una sesión real de ese rol: la comprueba el servidor (PBI 362),
+ * no basta con lo que haya guardado el navegador. Quien tiene sesión de otro rol vuelve a la Home,
+ * que a su vez lleva a cada usuario con sesión a su propia página principal. Quien no tiene una
+ * sesión real va al inicio de sesión.
  */
 export function rolGuard(rol: RolUsuario): CanActivateFn {
   return () => {
     const sesionService = inject(SesionService);
-    return sesionService.tieneRol(rol) ? true : inject(Router).createUrlTree(['/']);
+    const router = inject(Router);
+    return sesionService.verificarAcceso(rol).pipe(
+      map((permitido) =>
+        permitido ? true : router.createUrlTree([sesionService.estaAutenticado() ? '/' : '/iniciar-sesion']),
+      ),
+    );
   };
 }
 

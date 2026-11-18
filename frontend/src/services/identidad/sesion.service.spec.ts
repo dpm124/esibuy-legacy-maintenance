@@ -67,8 +67,8 @@ describe('SesionService', () => {
   });
 
   it('sin token no llama al backend al cerrar sesión', () => {
-    localStorage.setItem(CLAVE_SESION, JSON.stringify({ email: 'a@esibuy.es', nombre: 'Ana', rol: 'ADMIN' }));
     const { servicio, http } = crearServicio();
+    servicio.guardarSesion({ email: 'a@esibuy.es', nombre: 'Ana', rol: 'ADMIN' });
 
     servicio.cerrarSesion();
 
@@ -83,6 +83,18 @@ describe('SesionService', () => {
     TestBed.resetTestingModule();
     localStorage.setItem(CLAVE_SESION, JSON.stringify({ ...ADMIN, rol: 'SUPERUSUARIO' }));
     expect(crearServicio().servicio.estaAutenticado()).toBe(false);
+  });
+
+  it('ignora una sesión guardada a mano sin token, aunque diga que es ADMIN (PBI 362)', () => {
+    localStorage.setItem(
+      CLAVE_SESION,
+      JSON.stringify({ email: 'hacker@esibuy.com', nombre: 'Atacante Admin', rol: 'ADMIN' }),
+    );
+
+    const { servicio } = crearServicio();
+
+    expect(servicio.estaAutenticado()).toBe(false);
+    expect(servicio.tieneRol('ADMIN')).toBe(false);
   });
 
   it('al abrir la aplicación borra la sesión guardada si el backend dice que ya no vale', () => {
