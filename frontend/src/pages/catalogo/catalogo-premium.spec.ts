@@ -22,16 +22,27 @@ describe('Catálogo de productos Premium para clientes estándar', () => {
     // HU-16: el catálogo carga categorías y usa el endpoint de búsqueda; también carga los favoritos.
     http.expectOne('http://localhost:8081/api/categorias/publicas').flush([]);
     http
-      .expectOne('http://localhost:8081/api/productos/catalogo/buscar')
-      .flush([{
-        id: 'producto-premium',
-        nombre: 'Producto exclusivo',
-        precio: 79.9,
-        imagen: null,
-        categorias: ['Informática'],
-        pocoStock: false,
-        requierePremium: true,
-      }]);
+      .expectOne((req) => req.url === 'http://localhost:8081/api/productos/catalogo/buscar')
+      .flush({
+        content: [
+          {
+            id: 'producto-premium',
+            nombre: 'Producto exclusivo',
+            precio: 79.9,
+            imagen: null,
+            categorias: ['Informática'],
+            pocoStock: false,
+            requierePremium: true,
+            mediaValoracion: null,
+          },
+        ],
+        totalElements: 1,
+        totalPages: 1,
+        number: 0,
+        size: 12,
+        first: true,
+        last: true,
+      });
     http.expectOne('http://localhost:8081/api/listas/favoritos').flush({
       id: 'lista-favoritos',
       usuarioId: 'usuario-1',
