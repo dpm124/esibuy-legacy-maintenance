@@ -38,7 +38,7 @@ public class PedidoEstadoRepository {
     }
 
     /**
-     * Qué: Cancela el pedido de un cliente si todavía está EN_PROCESO o PAGADO.
+     * Qué: Cancela el pedido de un cliente si está PAGADO.
      * Para qué: Que una cancelación y una tramitación simultáneas no se pisen (HU-44).
      * Cómo: Un findAndModify atómico que filtra por pedido, cliente y estado y devuelve el pedido tal
      *     y como estaba antes del cambio, o vacío si ya no se podía cancelar.
@@ -46,7 +46,7 @@ public class PedidoEstadoRepository {
     public Optional<Pedido> cancelarSiEsCancelable(ObjectId pedidoId, ObjectId clienteId) {
         Query consulta = Query.query(Criteria.where(CAMPO_ID).is(pedidoId)
                 .and(CAMPO_CLIENTE_ID).is(clienteId)
-                .and(CAMPO_ESTADO).in(EstadoPedido.EN_PROCESO.name(), EstadoPedido.PAGADO.name()));
+                .and(CAMPO_ESTADO).is(EstadoPedido.PAGADO.name()));
         Update cambio = new Update()
                 .set(CAMPO_ESTADO, EstadoPedido.CANCELADO.name())
                 .set(CAMPO_FECHA_CANCELACION, Instant.now());

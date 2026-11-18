@@ -68,16 +68,16 @@ class CancelarPedidoServiceTest {
     }
 
     @Test
-    void cancelarUnPedidoEnProcesoNoTocaElStock() {
-        Pedido enProceso = crearPedido(EstadoPedido.EN_PROCESO);
-        Pedido cancelado = crearPedido(EstadoPedido.CANCELADO);
+    void cancelarUnaCestaEnProcesoLanzaConflictoSinCambiarNada() {
         when(pedidoRepository.findByIdAndClienteId(ID_PEDIDO, ID_CLIENTE))
-                .thenReturn(Optional.of(enProceso), Optional.of(cancelado));
-        when(pedidoEstadoRepository.cancelarSiEsCancelable(ID_PEDIDO, ID_CLIENTE)).thenReturn(Optional.of(enProceso));
+                .thenReturn(Optional.of(crearPedido(EstadoPedido.EN_PROCESO)));
 
-        PedidoRespuestaDto respuesta = cancelarPedidoService.cancelarPedido(ID_CLIENTE_TEXTO, ID_PEDIDO_TEXTO);
+        ResponseStatusException excepcion = assertThrows(ResponseStatusException.class,
+                () -> cancelarPedidoService.cancelarPedido(ID_CLIENTE_TEXTO, ID_PEDIDO_TEXTO));
 
-        assertEquals(EstadoPedido.CANCELADO.name(), respuesta.estado());
+        assertEquals(HttpStatus.CONFLICT, excepcion.getStatusCode());
+        assertEquals("No se puede cancelar una cesta abierta como si fuera un pedido", excepcion.getReason());
+        verifyNoInteractions(pedidoEstadoRepository);
         verifyNoInteractions(productoStockRepository);
     }
 
