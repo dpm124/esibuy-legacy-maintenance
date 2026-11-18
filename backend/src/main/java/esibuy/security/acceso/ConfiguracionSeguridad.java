@@ -104,6 +104,15 @@ public class ConfiguracionSeguridad {
                         HttpMethod.DELETE,
                         "/api/vendedores/mi-cuenta"
                 ).hasRole(ROLE_VENDEDOR)
+                // HDU 332: consulta y edición del perfil del vendedor autenticado.
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/vendedores/mi-cuenta"
+                ).hasRole(ROLE_VENDEDOR)
+                .requestMatchers(
+                        HttpMethod.PUT,
+                        "/api/vendedores/mi-cuenta"
+                ).hasRole(ROLE_VENDEDOR)
                 .requestMatchers(HttpMethod.POST, "/api/autenticacion-mfa/iniciar").permitAll()
                 .requestMatchers(HttpMethod.POST,
                         "/api/autenticacion-mfa/correo-inicial/solicitar",
