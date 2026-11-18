@@ -23,6 +23,9 @@ import esibuy.identidad.model.Sesion;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import esibuy.identidad.model.RolUsuario;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+
 @WebMvcTest(controllers = SesionController.class)
 // Spring Security se prueba aparte: aquí solo interesa el controlador, así que se desactivan los filtros de seguridad
 @AutoConfigureMockMvc(addFilters = false)
@@ -69,6 +72,25 @@ class SesionControllerTest {
                 .andExpect(status().isOk());
 
         verify(sesionService).buscarSesionVigente("abc123");
+    }
+
+    @Test
+    void consultarSesionVigenteDevuelveElRolRealDelUsuario() throws Exception {
+            Sesion sesion = new Sesion(
+                            "usuario123",
+                            "hash-token",
+                            Instant.now(),
+                            Instant.now().plusSeconds(3600));
+
+            when(sesionService.buscarSesionVigente("abc123"))
+                            .thenReturn(Optional.of(sesion));
+            when(sesionService.buscarRol("usuario123"))
+                            .thenReturn(RolUsuario.CLIENTE);
+
+            mockMvc.perform(get("/api/sesiones/actual")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer abc123"))
+                            .andExpect(status().isOk())
+                            .andExpect(jsonPath("$.rol").value("CLIENTE"));
     }
 
     @Test
