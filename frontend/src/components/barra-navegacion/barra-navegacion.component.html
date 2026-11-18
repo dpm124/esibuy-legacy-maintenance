@@ -25,6 +25,21 @@
               <span class="texto-listas">Mis listas</span>
             </a>
 
+            <!-- Alertas de producto nuevo en mis categorías favoritas (HDU 292): el número son las no leídas -->
+            <a
+              class="header-action boton-alertas"
+              routerLink="/perfil/alertas"
+              [attr.aria-label]="alertasNoLeidas() > 0 ? 'Ver mis alertas, ' + alertasNoLeidas() + ' sin leer' : 'Ver mis alertas'"
+            >
+              <span class="icono-alertas">
+                <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+
+                @if (alertasNoLeidas() > 0) {
+                  <span class="alertas-contador" aria-hidden="true">{{ alertasNoLeidas() }}</span>
+                }
+              </span>
+            </a>
+
             <a class="header-action boton-carrito" routerLink="/cesta" aria-label="Ver mi cesta de la compra">
               <span class="icono-carrito">
                 <span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span>

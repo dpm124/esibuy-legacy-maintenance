@@ -120,7 +120,8 @@
     gap: var(--space-5);
   }
 }
-.boton-carrito {
+.boton-carrito,
+.boton-alertas {
   position: relative;
 
   display: inline-flex;
@@ -146,7 +147,8 @@
   }
 }
 
-.icono-carrito {
+.icono-carrito,
+.icono-alertas {
   position: relative;
 
   display: inline-flex;
@@ -159,7 +161,8 @@
   }
 }
 
-.cesta-contador {
+.cesta-contador,
+.alertas-contador {
   position: absolute;
   top: -7px;
   right: -9px;
