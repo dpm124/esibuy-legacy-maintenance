@@ -134,6 +134,25 @@ public class PerfilService {
     }
 
     /**
+     * Qué: Elimina una categoría específica de las favoritas del cliente autenticado (HDU 48.3).
+     * Para qué: Permitir desmarcar o quitar una categoría favorita individualmente.
+     * Cómo: Busca la ficha del cliente, elimina la categoría del conjunto y persiste en MongoDB.
+     */
+    public Set<String> eliminarCategoriaFavorita(String idUsuario, String categoria) {
+        Cliente cliente = buscarCliente(idUsuario);
+        Set<String> favoritas = cliente.getCategoriasFavoritas();
+        if (favoritas == null || favoritas.isEmpty() || categoria == null) {
+            return Collections.emptySet();
+        }
+
+        Set<String> actualizadas = new HashSet<>(favoritas);
+        actualizadas.removeIf(cat -> cat.equalsIgnoreCase(categoria.trim()));
+        cliente.setCategoriasFavoritas(actualizadas);
+        clienteRepository.save(cliente);
+        return actualizadas;
+    }
+
+    /**
      * Qué: Actualiza las categorías favoritas del cliente autenticado (HDU 48.1).
      * Para qué: Permitir configurar avisos personalizados de productos afines a sus gustos.
      * Cómo: Valida que cada categoría exista en la plataforma (por ID o por nombre),

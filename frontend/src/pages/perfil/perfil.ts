@@ -401,6 +401,18 @@ export class Perfil implements OnInit {
   }
 
   /**
+   * Qué: Quita una categoría de las favoritas activas y la devuelve a disponibles (HDU 48.3).
+   * Para qué: Permitir desmarcar o quitar favoritas interactivamente con animación fluida.
+   */
+  protected quitarDeFavoritas(nombre: string): void {
+    this.mensajeExitoCategorias.set('');
+    this.errorCategorias.set('');
+    const seleccionadas = new Set(this.categoriasFavoritasSeleccionadas());
+    seleccionadas.delete(nombre);
+    this.categoriasFavoritasSeleccionadas.set(seleccionadas);
+  }
+
+  /**
    * Qué: Envía al backend las categorías favoritas seleccionadas (HDU 48.1).
    * Para qué: Persistir la selección del cliente y mostrar avisos amigables de éxito o error.
    */

@@ -49,6 +49,15 @@ export class PerfilService {
   }
 
   /**
+   * Qué: Elimina una categoría específica de las favoritas del cliente autenticado (HDU 48.3).
+   * Para qué: Quitar una categoría favorita individualmente de forma inmediata.
+   * Cómo: DELETE a /api/perfil/categorias-favoritas/{categoria}.
+   */
+  eliminarCategoriaFavorita(categoria: string): Observable<string[]> {
+    return this.http.delete<string[]>(`${URL_PERFIL}/categorias-favoritas/${encodeURIComponent(categoria)}`);
+  }
+
+  /**
    * Qué: Actualiza las categorías favoritas del cliente autenticado (HDU 48.1).
    * Para qué: Conectar el selector múltiple de la vista de cuenta con el backend.
    * Cómo: PUT a /api/perfil/categorias-favoritas con { categoriasFavoritas }.

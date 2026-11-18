@@ -277,6 +277,30 @@ describe('Perfil (HU-03 y HU-35)', () => {
     expect(elemento.querySelector('.contador-seleccion')?.textContent).toContain('2 favoritas activas');
   });
 
+  it('permite quitar una categoría favorita al hacer clic sobre ella y la devuelve a disponibles (HDU 48.3)', () => {
+    const panelDisponibles = elemento.querySelector('.panel-disponibles') as HTMLElement;
+    const panelFavoritas = elemento.querySelector('.panel-favoritas') as HTMLElement;
+
+    const chipFavorita = panelFavoritas.querySelector('.chip-favorita') as HTMLButtonElement;
+    expect(chipFavorita.textContent).toContain('Tecnología');
+
+    // Quitar de favoritas
+    chipFavorita.click();
+    fixture.detectChanges();
+
+    // Ya no está en favoritas
+    const chipsFavoritasDespues = panelFavoritas.querySelectorAll('.chip-favorita');
+    expect(chipsFavoritasDespues.length).toBe(0);
+
+    // Ahora está en disponibles
+    const chipsDisponiblesDespues = panelDisponibles.querySelectorAll('.chip-disponible');
+    expect(chipsDisponiblesDespues.length).toBe(3);
+    expect(panelDisponibles.textContent).toContain('Tecnología');
+
+    // El contador de activas ya no se muestra al estar vacío
+    expect(elemento.querySelector('.contador-seleccion')).toBeNull();
+  });
+
   it('guarda las categorías favoritas y muestra aviso amigable de confirmación (HDU 48.3)', () => {
     const panelDisponibles = elemento.querySelector('.panel-disponibles') as HTMLElement;
     const chipHogar = panelDisponibles.querySelector('.chip-disponible') as HTMLButtonElement;
