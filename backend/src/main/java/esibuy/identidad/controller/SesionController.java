@@ -47,8 +47,11 @@ public class SesionController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String autorizacion) {
         return extraerToken(autorizacion)
                 .flatMap(sesionService::buscarSesionVigente)
-                .<ResponseEntity<Object>>map(sesion ->
-                        ResponseEntity.ok(new SesionActiva(sesion.getUsuarioId(), sesion.getFechaExpiracion())))
+                                .<ResponseEntity<Object>>map(sesion ->
+                        ResponseEntity.ok(new SesionActiva(
+                                sesion.getUsuarioId(),
+                                sesion.getFechaExpiracion(),
+                                sesionService.buscarRol(sesion.getUsuarioId()))))
                 .orElseGet(SesionController::sesionTerminada);
     }
 
