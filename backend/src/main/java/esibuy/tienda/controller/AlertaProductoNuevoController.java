@@ -1,0 +1,54 @@
+package esibuy.tienda.controller;
+
+import java.security.Principal;
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import esibuy.tienda.dto.AlertaProductoNuevoDto;
+import esibuy.tienda.service.AlertaProductoNuevoService;
+
+/**
+ * Alertas de producto nuevo del cliente (HDU 292).
+ * GET /api/alertas lista las alertas del cliente que ha iniciado sesión y PUT /api/alertas/{id}/leida marca una
+ * como leída. El cliente se identifica por su sesión y solo los usuarios con rol CLIENTE pueden usarlas.
+ */
+@RestController
+@RequestMapping("/api/alertas")
+@PreAuthorize("hasRole('CLIENTE')")
+public class AlertaProductoNuevoController {
+
+    private final AlertaProductoNuevoService alertaService;
+
+    public AlertaProductoNuevoController(AlertaProductoNuevoService alertaService) {
+        this.alertaService = alertaService;
+    }
+
+    /**
+     * Qué: Devuelve las alertas del cliente autenticado.
+     * Para qué: Que vea las novedades de sus categorías favoritas.
+     * Cómo: Toma el id del usuario de la sesión y delega en el servicio.
+     */
+    @GetMapping
+    public List<AlertaProductoNuevoDto> listar(Principal cliente) {
+        return alertaService.listarAlertas(cliente.getName());
+    }
+
+    /**
+     * Qué: Marca una alerta como leída.
+     * Para qué: Que deje de contar como pendiente.
+     * Cómo: Delega en el servicio con el id de la sesión y responde 204 sin contenido.
+     */
+    @PutMapping("/{id}/leida")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void marcarLeida(@PathVariable String id, Principal cliente) {
+        alertaService.marcarLeida(cliente.getName(), id);
+    }
+}

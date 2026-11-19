@@ -128,7 +128,11 @@ public class ConfiguracionSeguridad {
                 .requestMatchers(HttpMethod.POST, "/api/autenticacion-mfa/finalizar").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/autenticacion-mfa/tercer-factor/reintentar-envio").permitAll()
 
+                // Listas de favoritos del cliente.
                 .requestMatchers("/api/listas/**").hasRole(ROLE_CLIENTE)
+
+                // Alertas de producto nuevo en categorías favoritas (PBI 292).
+                .requestMatchers("/api/alertas", "/api/alertas/**").hasRole(ROLE_CLIENTE)
 
                 // Direcciones, métodos de pago, cesta y pedidos del cliente.
                 .requestMatchers(

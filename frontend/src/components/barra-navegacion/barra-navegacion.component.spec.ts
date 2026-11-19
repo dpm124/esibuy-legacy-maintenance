@@ -19,6 +19,8 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, Routes, provideRouter } from '@angular/router';
 import { SesionService, URL_CERRAR_SESION } from '../../services/identidad/sesion.service';
+import { AlertaService, URL_ALERTAS } from '../../services/tienda/alerta.service';
+import { AlertaProductoNuevo } from '../../types/alerta';
 import { BarraNavegacionComponent } from './barra-navegacion.component';
 
 // Angular exige que cada ruta tenga un componente (si no, NG04014): para la prueba basta una página vacía
@@ -199,5 +201,111 @@ describe('BarraNavegacionComponent (HU-07)', () => {
     pulsar('.cerrar-aviso');
 
     expect(elemento.querySelector('.aviso-cierre')).toBeNull();
+  });
+});
+
+describe('BarraNavegacionComponent: campana de alertas (HDU 292)', () => {
+  let fixture: ComponentFixture<BarraNavegacionComponent>;
+  let elemento: HTMLElement;
+  let http: HttpTestingController;
+
+  const ALERTAS: AlertaProductoNuevo[] = [
+    { id: 'a1', productoId: 'p1', nombreProducto: 'Auriculares', categoria: 'Audio', fecha: '2026-11-18T12:00:00Z', leida: false },
+    { id: 'a2', productoId: 'p2', nombreProducto: 'Teclado', categoria: 'Informática', fecha: '2026-11-17T12:00:00Z', leida: false },
+    { id: 'a3', productoId: 'p3', nombreProducto: 'Ratón', categoria: 'Informática', fecha: '2026-11-16T12:00:00Z', leida: true },
+  ];
+
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [BarraNavegacionComponent],
+      providers: [
+        provideRouter([...RUTAS_PRUEBA, { path: 'perfil/alertas', component: PaginaVacia, title: 'Mis alertas | ESIBuy' }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  function iniciarSesion(rol: 'CLIENTE' | 'ADMIN'): void {
+    TestBed.inject(SesionService).guardarSesion({ email: 'u@esibuy.es', nombre: 'Laura', rol, token: 'token' });
+  }
+
+  async function crear(ruta: string): Promise<void> {
+    await TestBed.inject(Router).navigateByUrl(ruta);
+    fixture = TestBed.createComponent(BarraNavegacionComponent);
+    elemento = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  it('un cliente tiene la campana, que lleva a "Mis alertas", y al iniciar la cabecera pide sus alertas', async () => {
+    iniciarSesion('CLIENTE');
+    await crear('/catalogo');
+
+    const peticion = http.expectOne(URL_ALERTAS);
+    expect(peticion.request.method).toBe('GET');
+    peticion.flush([]);
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.boton-alertas')?.getAttribute('href')).toBe('/perfil/alertas');
+  });
+
+  it('la campana enseña cuántas alertas están sin leer y lo dice también en su etiqueta', async () => {
+    iniciarSesion('CLIENTE');
+    await crear('/catalogo');
+
+    http.expectOne(URL_ALERTAS).flush(ALERTAS);
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.alertas-contador')?.textContent?.trim()).toBe('2');
+    expect(elemento.querySelector('.boton-alertas')?.getAttribute('aria-label')).toBe('Ver mis alertas, 2 sin leer');
+  });
+
+  it('sin alertas pendientes la campana no lleva número', async () => {
+    iniciarSesion('CLIENTE');
+    await crear('/catalogo');
+
+    http.expectOne(URL_ALERTAS).flush([ALERTAS[2]]);
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.alertas-contador')).toBeNull();
+    expect(elemento.querySelector('.boton-alertas')?.getAttribute('aria-label')).toBe('Ver mis alertas');
+  });
+
+  it('al navegar vuelve a pedir las alertas para avisar de los productos nuevos sin recargar', async () => {
+    iniciarSesion('CLIENTE');
+    await crear('/catalogo');
+    http.expectOne(URL_ALERTAS).flush([]);
+    fixture.detectChanges();
+    expect(elemento.querySelector('.alertas-contador')).toBeNull();
+
+    await TestBed.inject(Router).navigateByUrl('/perfil/alertas');
+    http.expectOne(URL_ALERTAS).flush(ALERTAS);
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.alertas-contador')?.textContent?.trim()).toBe('2');
+  });
+
+  it('un administrador no tiene campana ni pide alertas', async () => {
+    iniciarSesion('ADMIN');
+    await crear('/panel-admin');
+
+    expect(elemento.querySelector('.boton-alertas')).toBeNull();
+    http.expectNone(URL_ALERTAS);
+  });
+
+  it('al cerrar la sesión se olvidan las alertas del cliente', async () => {
+    iniciarSesion('CLIENTE');
+    await crear('/catalogo');
+    http.expectOne(URL_ALERTAS).flush(ALERTAS);
+    fixture.detectChanges();
+    expect(elemento.querySelector('.alertas-contador')).not.toBeNull();
+
+    TestBed.inject(SesionService).cerrarSesion();
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.boton-alertas')).toBeNull();
+    expect(TestBed.inject(AlertaService).alertas()).toEqual([]);
   });
 });

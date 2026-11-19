@@ -15,6 +15,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { URL_DIRECCIONES } from '../../services/identidad/direccion.service';
 import { URL_METODOS_PAGO } from '../../services/identidad/metodo-pago.service';
 import { SesionService, URL_SESION_ACTUAL } from '../../services/identidad/sesion.service';
+import { URL_ALERTAS } from '../../services/tienda/alerta.service';
 import { RolUsuario } from '../../types/usuario';
 import { RUTAS_CLIENTE } from './cliente.routes';
 
@@ -115,10 +116,37 @@ describe('Rutas del cliente (HU-04 y HU-10)', () => {
     expect(TestBed.inject(Router).url).toBe('/iniciar-sesion');
     TestBed.inject(HttpTestingController).expectNone(URL_METODOS_PAGO);
   });
+
+  // ---- HDU 292: "Mis alertas" ----
+
+  it('HDU 292: un cliente entra en "Mis alertas" y la página pide sus alertas', async () => {
+    iniciarSesion('CLIENTE');
+    const harness = await abrirRuta('/perfil/alertas', 'CLIENTE');
+
+    expect(TestBed.inject(Router).url).toBe('/perfil/alertas');
+    TestBed.inject(HttpTestingController).expectOne(URL_ALERTAS).flush([]);
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Mis alertas');
+  });
+
+  it('HDU 292: un vendedor no puede entrar en "Mis alertas": vuelve al inicio', async () => {
+    iniciarSesion('VENDEDOR');
+    await abrirRuta('/perfil/alertas', 'VENDEDOR');
+
+    expect(TestBed.inject(Router).url).toBe('/');
+    TestBed.inject(HttpTestingController).expectNone(URL_ALERTAS);
+  });
+
+  it('HDU 292: sin sesión tampoco se puede entrar en "Mis alertas"', async () => {
+    await abrirRuta('/perfil/alertas');
+
+    expect(TestBed.inject(Router).url).toBe('/iniciar-sesion');
+    TestBed.inject(HttpTestingController).expectNone(URL_ALERTAS);
+  });
 });
 
 describe('Rutas del cliente: ubicación en la cabecera', () => {
-  it('las dos páginas cuelgan de "Mi perfil" ("Inicio / Mi perfil / Mis direcciones")', () => {
+  it('todas las páginas cuelgan de "Mi perfil" ("Inicio / Mi perfil / Mis direcciones")', () => {
     for (const ruta of RUTAS_CLIENTE) {
       expect(ruta.data?.['padre']).toEqual({ menu: 'Mi perfil', ruta: '/perfil' });
     }

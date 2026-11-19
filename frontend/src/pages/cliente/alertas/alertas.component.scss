@@ -1,0 +1,189 @@
+/*
+ * Estilos de "Mis alertas" (HDU 292). Solo afectan a esta página: Angular los encapsula en el componente.
+ * Los colores y espacios salen de las variables comunes del equipo (styles/styles.scss), como piden las reglas visuales.
+ */
+
+/* ---- Enlace "Volver a mi perfil", encima del título (mismo estilo que en "Mis direcciones") ---- */
+.enlace-volver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-primary-dark);
+    text-decoration: underline;
+  }
+}
+
+/* ---- Aviso de error con su botón ✕ a la derecha ---- */
+.aviso-cerrable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Botón ✕ del aviso: 40 x 40 px como mínimo para poder pulsarlo bien en el móvil */
+.cerrar-aviso {
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ---- Lista de alertas: una tarjeta debajo de otra ---- */
+.lista-alertas {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cada tarjeta: icono, datos y botón "Marcar como leída" en una fila (en el móvil el botón pasa debajo) */
+.tarjeta-alerta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+/* Alerta sin leer: borde y fondo de la marca, además de la insignia "Nueva" (el color no es lo único que la distingue) */
+.alerta-pendiente {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+/* Huecos grises mientras llegan las alertas (parpadean suavemente) */
+.tarjeta-cargando {
+  min-height: 84px;
+  border-color: var(--color-surface-muted);
+  background: var(--color-surface-muted);
+  animation: parpadeo 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes parpadeo {
+  to {
+    opacity: 0.5;
+  }
+}
+
+/* Si el usuario ha pedido al sistema menos animaciones, no parpadean */
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta-cargando {
+    animation: none;
+  }
+}
+
+.icono-alerta {
+  color: var(--color-primary);
+}
+
+/* Datos de la alerta. overflow-wrap parte los nombres de producto muy largos en vez de salirse */
+.datos-alerta {
+  display: grid;
+  flex: 1 1 240px;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.titulo-alerta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Insignia "Nueva" de las alertas sin leer */
+.insignia-nueva {
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+/* Nombre del producto: es el enlace a su detalle */
+.enlace-producto {
+  color: var(--color-primary);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-primary-dark);
+    text-decoration: underline;
+  }
+}
+
+.fecha-alerta {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---- Botón "Marcar como leída" de cada alerta pendiente ---- */
+.accion-alerta {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+}
+
+/* ---- Estados de error y de lista vacía: bloque centrado con icono, título y texto ---- */
+.estado-pagina {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-12) var(--space-6);
+  text-align: center;
+
+  .aviso {
+    margin: 0;
+  }
+}
+
+.icono-estado {
+  color: var(--color-primary);
+  font-size: 2.5rem;
+}
+
+/* ---- Móvil (hasta 639 px): tarjetas con menos relleno y botón a lo ancho ---- */
+@media (max-width: 639px) {
+  .tarjeta-alerta {
+    padding: var(--space-4);
+  }
+
+  .accion-alerta {
+    width: 100%;
+    justify-content: center;
+  }
+}
