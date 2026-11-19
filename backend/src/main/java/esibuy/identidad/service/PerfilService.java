@@ -24,12 +24,14 @@ public class PerfilService {
     private final UsuarioRepository usuarioRepository;
     private final ClienteRepository clienteRepository;
     private final CategoriaRepository categoriaRepository;
+    private final ClienteService clienteService;
 
     public PerfilService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
-            CategoriaRepository categoriaRepository) {
+            CategoriaRepository categoriaRepository, ClienteService clienteService) {
         this.usuarioRepository = usuarioRepository;
         this.clienteRepository = clienteRepository;
         this.categoriaRepository = categoriaRepository;
+        this.clienteService = clienteService;
     }
 
     /**
@@ -45,15 +47,10 @@ public class PerfilService {
     }
 
     /**
-     * Qué: Guarda los cambios que el cliente hace en su perfil y devuelve el perfil
-     * actualizado.
-     * Para qué: Que el cliente mantenga al día sus datos y cambie entre Normal y
-     * Premium (HU-35).
-     * Cómo: Actualiza DNI, teléfono, fecha de nacimiento y tipo en su ficha, y
-     * nombre y apellidos con
-     * un update parcial del usuario; el email no se toca. El catálogo lee el tipo
-     * en cada
-     * petición, así que el cambio se aplica solo.
+     * Qué: Guarda los cambios que el cliente hace en su perfil y devuelve el perfil actualizado.
+     * Para qué: Que el cliente mantenga al día sus datos personales (HU-35).
+     * Cómo: Actualiza DNI, teléfono y fecha de nacimiento en su ficha, validando que no se intente
+     * un cambio no autorizado a cuenta Premium (HDU 329 / Tarea 330).
      */
     public PerfilClienteDto modificarPerfil(String idUsuario, ModificarPerfilPeticion peticion) {
         Usuario usuario = buscarUsuario(idUsuario);
@@ -62,9 +59,11 @@ public class PerfilService {
         cliente.setDni(peticion.dni().trim().toUpperCase(Locale.ROOT));
         cliente.setTelefono(peticion.telefono());
         cliente.setFechaNacimiento(peticion.fechaNacimiento());
-        // El catálogo lee el tipo en cada petición, así que el cambio se aplica desde
-        // la siguiente consulta
-        cliente.setTipoCliente(peticion.tipoCliente());
+
+        if (peticion.tipoCliente() != null) {
+            clienteService.validarActualizacionTipoCliente(cliente, peticion.tipoCliente());
+            cliente.setTipoCliente(peticion.tipoCliente());
+        }
         clienteRepository.save(cliente);
 
         usuario.setNombre(peticion.nombre().trim());
@@ -72,6 +71,17 @@ public class PerfilService {
         usuarioRepository.actualizarDatosBasicos(
                 idUsuario, usuario.getNombre(), usuario.getApellidos(), usuario.getEmail());
 
+        return aPerfil(usuario, cliente);
+    }
+
+    /**
+     * Qué: Procesa el alta oficial en la suscripción Premium (HDU 329 / Tarea 330).
+     * Para qué: Permitir al cliente autenticado pasar a Premium mediante el flujo oficial.
+     * Cómo: Invoca el alta oficial en ClienteService y devuelve el perfil actualizado.
+     */
+    public PerfilClienteDto suscribirPremium(String idUsuario) {
+        Usuario usuario = buscarUsuario(idUsuario);
+        Cliente cliente = clienteService.darDeAltaPremium(idUsuario);
         return aPerfil(usuario, cliente);
     }
 

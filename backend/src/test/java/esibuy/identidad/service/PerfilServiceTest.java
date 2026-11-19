@@ -2,6 +2,7 @@ package esibuy.identidad.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -15,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import esibuy.exception.RecursoNoEncontradoException;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
@@ -35,6 +38,7 @@ class PerfilServiceTest {
     private UsuarioRepository usuarioRepository;
     private ClienteRepository clienteRepository;
     private CategoriaRepository categoriaRepository;
+    private ClienteService clienteService;
     private PerfilService servicio;
 
     @BeforeEach
@@ -42,7 +46,8 @@ class PerfilServiceTest {
         usuarioRepository = mock(UsuarioRepository.class);
         clienteRepository = mock(ClienteRepository.class);
         categoriaRepository = mock(CategoriaRepository.class);
-        servicio = new PerfilService(usuarioRepository, clienteRepository, categoriaRepository);
+        clienteService = new ClienteService(clienteRepository);
+        servicio = new PerfilService(usuarioRepository, clienteRepository, categoriaRepository, clienteService);
         when(usuarioRepository.findById(ID)).thenReturn(Optional.of(
                 new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
                         EstadoUsuario.ACTIVO, Instant.parse("2026-01-01T00:00:00Z"))));
@@ -79,21 +84,82 @@ class PerfilServiceTest {
     }
 
     @Test
-    @DisplayName("Modificar el perfil guarda ficha y nombre sin tocar el email")
+    @DisplayName("Modificar el perfil guarda ficha y nombre sin tocar el email conservando cliente Normal")
     void modificarPerfil_guardaFichaYNombre() {
         when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(cliente()));
         ModificarPerfilPeticion peticion = new ModificarPerfilPeticion(" Laura María ", "García López", "87654321x",
-                "600111222", LocalDate.of(1995, 3, 2), TipoCliente.PREMIUM);
+                "600111222", LocalDate.of(1995, 3, 2), TipoCliente.NORMAL);
 
         PerfilClienteDto perfil = servicio.modificarPerfil(ID, peticion);
 
         ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
         verify(clienteRepository).save(captor.capture());
-        assertThat(captor.getValue().getTipoCliente()).isEqualTo(TipoCliente.PREMIUM);
+        assertThat(captor.getValue().getTipoCliente()).isEqualTo(TipoCliente.NORMAL);
         assertThat(captor.getValue().getDni()).isEqualTo("87654321X");
         verify(usuarioRepository).actualizarDatosBasicos(ID, "Laura María", "García López", "laura@esibuy.com");
         assertThat(perfil.nombre()).isEqualTo("Laura María");
+        assertThat(perfil.tipoCliente()).isEqualTo(TipoCliente.NORMAL);
+    }
+
+    @Test
+    @DisplayName("HDU 329 / Tarea 330: Intento de escalada de cliente Normal a Premium desde edición de perfil lanza 403 Forbidden")
+    void modificarPerfil_intentoEscaladaPremium_lanza403Forbidden() {
+        Cliente clienteNormal = cliente();
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(clienteNormal));
+        ModificarPerfilPeticion peticion = new ModificarPerfilPeticion("Laura María", "García López", "87654321X",
+                "600111222", LocalDate.of(1995, 3, 2), TipoCliente.PREMIUM);
+
+        assertThatThrownBy(() -> servicio.modificarPerfil(ID, peticion))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> {
+                    ResponseStatusException rse = (ResponseStatusException) ex;
+                    assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                    assertThat(rse.getReason()).contains("No está autorizado");
+                });
+
+        assertThat(clienteNormal.getTipoCliente()).isEqualTo(TipoCliente.NORMAL);
+    }
+
+    @Test
+    @DisplayName("HDU 329 / Tarea 330: Modificar perfil con tipoCliente nulo preserva el estado del cliente")
+    void modificarPerfil_tipoClienteNulo_preservaEstado() {
+        Cliente clienteNormal = cliente();
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(clienteNormal));
+        ModificarPerfilPeticion peticion = new ModificarPerfilPeticion("Laura María", "García López", "87654321X",
+                "600111222", LocalDate.of(1995, 3, 2), null);
+
+        PerfilClienteDto perfil = servicio.modificarPerfil(ID, peticion);
+
+        assertThat(perfil.tipoCliente()).isEqualTo(TipoCliente.NORMAL);
+        assertThat(clienteNormal.getTipoCliente()).isEqualTo(TipoCliente.NORMAL);
+    }
+
+    @Test
+    @DisplayName("HDU 329 / Tarea 330: Cliente ya Premium puede modificar sus datos manteniendo estado Premium")
+    void modificarPerfil_clienteYaPremium_mantienePremium() {
+        Cliente clientePremium = cliente();
+        clientePremium.setTipoCliente(TipoCliente.PREMIUM);
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(clientePremium));
+        ModificarPerfilPeticion peticion = new ModificarPerfilPeticion("Laura María", "García López", "87654321X",
+                "600111222", LocalDate.of(1995, 3, 2), TipoCliente.PREMIUM);
+
+        PerfilClienteDto perfil = servicio.modificarPerfil(ID, peticion);
+
         assertThat(perfil.tipoCliente()).isEqualTo(TipoCliente.PREMIUM);
+    }
+
+    @Test
+    @DisplayName("HDU 329 / Tarea 330: Alta oficial suscribe a Premium con éxito")
+    void suscribirPremium_altaOficial_actualizaAPremium() {
+        Cliente clienteNormal = cliente();
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(clienteNormal));
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PerfilClienteDto perfil = servicio.suscribirPremium(ID);
+
+        assertThat(perfil.tipoCliente()).isEqualTo(TipoCliente.PREMIUM);
+        assertThat(clienteNormal.getTipoCliente()).isEqualTo(TipoCliente.PREMIUM);
+        verify(clienteRepository).save(clienteNormal);
     }
 
     @Test
