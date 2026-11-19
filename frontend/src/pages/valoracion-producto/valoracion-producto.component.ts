@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ValoracionService } from '../../services/tienda/valoracion.service';
 import { ValoracionProducto } from '../../types/valoracion';
 import { DialogoConfirmacionComponent } from '../../components/dialogo-confirmacion/dialogo-confirmacion.component';
@@ -22,6 +22,7 @@ export class ValoracionProductoComponent {
   private readonly valoracionService = inject(ValoracionService);
 
   readonly idProducto = input.required<string>();
+  readonly valoracionActualizada = output<'publicada' | 'ya-valorada'>();
 
   protected readonly cargando = signal(true);
   protected readonly mensajeError = signal<string | null>(null);
@@ -81,6 +82,7 @@ export class ValoracionProductoComponent {
         this.confirmando.set(false);
         this.publicada.set(true);
         this.consultar();
+        this.valoracionActualizada.emit('publicada');
       },
       error: (error: HttpErrorResponse) => {
         this.enviando.set(false);
@@ -99,6 +101,9 @@ export class ValoracionProductoComponent {
       next: (datos) => {
         this.datos.set(datos);
         this.cargando.set(false);
+        if (datos.miPuntuacion !== null && !this.publicada()) {
+          this.valoracionActualizada.emit('ya-valorada');
+        }
       },
       error: (error: HttpErrorResponse) => {
         this.mensajeError.set(this.obtenerMensajeCarga(error));

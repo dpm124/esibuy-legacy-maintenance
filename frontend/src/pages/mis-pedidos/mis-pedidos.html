@@ -125,7 +125,17 @@
 
                   <ul class="pedido-lineas">
                     @for (linea of pedido.lineas; track linea.productoId) {
-                      <li>{{ linea.cantidad }} × {{ linea.nombre }}</li>
+                      <li class="pedido-linea">
+                        <span>{{ linea.cantidad }} × {{ linea.nombre }}</span>
+                        @if (pedido.estado === 'FINALIZADO' && linea.yaValorado === false) {
+                          <button
+                            type="button"
+                            class="secondary-button boton-valorar"
+                            (click)="pedirValoracion(linea.productoId, linea.nombre, linea.imagen)">
+                            Valorar producto
+                          </button>
+                        }
+                      </li>
                     }
                   </ul>
 
@@ -200,4 +210,29 @@
       {{ cancelando() ? 'Cancelando...' : 'Sí, cancelar pedido' }}
     </button>
   </div>
+</dialog>
+
+<dialog
+  #dialogoValoracion
+  class="dialogo dialogo-valoracion"
+  aria-modal="true"
+  aria-labelledby="titulo-dialogo-valoracion"
+  (close)="productoPorValorar.set(null)">
+  @if (productoPorValorar(); as producto) {
+    <div class="dialogo-valoracion-cabecera">
+      <div class="dialogo-valoracion-producto">
+        @if (producto.imagen) {
+          <img class="dialogo-valoracion-imagen" [src]="urlImagen(producto.imagen)" [alt]="producto.nombre" />
+        } @else {
+          <span class="dialogo-valoracion-sin-imagen" aria-hidden="true">Sin foto</span>
+        }
+        <h2 id="titulo-dialogo-valoracion">Valorar {{ producto.nombre }}</h2>
+      </div>
+      <button type="button" class="secondary-button" (click)="cerrarValoracion()">Cerrar</button>
+    </div>
+    <app-valoracion-producto
+      [idProducto]="producto.productoId"
+      (valoracionActualizada)="marcarComoValorado(producto.productoId, $event)"
+    />
+  }
 </dialog>
