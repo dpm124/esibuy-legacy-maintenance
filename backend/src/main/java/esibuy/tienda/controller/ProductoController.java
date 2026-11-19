@@ -16,6 +16,9 @@ package esibuy.tienda.controller;
 import java.security.Principal;
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,14 +57,16 @@ public class ProductoController {
     }
 
     /**
-     * Qué: Devuelve el catálogo visible para el cliente autenticado.
-     * Para qué: Permitir explorar los productos accesibles desde la tienda.
-     * Cómo: Obtiene el identificador de la sesión y delega el filtrado al servicio.
+     * Qué: Devuelve el catálogo paginado visible para el cliente autenticado.
+     * Para qué: Permitir explorar los productos accesibles desde la tienda sin cargar toda la colección en memoria.
+     * Cómo: Obtiene el identificador de la sesión y la paginación solicitada y delega en el servicio.
      */
     @GetMapping("/catalogo")
     @PreAuthorize("hasRole('CLIENTE')")
-    public List<ProductoCatalogoDto> obtenerCatalogo(Principal cliente) {
-        return productoService.obtenerCatalogo(cliente.getName());
+    public Page<ProductoCatalogoDto> obtenerCatalogo(
+            @PageableDefault(size = ProductoService.TAMANO_PAGINA_DEFECTO) Pageable pageable,
+            Principal cliente) {
+        return productoService.obtenerCatalogo(cliente.getName(), pageable);
     }
 
     /**

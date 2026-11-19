@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import esibuy.tienda.dto.ProductoCatalogoDto;
 import esibuy.tienda.dto.ProductoCrearDto;
 import esibuy.tienda.dto.ProductoModificarDto;
 import esibuy.tienda.dto.ProductoRespuestaDto;
@@ -21,6 +22,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
@@ -273,6 +277,24 @@ class ProductoControllerTest {
                 eq(vendedorId),
                 eq(productoId),
                 any(MultipartFile.class));
+    }
+
+    @Test
+    @DisplayName("GET /api/productos/catalogo devuelve página de productos con totalElements y totalPages")
+    void obtenerCatalogo_devuelvePaginaConMetadatos() throws Exception {
+        ProductoCatalogoDto producto = new ProductoCatalogoDto(
+                new ObjectId().toHexString(), "Teclado", new java.math.BigDecimal("29.99"), null);
+        when(productoService.obtenerCatalogo(eq("cliente-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(java.util.List.of(producto), PageRequest.of(0, 12), 24));
+
+        mockMvc.perform(get("/api/productos/catalogo")
+                        .param("page", "0")
+                        .param("size", "12")
+                        .principal(() -> "cliente-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].nombre").value("Teclado"))
+                .andExpect(jsonPath("$.totalElements").value(24))
+                .andExpect(jsonPath("$.totalPages").value(2));
     }
 
 }

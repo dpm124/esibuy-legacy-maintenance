@@ -3,7 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CestaService } from '../../services/tienda/cesta.service';
-import { FiltrosCatalogo, ProductoCatalogo, ProductoService } from '../../services/tienda/producto';
+import {
+  FiltrosCatalogo,
+  ProductoCatalogo,
+  ProductoService,
+  TAMANO_PAGINA_CATALOGO,
+} from '../../services/tienda/producto';
 import { SesionService } from '../../services/identidad/sesion.service';
 import { URL_BACKEND } from '../../services/comunes/api.config';
 import { mensajeErrorCesta } from '../../utils/error-cesta';
@@ -57,6 +62,39 @@ export class Catalogo implements OnInit {
   protected readonly disponibilidad = signal<'HOLGADO' | 'POCO' | ''>('');
   /** Si está activo el filtro «solo mis favoritos». */
   protected readonly soloFavoritos = signal(false);
+
+  // --- Estado de paginación del catálogo ---
+  protected readonly tamanoPagina = TAMANO_PAGINA_CATALOGO;
+  protected readonly paginaActual = signal(0);
+  protected readonly totalElementos = signal(0);
+  protected readonly totalPaginas = signal(0);
+
+  /**
+   * Ventana compacta de páginas visibles para el paginador (evita pintar cientos de botones
+   * con catálogos grandes). Incluye siempre la primera, la última y la vecindad de la página actual.
+   */
+  protected readonly paginasVisibles = computed<(number | 'ellipsis')[]>(() => {
+    const total = this.totalPaginas();
+    const actual = this.paginaActual();
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, indice) => indice);
+    }
+
+    const indices = new Set<number>([0, total - 1]);
+    for (let i = Math.max(0, actual - 1); i <= Math.min(total - 1, actual + 1); i++) {
+      indices.add(i);
+    }
+
+    const ordenados = Array.from(indices).sort((a, b) => a - b);
+    const resultado: (number | 'ellipsis')[] = [];
+    for (let i = 0; i < ordenados.length; i++) {
+      if (i > 0 && ordenados[i] - ordenados[i - 1] > 1) {
+        resultado.push('ellipsis');
+      }
+      resultado.push(ordenados[i]);
+    }
+    return resultado;
+  });
 
   /**
    * Número de la última búsqueda lanzada. Al filtrar dinámicamente (una búsqueda por cada letra o cambio),
@@ -271,42 +309,71 @@ export class Catalogo implements OnInit {
   }
 
   /**
-   * Qué: relanza la búsqueda al cambiar un filtro, sin el indicador de carga a pantalla completa.
+   * Qué: relanza la búsqueda al cambiar o limpiar un filtro, volviendo siempre a la primera página (page = 0).
    * Para qué: filtrado dinámico fluido (HU-16); la rejilla actual se mantiene hasta que llegan los nuevos
-   *     resultados, para no parpadear en cada letra o cambio.
-   * Cómo: reutiliza ejecutarBusqueda() sin tocar «cargando».
+   *     resultados, y se evita pedir páginas obsoletas tras cambiar criterios.
+   * Cómo: reinicia paginaActual a 0 y reutiliza ejecutarBusqueda() sin tocar «cargando».
    */
   private filtrarDinamico(): void {
+    this.paginaActual.set(0);
     this.ejecutarBusqueda();
   }
 
   /**
-   * Qué: lanza la búsqueda con los filtros actuales y vuelca los resultados (HU-16).
-   * Para qué: motor común de la carga inicial y del filtrado dinámico; muestra solo los productos que
-   *     cumplen los criterios y, sin filtros, el catálogo completo. Una lista vacía es una respuesta válida.
+   * Qué: navega a una página concreta del catálogo manteniendo los filtros activos.
+   * Para qué: permitir recorrer el catálogo paginado sin perder los criterios aplicados.
+   * Cómo: valida el rango, actualiza paginaActual, lanza la consulta y desplaza la vista arriba.
+   */
+  protected irAPagina(pagina: number): void {
+    if (pagina < 0 || pagina >= this.totalPaginas() || pagina === this.paginaActual()) {
+      return;
+    }
+    this.paginaActual.set(pagina);
+    this.ejecutarBusqueda();
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.scrollTo === 'function' &&
+      !navigator.userAgent.includes('jsdom')
+    ) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  /**
+   * Qué: lanza la búsqueda paginada con los filtros actuales y vuelca los resultados (HU-16).
+   * Para qué: motor común de la carga inicial, el filtrado dinámico y la paginación; consume la
+   *     respuesta paginada (content, totalElements, totalPages) del backend.
    * Cómo: numera cada búsqueda y, al responder, solo aplica el resultado si sigue siendo la más reciente,
    *     así una respuesta lenta anterior no pisa a una posterior cuando se teclea rápido.
    */
   private ejecutarBusqueda(): void {
     this.mensajeError.set(null);
     const idBusqueda = ++this.contadorBusqueda;
+    const paginaSolicitada = this.paginaActual();
 
-    this.productoService.buscarEnCatalogo(this.construirFiltros()).subscribe({
-      next: (productos) => {
-        if (idBusqueda !== this.contadorBusqueda) {
-          return;
-        }
-        this.productos.set(productos);
-        this.cargando.set(false);
-      },
-      error: (error: HttpErrorResponse) => {
-        if (idBusqueda !== this.contadorBusqueda) {
-          return;
-        }
-        this.mensajeError.set(this.obtenerMensajeError(error));
-        this.cargando.set(false);
-      },
-    });
+    this.productoService
+      .buscarEnCatalogo(this.construirFiltros(), paginaSolicitada, this.tamanoPagina)
+      .subscribe({
+        next: (respuesta) => {
+          if (idBusqueda !== this.contadorBusqueda) {
+            return;
+          }
+          this.productos.set(respuesta.content ?? []);
+          this.totalElementos.set(respuesta.totalElements ?? 0);
+          this.totalPaginas.set(respuesta.totalPages ?? 0);
+          this.paginaActual.set(respuesta.number ?? paginaSolicitada);
+          this.cargando.set(false);
+        },
+        error: (error: HttpErrorResponse) => {
+          if (idBusqueda !== this.contadorBusqueda) {
+            return;
+          }
+          this.totalElementos.set(0);
+          this.totalPaginas.set(0);
+          this.mensajeError.set(this.obtenerMensajeError(error));
+          this.cargando.set(false);
+        },
+      });
   }
 
   /**

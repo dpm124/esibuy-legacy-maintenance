@@ -19,9 +19,18 @@ package esibuy.tienda.service;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.bson.types.ObjectId;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -54,9 +63,16 @@ import org.slf4j.LoggerFactory;
 @Service
 public class ProductoService {
 
+    public static final int TAMANO_PAGINA_DEFECTO = 12;
+    public static final int TAMANO_PAGINA_MAXIMO = 100;
+
     private static final double DESCUENTO_MAXIMO = 100.0;
     private static final String MENSAJE_DESCUENTO_EXCESIVO = "La suma del descuento estándar y el Premium no puede superar el 100 %";
     private static final String PRODUCTO_NO_ENCONTRADO = "No se encontró el producto";
+    private static final String CAMPO_DISPONIBLE = "disponible";
+    private static final String CAMPO_STOCK = "stock";
+    private static final String CAMPO_ID = "_id";
+    private static final Set<String> CAMPOS_ORDEN_PERMITIDOS = Set.of("nombre", "precio", "fechaCreacion", CAMPO_ID);
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ProductoService.class);
 
@@ -67,6 +83,7 @@ public class ProductoService {
     private final ImagenProductoService imagenProductoService;
 
     private final ValoracionResumenRepository valoracionResumenRepository;
+    private final MongoTemplate mongoTemplate;
 
     private final AlertaProductoNuevoService alertaProductoNuevoService;
     
@@ -77,40 +94,113 @@ public class ProductoService {
             ImagenProductoService imagenProductoService,
             ValoracionResumenRepository valoracionResumenRepository,
             AlertaProductoNuevoService alertaProductoNuevoService) {
+            MongoTemplate mongoTemplate) {
         this.productoRepository = productoRepository;
         this.clienteRepository = clienteRepository;
         this.categoriaRepository = categoriaRepository;
         this.imagenProductoService = imagenProductoService;
         this.valoracionResumenRepository = valoracionResumenRepository;
         this.alertaProductoNuevoService = alertaProductoNuevoService;
+        this.mongoTemplate = mongoTemplate;
     }
 
     /**
-     * Qué: Obtiene los productos que forman el catálogo de un cliente.
-     * Para qué: Mostrar los productos disponibles y señalar los que requieren
-     * Premium.
-     * Cómo: Busca el perfil, devuelve productos activos con stock, marca los
-     * exclusivos para clientes normales
-     * y añade la media y el número de valoraciones con una única consulta para
-     * todos los productos.
+     * Qué: Obtiene una página de productos visibles del catálogo de un cliente directamente desde MongoDB.
+     * Para qué: Evitar cargar todo el catálogo en memoria RAM y aplicar paginación real (count, skip y limit)
+     *     respetando la regla de negocio base (disponible == true y stock > 0).
+     * Cómo: Valida el perfil del cliente, normaliza la paginación, ejecuta count() y find() con skip/limit
+     *     mediante MongoTemplate y resuelve categorías y valoraciones únicamente para los productos de la página.
      */
-    public List<ProductoCatalogoDto> obtenerCatalogo(String idCliente) {
+    public Page<ProductoCatalogoDto> obtenerCatalogo(String idCliente, Pageable pageable) {
         Cliente cliente = clienteRepository.findByUsuarioId(idCliente)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No se encontró el perfil del cliente"));
 
-        List<Producto> productos = productoRepository.findByDisponibleTrueAndStockGreaterThan(0);
+        Pageable paginacion = normalizarPaginacion(pageable);
+        Criteria criterioBase = Criteria.where(CAMPO_DISPONIBLE).is(true).and(CAMPO_STOCK).gt(0);
 
-        Map<String, String> nombresCategoria = categoriaRepository.findAll().stream()
-                .collect(Collectors.toMap(Categoria::getId, Categoria::getNombre));
+        long total = mongoTemplate.count(new Query(criterioBase), Producto.class);
+        if (total == 0) {
+            return new PageImpl<>(List.of(), paginacion, 0);
+        }
 
+        Query consultaPagina = new Query(criterioBase)
+                .with(paginacion.getSort())
+                .skip(paginacion.getOffset())
+                .limit(paginacion.getPageSize());
+
+        List<Producto> productos = mongoTemplate.find(consultaPagina, Producto.class);
+        if (productos.isEmpty()) {
+            return new PageImpl<>(List.of(), paginacion, total);
+        }
+
+        Map<String, String> nombresCategoria = cargarNombresCategorias(productos);
         Map<ObjectId, ResumenValoracionDto> valoraciones = valoracionResumenRepository
                 .resumenDeProductos(productos.stream().map(Producto::getId).toList());
+        boolean esPremium = cliente.getTipoCliente() == TipoCliente.PREMIUM;
 
-        return productos.stream()
+        List<ProductoCatalogoDto> contenido = productos.stream()
                 .map(producto -> convertirEnCatalogo(producto, nombresCategoria,
-                        producto.isSoloPremium() && cliente.getTipoCliente() != TipoCliente.PREMIUM,
+                        producto.isSoloPremium() && !esPremium,
                         valoraciones.get(producto.getId())))
                 .toList();
+
+        return new PageImpl<>(contenido, paginacion, total);
+    }
+
+    /**
+     * Qué: Devuelve la primera página del catálogo con el tamaño por defecto.
+     * Para qué: Mantener compatibilidad con pruebas heredadas sin descargar el catálogo completo en memoria.
+     * Cómo: Delega en la consulta paginada en MongoDB.
+     */
+    public List<ProductoCatalogoDto> obtenerCatalogo(String idCliente) {
+        return obtenerCatalogo(idCliente, PageRequest.of(0, TAMANO_PAGINA_DEFECTO)).getContent();
+    }
+
+    /**
+     * Qué: Normaliza el objeto Pageable recibido acotando el tamaño y aplicando un orden determinista seguro.
+     * Para qué: Proteger la memoria frente a peticiones de tamaño excesivo y evitar ordenaciones por campos internos
+     *     (como el stock exacto).
+     */
+    public static Pageable normalizarPaginacion(Pageable pageable) {
+        Sort ordenPorDefecto = Sort.by(Sort.Direction.ASC, CAMPO_ID);
+        if (pageable == null || pageable.isUnpaged()) {
+            return PageRequest.of(0, TAMANO_PAGINA_DEFECTO, ordenPorDefecto);
+        }
+
+        int pagina = Math.max(0, pageable.getPageNumber());
+        int tamano = Math.clamp(pageable.getPageSize(), 1, TAMANO_PAGINA_MAXIMO);
+        Sort orden = filtrarOrdenPermitido(pageable.getSort(), ordenPorDefecto);
+        return PageRequest.of(pagina, tamano, orden);
+    }
+
+    private static Sort filtrarOrdenPermitido(Sort sort, Sort ordenPorDefecto) {
+        if (sort == null || sort.isUnsorted()) {
+            return ordenPorDefecto;
+        }
+        List<Sort.Order> ordenesSeguras = sort.stream()
+                .filter(orden -> CAMPOS_ORDEN_PERMITIDOS.contains(orden.getProperty()))
+                .toList();
+        if (ordenesSeguras.isEmpty()) {
+            return ordenPorDefecto;
+        }
+        boolean incluyeId = ordenesSeguras.stream().anyMatch(orden -> CAMPO_ID.equals(orden.getProperty()));
+        Sort resultado = Sort.by(ordenesSeguras);
+        return incluyeId ? resultado : resultado.and(ordenPorDefecto);
+    }
+
+    private Map<String, String> cargarNombresCategorias(List<Producto> productos) {
+        List<String> idsCategoria = productos.stream()
+                .map(Producto::getCategorias)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .map(ObjectId::toHexString)
+                .distinct()
+                .toList();
+        if (idsCategoria.isEmpty()) {
+            return Map.of();
+        }
+        return categoriaRepository.findAllById(idsCategoria).stream()
+                .collect(Collectors.toMap(Categoria::getId, Categoria::getNombre));
     }
 
     /**
@@ -124,7 +214,8 @@ public class ProductoService {
     private ProductoCatalogoDto convertirEnCatalogo(
             Producto producto, Map<String, String> nombresCategoria, boolean requierePremium,
             ResumenValoracionDto valoraciones) {
-        List<String> categorias = producto.getCategorias().stream()
+        List<ObjectId> idsCategorias = producto.getCategorias() == null ? List.of() : producto.getCategorias();
+        List<String> categorias = idsCategorias.stream()
                 .map(ObjectId::toHexString)
                 .map(nombresCategoria::get)
                 .filter(Objects::nonNull)

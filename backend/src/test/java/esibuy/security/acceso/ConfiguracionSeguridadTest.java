@@ -22,6 +22,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -149,13 +153,18 @@ class ConfiguracionSeguridadTest {
      */
     @Test
     void unClienteConSesionVigentePuedeConsultarElCatalogo() throws Exception {
-        when(productoService.obtenerCatalogo("cliente-1")).thenReturn(List.of(
-                new ProductoCatalogoDto("producto-1", "Auriculares", null, "/imagenes/auriculares.jpg")));
+        when(productoService.obtenerCatalogo(
+                org.mockito.ArgumentMatchers.eq("cliente-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(
+                        new ProductoCatalogoDto("producto-1", "Auriculares", null, "/imagenes/auriculares.jpg")),
+                        PageRequest.of(0, 12), 1));
 
         mockMvc.perform(get(URL_CATALOGO).header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_CLIENTE)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].nombre").value("Auriculares"))
-                .andExpect(jsonPath("$[0].stock").doesNotExist());
+                .andExpect(jsonPath("$.content[0].nombre").value("Auriculares"))
+                .andExpect(jsonPath("$.content[0].stock").doesNotExist())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
     }
 
     /**
@@ -310,13 +319,16 @@ class ConfiguracionSeguridadTest {
         void unClientePuedeBuscarEnElCatalogo() throws Exception {
         when(busquedaCatalogoService.buscar(
                 org.mockito.ArgumentMatchers.eq("cliente-1"),
-                any(FiltroCatalogoDto.class)))
-                .thenReturn(List.of());
+                any(FiltroCatalogoDto.class),
+                any(Pageable.class)))
+                .thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/productos/catalogo/buscar")
                         .header(HttpHeaders.AUTHORIZATION,
                                 bearer(TOKEN_CLIENTE)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.totalElements").value(0));
         }
 
         @Test

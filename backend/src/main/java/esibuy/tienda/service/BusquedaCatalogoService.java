@@ -2,274 +2,425 @@ package esibuy.tienda.service;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import java.util.function.Predicate;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.bson.types.ObjectId;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.ArithmeticOperators;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
+import esibuy.exception.RecursoNoEncontradoException;
+import esibuy.identidad.model.Cliente;
+import esibuy.identidad.model.TipoCliente;
+import esibuy.identidad.repository.ClienteRepository;
 import esibuy.tienda.dto.FiltroCatalogoDto;
 import esibuy.tienda.dto.ProductoCatalogoDto;
 import esibuy.tienda.dto.ResumenValoracionDto;
+import esibuy.tienda.mapper.ProductoMapper;
+import esibuy.tienda.model.Categoria;
 import esibuy.tienda.model.ListaProductos;
+import esibuy.tienda.model.Producto;
+import esibuy.tienda.repository.CategoriaRepository;
 import esibuy.tienda.repository.ListaProductosRepository;
 import esibuy.tienda.repository.ValoracionResumenRepository;
 
 /**
- * HU-16: busca y filtra el catálogo de un cliente.
+ * HU-16: busca y filtra el catálogo de un cliente aplicando todos los criterios y la paginación
+ * directamente en MongoDB mediante {@link MongoTemplate}.
  *
- * Qué: a partir del catálogo que ya ve el cliente, devuelve solo los productos
- * que cumplen los criterios
- * elegidos (nombre, categoría, precio, valoración, disponibilidad y favoritos),
- * pudiéndose combinar.
- * Para qué: que el cliente encuentre lo que busca sin salir del catálogo
- * (condiciones de satisfacción de la HU-16).
- * Cómo: NO vuelve a decidir qué productos puede ver el cliente: reutiliza
- * {@link ProductoService#obtenerCatalogo}
- * (que ya aplica el acceso de la HU-15: activos, con stock y el marcado de los
- * exclusivos Premium) y, sobre esa
- * lista, va descartando los que no cumplen cada filtro activo. Así hay una
- * única fuente de verdad del acceso y
- * esta clase solo añade el filtrado.
+ * Elimina la descarga completa del catálogo en memoria RAM y el antipatrón N+1 en el filtro por
+ * valoración mínima:
+ * - Sin filtro de valoración mínima: ejecuta count() + find() con skip/limit en MongoDB y obtiene
+ *   las valoraciones únicamente para los productos de la página actual en una sola agregación.
+ * - Con filtro de valoración mínima: resuelve en una única tubería de agregación ($match, $lookup,
+ *   $unwind, $group, $match y $facet con $count / $skip / $limit) el filtrado por estrellas y la
+ *   paginación en MongoDB.
  */
 @Service
 public class BusquedaCatalogoService {
 
-    private final ProductoService productoService;
-    private final ValoracionResumenRepository valoracionResumenRepository;
-    private final ListaProductosRepository listaProductosRepository;
+    private static final String COLECCION_PRODUCTOS = "productos";
+    private static final String COLECCION_VALORACIONES = "valoraciones";
+    private static final String CAMPO_ID = "_id";
+    private static final String CAMPO_DISPONIBLE = "disponible";
+    private static final String CAMPO_STOCK = "stock";
+    private static final String CAMPO_NOMBRE = "nombre";
+    private static final String CAMPO_CATEGORIAS = "categorias";
+    private static final String CAMPO_PRECIO = "precio";
+    private static final String CAMPO_PRODUCTO_ID = "productoId";
+    private static final String CAMPO_PUNTUACION = "puntuacion";
+    private static final String CAMPO_VALORACIONES = "valoracionesProducto";
+    private static final String CAMPO_PRODUCTO = "producto";
+    private static final String CAMPO_MEDIA_VALORACION = "mediaValoracion";
+    private static final String CAMPO_METADATOS = "metadatos";
+    private static final String CAMPO_DATOS = "datos";
+    private static final String CAMPO_TOTAL = "total";
+    private static final int UMBRAL_POCO_STOCK = 5;
+    private static final int DECIMALES_MEDIA = 1;
 
-    /**
-     * Qué: recibe las piezas que necesita para filtrar.
-     * Para qué: Spring las inyecta al crear el servicio (inyección de
-     * dependencias).
-     * Cómo: guarda el servicio de catálogo (acceso y datos base), el de medias de
-     * valoración (filtro por estrellas)
-     * y el repositorio de listas (para saber cuáles son los favoritos del cliente).
-     *
-     * @param productoService             catálogo accesible del cliente (reutiliza
-     *                                    el acceso de la HU-15)
-     * @param valoracionResumenRepository medias de valoración por producto (HU-19)
-     * @param listaProductosRepository    listas del cliente, para la lista de
-     *                                    favoritos (HU-30)
-     */
+    private final MongoTemplate mongoTemplate;
+    private final ClienteRepository clienteRepository;
+    private final CategoriaRepository categoriaRepository;
+    private final ListaProductosRepository listaProductosRepository;
+    private final ValoracionResumenRepository valoracionResumenRepository;
+
     public BusquedaCatalogoService(
-            ProductoService productoService,
-            ValoracionResumenRepository valoracionResumenRepository,
-            ListaProductosRepository listaProductosRepository) {
-        this.productoService = productoService;
-        this.valoracionResumenRepository = valoracionResumenRepository;
+            MongoTemplate mongoTemplate,
+            ClienteRepository clienteRepository,
+            CategoriaRepository categoriaRepository,
+            ListaProductosRepository listaProductosRepository,
+            ValoracionResumenRepository valoracionResumenRepository) {
+        this.mongoTemplate = mongoTemplate;
+        this.clienteRepository = clienteRepository;
+        this.categoriaRepository = categoriaRepository;
         this.listaProductosRepository = listaProductosRepository;
+        this.valoracionResumenRepository = valoracionResumenRepository;
     }
 
     /**
-     * Qué: devuelve los productos del catálogo del cliente que cumplen todos los
-     * filtros activos.
-     * Para qué: resolver la búsqueda y el filtrado de la HU-16 en una sola llamada.
-     * Cómo: parte del catálogo accesible (ProductoService) y aplica los filtros de
-     * más barato a más caro: primero
-     * los que miran un campo que ya está en memoria (nombre, categoría, precio,
-     * disponibilidad) y, solo sobre
-     * los que han sobrevivido, los que necesitan ir a la base de datos (favoritos
-     * una vez, valoración por
-     * producto). Si no se pasa ningún filtro, devuelve el catálogo completo. La
-     * lista puede quedar vacía, y es
-     * una respuesta válida: el frontend mostrará su mensaje informativo.
+     * Qué: devuelve una página de productos del catálogo del cliente que cumplen todos los filtros activos.
+     * Para qué: resolver búsqueda, filtrado (incluidas estrellas) y paginación en MongoDB sin cargar toda
+     *     la colección en RAM.
      *
      * @param idCliente id del usuario (cliente) de la sesión
-     * @param filtro    criterios elegidos; los campos a null (o soloFavoritos a
-     *                  false) no se aplican
-     * @return los productos que cumplen los criterios, en el mismo orden que el
-     *         catálogo
+     * @param filtro    criterios elegidos; los campos a null (o soloFavoritos a false) no se aplican
+     * @param pageable  página, tamaño y ordenación solicitados
+     * @return página con los productos resultantes y metadatos (totalElements, totalPages, etc.)
      */
-    public List<ProductoCatalogoDto> buscar(String idCliente, FiltroCatalogoDto filtro) {
-        List<ProductoCatalogoDto> catalogo = productoService.obtenerCatalogo(idCliente);
+    public Page<ProductoCatalogoDto> buscar(String idCliente, FiltroCatalogoDto filtro, Pageable pageable) {
+        Cliente cliente = clienteRepository.findByUsuarioId(idCliente)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No se encontró el perfil del cliente"));
 
-        Predicate<ProductoCatalogoDto> condiciones = porNombre(filtro.nombre())
-                .and(porCategoria(filtro.categoria()))
-                .and(porPrecioMinimo(filtro.precioMin()))
-                .and(porPrecioMaximo(filtro.precioMax()))
-                .and(porDisponibilidad(filtro.disponibilidad()))
-                .and(porFavoritos(idCliente, filtro.soloFavoritos()))
-                .and(porValoracionMinima(filtro.valoracionMin()));
+        Pageable paginacion = ProductoService.normalizarPaginacion(pageable);
+        FiltroCatalogoDto criterios = filtro == null
+                ? new FiltroCatalogoDto(null, null, null, null, null, null, false)
+                : filtro;
 
-        return catalogo.stream().filter(condiciones).toList();
-    }
-
-    /**
-     * Qué: filtro de búsqueda por nombre.
-     * Para qué: condición «el cliente puede buscar productos por su nombre».
-     * Cómo: compara sin distinguir mayúsculas ni acentos y acepta coincidencias
-     * parciales (texto contenido), para
-     * que «cafe» encuentre «Cafetera de Café». Si el texto es null o está en
-     * blanco, no filtra nada.
-     *
-     * @param nombre texto buscado
-     * @return condición que cumple cada producto cuyo nombre contiene el texto
-     */
-    private Predicate<ProductoCatalogoDto> porNombre(String nombre) {
-        if (estaEnBlanco(nombre)) {
-            return producto -> true;
+        Optional<Criteria> criterioBase = construirCriterioBase(idCliente, criterios);
+        if (criterioBase.isEmpty()) {
+            return new PageImpl<>(List.of(), paginacion, 0);
         }
-        String buscado = normalizar(nombre);
-        return producto -> normalizar(producto.nombre()).contains(buscado);
-    }
 
-    /**
-     * Qué: filtro por categoría.
-     * Para qué: parte de «filtrar los productos por categoría».
-     * Cómo: deja pasar los productos que tienen esa categoría entre las suyas
-     * (comparando sin mayúsculas ni
-     * acentos). Si no se indica categoría, no filtra.
-     *
-     * @param categoria nombre de la categoría elegida
-     * @return condición que cumple cada producto que pertenece a esa categoría
-     */
-    private Predicate<ProductoCatalogoDto> porCategoria(String categoria) {
-        if (estaEnBlanco(categoria)) {
-            return producto -> true;
+        boolean esPremium = cliente.getTipoCliente() == TipoCliente.PREMIUM;
+        Integer valoracionMin = criterios.valoracionMin();
+        if (valoracionMin != null && valoracionMin > 0) {
+            return buscarConValoracionMinima(criterioBase.get(), valoracionMin, esPremium, paginacion);
         }
-        String buscada = normalizar(categoria);
-        return producto -> producto.categorias().stream()
-                .anyMatch(nombre -> normalizar(nombre).equals(buscada));
+        return buscarSinFiltroValoracion(criterioBase.get(), esPremium, paginacion);
     }
 
-    /**
-     * Qué: filtro de precio mínimo (incluido).
-     * Para qué: parte de «filtrar los productos por precio».
-     * Cómo: deja pasar los productos cuyo precio es mayor o igual que el mínimo. Si
-     * no se indica, no filtra.
-     *
-     * @param precioMin precio mínimo
-     * @return condición que cumple cada producto con precio &gt;= precioMin
-     */
-    private Predicate<ProductoCatalogoDto> porPrecioMinimo(BigDecimal precioMin) {
-        if (precioMin == null) {
-            return producto -> true;
+    private Page<ProductoCatalogoDto> buscarSinFiltroValoracion(
+            Criteria criterio, boolean esPremium, Pageable paginacion) {
+        long total = mongoTemplate.count(new Query(criterio), Producto.class);
+        if (total == 0) {
+            return new PageImpl<>(List.of(), paginacion, 0);
         }
-        return producto -> producto.precio() != null && producto.precio().compareTo(precioMin) >= 0;
-    }
 
-    /**
-     * Qué: filtro de precio máximo (incluido).
-     * Para qué: parte de «filtrar los productos por precio».
-     * Cómo: deja pasar los productos cuyo precio es menor o igual que el máximo. Si
-     * no se indica, no filtra.
-     *
-     * @param precioMax precio máximo
-     * @return condición que cumple cada producto con precio &lt;= precioMax
-     */
-    private Predicate<ProductoCatalogoDto> porPrecioMaximo(BigDecimal precioMax) {
-        if (precioMax == null) {
-            return producto -> true;
+        Query consultaPagina = new Query(criterio)
+                .with(paginacion.getSort())
+                .skip(paginacion.getOffset())
+                .limit(paginacion.getPageSize());
+
+        List<Producto> productos = mongoTemplate.find(consultaPagina, Producto.class);
+        if (productos.isEmpty()) {
+            return new PageImpl<>(List.of(), paginacion, total);
         }
-        return producto -> producto.precio() != null && producto.precio().compareTo(precioMax) <= 0;
+
+        Map<String, String> nombresCategoria = cargarNombresCategorias(productos);
+        Map<ObjectId, ResumenValoracionDto> valoraciones = valoracionResumenRepository
+                .resumenDeProductos(productos.stream().map(Producto::getId).toList());
+
+        List<ProductoCatalogoDto> contenido = productos.stream()
+                .map(producto -> mapearACatalogo(producto, nombresCategoria, esPremium, valoraciones.get(producto.getId())))
+                .toList();
+
+        return new PageImpl<>(contenido, paginacion, total);
     }
 
     /**
-     * Qué: filtro por disponibilidad.
-     * Para qué: filtrar los productos por disponibilidad. En el catálogo todos
-     * los productos están disponibles
-     * (activos y con stock), así que el dato de disponibilidad que se le enseña al
-     * cliente es el aviso de poco
-     * stock; este filtro usa precisamente ese aviso.
-     * Cómo: "HOLGADO" deja solo los que NO tienen el aviso «¡Poco stock!»; "POCO"
-     * deja solo los que sí lo tienen;
-     * cualquier otro valor (incluido null) no filtra.
-     *
-     * @param disponibilidad "HOLGADO", "POCO" o null
-     * @return condición que cumple cada producto según su nivel de stock
+     * Resuelve el filtro por estrellas en una única tubería de agregación de MongoDB:
+     * $match (regla base + filtros) -> $lookup valoraciones -> $unwind -> $group (avg) ->
+     * $project (redondeo a 1 decimal) -> $match (media >= valoracionMin) -> $sort ->
+     * $facet (metadatos: $count, datos: $skip + $limit).
      */
-    private Predicate<ProductoCatalogoDto> porDisponibilidad(String disponibilidad) {
+    private Page<ProductoCatalogoDto> buscarConValoracionMinima(
+            Criteria criterio, int valoracionMin, boolean esPremium, Pageable paginacion) {
+        Aggregation agregacion = Aggregation.newAggregation(
+                Aggregation.match(criterio),
+                Aggregation.lookup(COLECCION_VALORACIONES, CAMPO_ID, CAMPO_PRODUCTO_ID, CAMPO_VALORACIONES),
+                Aggregation.unwind(CAMPO_VALORACIONES),
+                Aggregation.group(CAMPO_ID)
+                        .first(Aggregation.ROOT).as(CAMPO_PRODUCTO)
+                        .avg(CAMPO_VALORACIONES + "." + CAMPO_PUNTUACION).as(CAMPO_MEDIA_VALORACION),
+                Aggregation.project(CAMPO_ID, CAMPO_PRODUCTO)
+                        .and(ArithmeticOperators.Round.roundValueOf(CAMPO_MEDIA_VALORACION).place(DECIMALES_MEDIA))
+                        .as(CAMPO_MEDIA_VALORACION),
+                Aggregation.match(Criteria.where(CAMPO_MEDIA_VALORACION).gte((double) valoracionMin)),
+                Aggregation.sort(ordenParaAgregacion(paginacion.getSort())),
+                Aggregation.facet(Aggregation.count().as(CAMPO_TOTAL)).as(CAMPO_METADATOS)
+                        .and(Aggregation.skip(paginacion.getOffset()), Aggregation.limit(paginacion.getPageSize()))
+                        .as(CAMPO_DATOS));
+
+        ResultadoAgregacionCatalogo resultado = mongoTemplate
+                .aggregate(agregacion, COLECCION_PRODUCTOS, ResultadoAgregacionCatalogo.class)
+                .getUniqueMappedResult();
+
+        if (resultado == null) {
+            return new PageImpl<>(List.of(), paginacion, 0);
+        }
+
+        long total = resultado.obtenerTotal();
+        List<ProductoConValoracion> items = resultado.obtenerDatos();
+        if (total == 0 || items.isEmpty()) {
+            return new PageImpl<>(List.of(), paginacion, total);
+        }
+
+        List<Producto> productos = items.stream()
+                .map(ProductoConValoracion::getProducto)
+                .filter(Objects::nonNull)
+                .toList();
+        Map<String, String> nombresCategoria = cargarNombresCategorias(productos);
+
+        List<ProductoCatalogoDto> contenido = items.stream()
+                .filter(item -> item.getProducto() != null)
+                .map(item -> mapearACatalogo(
+                        item.getProducto(),
+                        nombresCategoria,
+                        esPremium,
+                        new ResumenValoracionDto(item.getMediaValoracion(), 0)))
+                .toList();
+
+        return new PageImpl<>(contenido, paginacion, total);
+    }
+
+    private Optional<Criteria> construirCriterioBase(String idCliente, FiltroCatalogoDto filtro) {
+        List<Criteria> criterios = new ArrayList<>();
+        criterios.add(Criteria.where(CAMPO_DISPONIBLE).is(true));
+        criterios.add(construirCriterioStock(filtro.disponibilidad()));
+
+        if (!estaEnBlanco(filtro.nombre())) {
+            criterios.add(Criteria.where(CAMPO_NOMBRE).regex(construirPatronSinAcentos(filtro.nombre()), "i"));
+        }
+
+        if (!estaEnBlanco(filtro.categoria())) {
+            List<ObjectId> idsCategoria = buscarIdsCategoriasPorNombre(filtro.categoria());
+            if (idsCategoria.isEmpty()) {
+                return Optional.empty();
+            }
+            criterios.add(Criteria.where(CAMPO_CATEGORIAS).in(idsCategoria));
+        }
+
+        if (rangoPrecioInvalido(filtro.precioMin(), filtro.precioMax())) {
+            return Optional.empty();
+        }
+        construirCriterioPrecio(filtro.precioMin(), filtro.precioMax()).ifPresent(criterios::add);
+
+        if (filtro.soloFavoritos()) {
+            List<ObjectId> idsFavoritos = obtenerIdsFavoritos(idCliente);
+            if (idsFavoritos.isEmpty()) {
+                return Optional.empty();
+            }
+            criterios.add(Criteria.where(CAMPO_ID).in(idsFavoritos));
+        }
+
+        return Optional.of(new Criteria().andOperator(criterios.toArray(Criteria[]::new)));
+    }
+
+    private static Criteria construirCriterioStock(String disponibilidad) {
         if (FiltroCatalogoDto.DISPONIBILIDAD_HOLGADO.equals(disponibilidad)) {
-            return producto -> !producto.pocoStock();
+            return Criteria.where(CAMPO_STOCK).gte(UMBRAL_POCO_STOCK);
         }
         if (FiltroCatalogoDto.DISPONIBILIDAD_POCO.equals(disponibilidad)) {
-            return ProductoCatalogoDto::pocoStock;
+            return Criteria.where(CAMPO_STOCK).gt(0).lt(UMBRAL_POCO_STOCK);
         }
-        return producto -> true;
+        return Criteria.where(CAMPO_STOCK).gt(0);
     }
 
-    /**
-     * Qué: filtro «solo mis favoritos».
-     * Para qué: condición «el cliente puede activar un filtro para mostrar
-     * únicamente sus productos favoritos».
-     * Cómo: si está activo, lee UNA sola vez la lista de favoritos del cliente y
-     * deja pasar solo los productos cuyo
-     * id esté en ella; si el cliente no tiene lista de favoritos, no pasa ninguno.
-     * Si no está activo, no filtra.
-     * La lectura se hace aquí (y no por producto) para no repetir la consulta en
-     * cada comparación.
-     *
-     * @param idCliente     id del usuario (cliente)
-     * @param soloFavoritos true si el filtro está activado
-     * @return condición que cumple cada producto favorito del cliente
-     */
-    private Predicate<ProductoCatalogoDto> porFavoritos(String idCliente, boolean soloFavoritos) {
-        if (!soloFavoritos) {
-            return producto -> true;
+    private static boolean rangoPrecioInvalido(BigDecimal precioMin, BigDecimal precioMax) {
+        return precioMin != null && precioMax != null && precioMin.compareTo(precioMax) > 0;
+    }
+
+    private static Optional<Criteria> construirCriterioPrecio(BigDecimal precioMin, BigDecimal precioMax) {
+        if (precioMin == null && precioMax == null) {
+            return Optional.empty();
         }
-        Set<String> idsFavoritos = listaProductosRepository
-                .findByUsuarioIdAndEsFavoritosTrue(idCliente)
+        Criteria criterio = Criteria.where(CAMPO_PRECIO);
+        if (precioMin != null) {
+            criterio = criterio.gte(precioMin.doubleValue());
+        }
+        if (precioMax != null) {
+            criterio = criterio.lte(precioMax.doubleValue());
+        }
+        return Optional.of(criterio);
+    }
+
+    private List<ObjectId> buscarIdsCategoriasPorNombre(String categoria) {
+        String buscada = normalizar(categoria);
+        return categoriaRepository.findAll().stream()
+                .filter(cat -> cat.getNombre() != null && normalizar(cat.getNombre()).equals(buscada))
+                .map(Categoria::getId)
+                .filter(ObjectId::isValid)
+                .map(ObjectId::new)
+                .toList();
+    }
+
+    private List<ObjectId> obtenerIdsFavoritos(String idCliente) {
+        return listaProductosRepository.findByUsuarioIdAndEsFavoritosTrue(idCliente)
                 .map(ListaProductos::getProductosId)
-                .map(Set::copyOf)
-                .orElseGet(Set::of);
-        return producto -> idsFavoritos.contains(producto.id());
+                .orElseGet(List::of)
+                .stream()
+                .filter(ObjectId::isValid)
+                .map(ObjectId::new)
+                .toList();
     }
 
-    /**
-     * Qué: filtro por valoración media mínima.
-     * Para qué: parte de «filtrar los productos por valoración».
-     * Cómo: deja pasar los productos cuya media de estrellas (HU-19) es mayor o
-     * igual que el mínimo pedido. Un
-     * producto sin valoraciones (media nula) no cumple ningún mínimo positivo, así
-     * que se descarta. Si no se
-     * pide valoración (null o 0), no filtra, y así se evita ir a la base de datos
-     * por cada producto.
-     *
-     * @param valoracionMin valoración media mínima en estrellas (1 a 5), o null/0
-     *                      para no filtrar
-     * @return condición que cumple cada producto suficientemente valorado
-     */
-    private Predicate<ProductoCatalogoDto> porValoracionMinima(Integer valoracionMin) {
-        if (valoracionMin == null || valoracionMin <= 0) {
-            return producto -> true;
+    private Map<String, String> cargarNombresCategorias(List<Producto> productos) {
+        List<String> idsCategoria = productos.stream()
+                .map(Producto::getCategorias)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .map(ObjectId::toHexString)
+                .distinct()
+                .toList();
+        if (idsCategoria.isEmpty()) {
+            return Map.of();
         }
-        return producto -> {
-            ResumenValoracionDto resumen = valoracionResumenRepository.resumenDeProducto(new ObjectId(producto.id()));
-            return resumen.media() != null && resumen.media() >= valoracionMin;
-        };
+        return categoriaRepository.findAllById(idsCategoria).stream()
+                .collect(Collectors.toMap(Categoria::getId, Categoria::getNombre));
     }
 
-    /**
-     * Qué: indica si un texto es nulo o solo espacios.
-     * Para qué: tratar igual «sin filtro» y «filtro vacío».
-     * Cómo: comprueba null y, si no, que al quitar espacios no quede nada.
-     *
-     * @param texto texto a comprobar
-     * @return true si no hay texto útil
-     */
+    private static ProductoCatalogoDto mapearACatalogo(
+            Producto producto, Map<String, String> nombresCategoria, boolean esPremium,
+            ResumenValoracionDto valoraciones) {
+        List<ObjectId> idsCategorias = producto.getCategorias() == null ? List.of() : producto.getCategorias();
+        List<String> categorias = idsCategorias.stream()
+                .map(ObjectId::toHexString)
+                .map(nombresCategoria::get)
+                .filter(Objects::nonNull)
+                .toList();
+        boolean requierePremium = producto.isSoloPremium() && !esPremium;
+        return ProductoMapper.aCatalogo(producto, categorias, requierePremium, valoraciones);
+    }
+
+    private static Sort ordenParaAgregacion(Sort sort) {
+        List<Sort.Order> ordenes = sort.stream()
+                .map(orden -> CAMPO_ID.equals(orden.getProperty())
+                        ? orden
+                        : new Sort.Order(orden.getDirection(), CAMPO_PRODUCTO + "." + orden.getProperty()))
+                .toList();
+        return ordenes.isEmpty() ? Sort.by(Sort.Direction.ASC, CAMPO_ID) : Sort.by(ordenes);
+    }
+
     private static boolean estaEnBlanco(String texto) {
         return texto == null || texto.isBlank();
     }
 
-    /**
-     * Qué: deja un texto en minúsculas y sin acentos.
-     * Para qué: comparar nombres y categorías sin que las mayúsculas o las tildes
-     * cambien el resultado.
-     * Cómo: descompone los acentos con Normalizer, borra las marcas diacríticas y
-     * pasa a minúsculas; recorta los
-     * espacios de los extremos. Usa Locale.ROOT para que el paso a minúsculas sea
-     * siempre igual.
-     *
-     * @param texto texto original
-     * @return el mismo texto en minúsculas, sin acentos y recortado
-     */
     private static String normalizar(String texto) {
         String sinAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "");
         return sinAcentos.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Construye una expresión regular segura (sin cuantificadores ni inyección regex) que permite
+     * coincidencias parciales sin distinguir tildes ni mayúsculas directamente en MongoDB.
+     */
+    static String construirPatronSinAcentos(String texto) {
+        String normalizado = normalizar(texto);
+        StringBuilder patron = new StringBuilder(normalizado.length() * 6);
+        for (int i = 0; i < normalizado.length(); i++) {
+            char caracter = normalizado.charAt(i);
+            patron.append(switch (caracter) {
+                case 'a' -> "[aáàäâãå]";
+                case 'e' -> "[eéèëê]";
+                case 'i' -> "[iíìïî]";
+                case 'o' -> "[oóòöôõ]";
+                case 'u' -> "[uúùüû]";
+                case 'n' -> "[nñ]";
+                case 'c' -> "[cç]";
+                default -> Pattern.quote(String.valueOf(caracter));
+            });
+        }
+        return patron.toString();
+    }
+
+    /** Contenedor de salida del $facet de MongoDB para paginación y conteo en una sola operación. */
+    static class ResultadoAgregacionCatalogo {
+        private List<ConteoAgregacion> metadatos;
+        private List<ProductoConValoracion> datos;
+
+        public List<ConteoAgregacion> getMetadatos() {
+            return metadatos;
+        }
+
+        public void setMetadatos(List<ConteoAgregacion> metadatos) {
+            this.metadatos = metadatos;
+        }
+
+        public List<ProductoConValoracion> getDatos() {
+            return datos;
+        }
+
+        public void setDatos(List<ProductoConValoracion> datos) {
+            this.datos = datos;
+        }
+
+        long obtenerTotal() {
+            if (metadatos == null || metadatos.isEmpty()) {
+                return 0;
+            }
+            return metadatos.get(0).getTotal();
+        }
+
+        List<ProductoConValoracion> obtenerDatos() {
+            return datos == null ? List.of() : datos;
+        }
+    }
+
+    static class ConteoAgregacion {
+        private long total;
+
+        public long getTotal() {
+            return total;
+        }
+
+        public void setTotal(long total) {
+            this.total = total;
+        }
+    }
+
+    static class ProductoConValoracion {
+        private Producto producto;
+        private Double mediaValoracion;
+
+        public Producto getProducto() {
+            return producto;
+        }
+
+        public void setProducto(Producto producto) {
+            this.producto = producto;
+        }
+
+        public Double getMediaValoracion() {
+            return mediaValoracion;
+        }
+
+        public void setMediaValoracion(Double mediaValoracion) {
+            this.mediaValoracion = mediaValoracion;
+        }
     }
 }

@@ -5,6 +5,7 @@ import org.springframework.web.multipart.MultipartFile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -17,6 +18,7 @@ import esibuy.tienda.dto.ProductoModificarDto;
 import esibuy.tienda.dto.ProductoCatalogoDto;
 import esibuy.tienda.dto.ProductoRespuestaDto;
 import esibuy.tienda.dto.ProductoResumenDto;
+import esibuy.tienda.dto.ResumenValoracionDto;
 import esibuy.identidad.model.Cliente;
 import esibuy.identidad.model.TipoCliente;
 import esibuy.identidad.repository.ClienteRepository;
@@ -30,6 +32,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.DisplayName;
@@ -39,6 +42,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -63,6 +72,8 @@ class ProductoServiceTest {
     @Mock
     private AlertaProductoNuevoService alertaProductoNuevoService;
     
+    private MongoTemplate mongoTemplate;
+
     @InjectMocks
     private ProductoService productoService;
 
@@ -148,48 +159,102 @@ class ProductoServiceTest {
      * Cómo: Simula un perfil NORMAL y verifica la consulta y la marca de acceso requerida.
      */
     @Test
-    @DisplayName("El catálogo normal muestra productos exclusivos y los marca como Premium")
+    @DisplayName("El catálogo normal pagina en MongoDB, muestra exclusivos marcados como Premium y devuelve metadatos")
     void obtenerCatalogo_clienteNormal_muestraExclusivosConAccesoPremiumRequerido() {
         String idCliente = new ObjectId().toHexString();
         Cliente cliente = new Cliente();
         cliente.setTipoCliente(TipoCliente.NORMAL);
         Producto producto = productoCatalogo("Producto exclusivo", true);
         when(clienteRepository.findByUsuarioId(idCliente)).thenReturn(Optional.of(cliente));
-        when(productoRepository.findByDisponibleTrueAndStockGreaterThan(0)).thenReturn(List.of(producto));
+        when(mongoTemplate.count(any(Query.class), eq(Producto.class))).thenReturn(25L);
+        when(mongoTemplate.find(any(Query.class), eq(Producto.class))).thenReturn(List.of(producto));
+        when(categoriaRepository.findAllById(any())).thenReturn(List.of());
+        when(valoracionResumenRepository.resumenDeProductos(List.of(producto.getId())))
+                .thenReturn(Map.of(producto.getId(), new ResumenValoracionDto(4.6, 5)));
 
-        List<ProductoCatalogoDto> resultado = productoService.obtenerCatalogo(idCliente);
+        Page<ProductoCatalogoDto> resultado = productoService.obtenerCatalogo(
+                idCliente, PageRequest.of(1, 12));
 
-        assertThat(resultado).containsExactly(new ProductoCatalogoDto(
+        assertThat(resultado.getContent()).containsExactly(new ProductoCatalogoDto(
                 producto.getId().toHexString(),
                 "Producto exclusivo",
                 producto.getPrecio(),
                 producto.getImagen(),
                 List.of(),
                 true,
-                true));
-        verify(productoRepository).findByDisponibleTrueAndStockGreaterThan(0);
+                true,
+                4.6));
+        assertThat(resultado.getTotalElements()).isEqualTo(25L);
+        assertThat(resultado.getTotalPages()).isEqualTo(3);
+        assertThat(resultado.getNumber()).isEqualTo(1);
+        assertThat(resultado.getSize()).isEqualTo(12);
+
+        ArgumentCaptor<Query> queryCaptor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(queryCaptor.capture(), eq(Producto.class));
+        assertThat(queryCaptor.getValue().getSkip()).isEqualTo(12L);
+        assertThat(queryCaptor.getValue().getLimit()).isEqualTo(12);
+        String jsonConsulta = queryCaptor.getValue().getQueryObject().toJson();
+        assertThat(jsonConsulta).contains("\"disponible\": true");
+        assertThat(jsonConsulta).contains("\"stock\"");
+        verifyNoInteractions(productoRepository);
     }
 
-    /**
-     * Qué: Comprueba que el cliente Premium usa la consulta completa de productos disponibles.
-     * Para qué: Permitirle acceder también a productos exclusivos.
-     * Cómo: Simula un perfil PREMIUM y verifica la consulta al repositorio.
-     */
     @Test
-    @DisplayName("El catálogo Premium incluye productos exclusivos")
+    @DisplayName("El catálogo Premium incluye productos exclusivos sin bloqueo y respeta la paginación")
     void obtenerCatalogo_clientePremium_solicitaTodosLosProductosDisponibles() {
         String idCliente = new ObjectId().toHexString();
         Cliente cliente = new Cliente();
         cliente.setTipoCliente(TipoCliente.PREMIUM);
         Producto producto = productoCatalogo("Producto exclusivo", true);
         when(clienteRepository.findByUsuarioId(idCliente)).thenReturn(Optional.of(cliente));
-        when(productoRepository.findByDisponibleTrueAndStockGreaterThan(0)).thenReturn(List.of(producto));
+        when(mongoTemplate.count(any(Query.class), eq(Producto.class))).thenReturn(1L);
+        when(mongoTemplate.find(any(Query.class), eq(Producto.class))).thenReturn(List.of(producto));
+        when(categoriaRepository.findAllById(any())).thenReturn(List.of());
+        when(valoracionResumenRepository.resumenDeProductos(List.of(producto.getId()))).thenReturn(Map.of());
 
         List<ProductoCatalogoDto> resultado = productoService.obtenerCatalogo(idCliente);
 
         assertThat(resultado).extracting(ProductoCatalogoDto::nombre).containsExactly("Producto exclusivo");
         assertThat(resultado).allSatisfy(elemento -> assertThat(elemento.requierePremium()).isFalse());
-        verify(productoRepository).findByDisponibleTrueAndStockGreaterThan(0);
+        verify(mongoTemplate).count(any(Query.class), eq(Producto.class));
+        verify(mongoTemplate).find(any(Query.class), eq(Producto.class));
+    }
+
+    @Test
+    @DisplayName("Si el conteo en MongoDB es 0, devuelve página vacía sin lanzar find ni consultas auxiliares")
+    void obtenerCatalogo_sinProductosDisponibles_devuelvePaginaVacia() {
+        String idCliente = new ObjectId().toHexString();
+        Cliente cliente = new Cliente();
+        cliente.setTipoCliente(TipoCliente.NORMAL);
+        when(clienteRepository.findByUsuarioId(idCliente)).thenReturn(Optional.of(cliente));
+        when(mongoTemplate.count(any(Query.class), eq(Producto.class))).thenReturn(0L);
+
+        Page<ProductoCatalogoDto> resultado = productoService.obtenerCatalogo(idCliente, PageRequest.of(0, 12));
+
+        assertThat(resultado.getContent()).isEmpty();
+        assertThat(resultado.getTotalElements()).isZero();
+        assertThat(resultado.getTotalPages()).isZero();
+        verify(mongoTemplate, never()).find(any(Query.class), eq(Producto.class));
+        verifyNoInteractions(categoriaRepository, valoracionResumenRepository);
+    }
+
+    @Test
+    @DisplayName("normalizarPaginacion acota tamaños excesivos y descarta campos de orden no permitidos")
+    void normalizarPaginacion_acotaTamanoYFiltraOrdenInseguro() {
+        Pageable excesiva = PageRequest.of(0, 5000, Sort.by("stock"));
+        Pageable normalizada = ProductoService.normalizarPaginacion(excesiva);
+
+        assertThat(normalizada.getPageSize()).isEqualTo(ProductoService.TAMANO_PAGINA_MAXIMO);
+        assertThat(normalizada.getSort().getOrderFor("stock")).isNull();
+        assertThat(normalizada.getSort().getOrderFor("_id")).isNotNull();
+
+        Pageable porDefecto = ProductoService.normalizarPaginacion(null);
+        assertThat(porDefecto.getPageNumber()).isZero();
+        assertThat(porDefecto.getPageSize()).isEqualTo(ProductoService.TAMANO_PAGINA_DEFECTO);
+
+        Pageable permitida = ProductoService.normalizarPaginacion(PageRequest.of(2, 20, Sort.by("precio")));
+        assertThat(permitida.getSort().getOrderFor("precio")).isNotNull();
+        assertThat(permitida.getSort().getOrderFor("_id")).isNotNull();
     }
 
     @Test

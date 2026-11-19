@@ -51,6 +51,18 @@ export interface ProductoCatalogo {
   mediaValoracion: number | null;
 }
 
+export interface PaginaRespuesta<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  first: boolean;
+  last: boolean;
+}
+
+export const TAMANO_PAGINA_CATALOGO = 12;
+
 export interface ProductoAdminResumen extends ProductoResumen {
   vendedorId: string;
   nombreVendedor: string;
@@ -117,22 +129,34 @@ export class ProductoService {
     return this.http.get<ProductoResumen[]>(this.URL_MIS_PRODUCTOS);
   }
 
-  obtenerCatalogo(): Observable<ProductoCatalogo[]> {
-    return this.http.get<ProductoCatalogo[]>(`${this.URL_PRODUCTOS}/catalogo`);
+  obtenerCatalogo(
+    page = 0,
+    size = TAMANO_PAGINA_CATALOGO,
+  ): Observable<PaginaRespuesta<ProductoCatalogo>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PaginaRespuesta<ProductoCatalogo>>(`${this.URL_PRODUCTOS}/catalogo`, {
+      params,
+    });
   }
 
   /**
-   * Qué: busca y filtra el catálogo del cliente (HU-16).
-   * Para qué: pedir al backend solo los productos que cumplen los criterios elegidos, pudiéndose combinar.
-   * Cómo: añade a la URL únicamente los filtros que tienen valor (los vacíos se omiten, así una búsqueda sin
-   *     criterios devuelve el catálogo completo) y llama a GET /api/productos/catalogo/buscar. El cliente se
-   *     identifica por el token de su sesión, que añade el interceptor de autenticación.
+   * Qué: busca y filtra el catálogo del cliente de forma paginada (HU-16).
+   * Para qué: pedir al backend solo la página solicitada de los productos que cumplen los criterios elegidos.
+   * Cómo: añade page, size y únicamente los filtros que tienen valor a la URL y llama a
+   *     GET /api/productos/catalogo/buscar. El cliente se identifica por el token de su sesión,
+   *     que añade el interceptor de autenticación.
    *
    * @param filtros criterios de búsqueda y filtrado
-   * @returns los productos que cumplen los criterios
+   * @param page número de página (base 0)
+   * @param size tamaño de página
+   * @returns página de productos que cumplen los criterios junto con sus metadatos
    */
-  buscarEnCatalogo(filtros: FiltrosCatalogo): Observable<ProductoCatalogo[]> {
-    let params = new HttpParams();
+  buscarEnCatalogo(
+    filtros: FiltrosCatalogo,
+    page = 0,
+    size = TAMANO_PAGINA_CATALOGO,
+  ): Observable<PaginaRespuesta<ProductoCatalogo>> {
+    let params = new HttpParams().set('page', page).set('size', size);
 
     if (filtros.nombre?.trim()) {
       params = params.set('nombre', filtros.nombre.trim());
@@ -156,7 +180,10 @@ export class ProductoService {
       params = params.set('soloFavoritos', true);
     }
 
-    return this.http.get<ProductoCatalogo[]>(`${this.URL_PRODUCTOS}/catalogo/buscar`, { params });
+    return this.http.get<PaginaRespuesta<ProductoCatalogo>>(
+      `${this.URL_PRODUCTOS}/catalogo/buscar`,
+      { params },
+    );
   }
 
   obtenerDetalleCatalogo(id: string): Observable<ProductoDetalle> {
