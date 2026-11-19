@@ -46,10 +46,18 @@
           <div class="perfil-premium-texto">
             <h3 id="titulo-premium">Hazte Premium</h3>
             <p>
-              Disfruta de productos exclusivos y descuentos especiales para clientes Premium.
-              Pulsa «Editar» y hazte Premium.
+              Disfruta de productos exclusivos y descuentos especiales para clientes Premium a través del alta oficial.
             </p>
           </div>
+          <button
+            type="button"
+            class="primary-button boton-alta-premium"
+            [disabled]="procesandoAltaPremium()"
+            (click)="abrirConfirmacionAltaPremium()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+            {{ procesandoAltaPremium() ? 'Tramitando…' : 'Suscribirme a Premium' }}
+          </button>
         </aside>
       }
 
@@ -156,10 +164,14 @@
 
         <div class="campo">
           <label for="perfil-tipo">Tipo de cliente</label>
-          <select id="perfil-tipo" formControlName="tipoCliente">
-            <option value="NORMAL">Normal</option>
-            <option value="PREMIUM">Premium</option>
-          </select>
+          <input
+            id="perfil-tipo"
+            type="text"
+            [value]="datos.tipoCliente === 'PREMIUM' ? 'Premium' : 'Normal'"
+            disabled
+            aria-describedby="ayuda-tipo"
+          />
+          <p id="ayuda-tipo" class="ayuda-campo">El tipo de cuenta no se puede modificar directamente desde el perfil.</p>
         </div>
 
         @if (datos.fechaRegistro) {
@@ -381,13 +393,14 @@
   }
 </section>
 
-@if (cambioTipoPendiente()) {
+@if (confirmandoAltaPremium()) {
   <app-dialogo-confirmacion
-    titulo="Cambiar el tipo de cliente"
-    [mensaje]="mensajeAvisoTipo()"
-    textoConfirmar="Sí, cambiar"
-    (confirmar)="confirmarCambioTipo()"
-    (cancelar)="cancelarCambioTipo()"
+    titulo="Alta en suscripción Premium"
+    mensaje="Al darte de alta como cliente Premium tendrás acceso a los productos exclusivos y a los descuentos Premium de la tienda. ¿Quieres continuar?"
+    textoConfirmar="Sí, suscribirme"
+    [ocupado]="procesandoAltaPremium()"
+    (confirmar)="confirmarAltaPremium()"
+    (cancelar)="cancelarAltaPremium()"
   />
 }
 

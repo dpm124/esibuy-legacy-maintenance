@@ -30,6 +30,15 @@ export class PerfilService {
   }
 
   /**
+   * Qué: Tramita el alta oficial en la suscripción Premium (HDU 329 / Tarea 331).
+   * Para qué: Permitir al cliente suscribirse mediante el flujo oficial de la tienda.
+   * Cómo: POST a /api/perfil/suscripcion.
+   */
+  solicitarAltaPremium(): Observable<PerfilCliente> {
+    return this.http.post<PerfilCliente>(`${URL_PERFIL}/suscripcion`, {});
+  }
+
+  /**
    * Qué: Da de baja la cuenta del cliente con sesión.
    * Para qué: Eliminar su cuenta y sus datos personales (HU-36).
    * Cómo: DELETE a /api/perfil; el backend responde 204 si la baja se completa y 409 si tiene pedidos en

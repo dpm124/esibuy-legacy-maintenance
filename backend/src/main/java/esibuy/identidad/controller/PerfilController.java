@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -59,6 +60,28 @@ public class PerfilController {
     public PerfilClienteDto modificarPerfil(@Valid @RequestBody ModificarPerfilPeticion peticion,
             Principal cliente) {
         return perfilService.modificarPerfil(cliente.getName(), peticion);
+    }
+
+    /**
+     * Qué: Endpoint PATCH /api/perfil: modifica parcialmente el perfil del cliente autenticado (HDU 329 / Tarea 330).
+     * Para qué: Blindar cualquier vía de edición de perfil contra escalada no autorizada a Premium.
+     */
+    @PatchMapping
+    @PreAuthorize("hasRole('CLIENTE')")
+    public PerfilClienteDto modificarPerfilPatch(@Valid @RequestBody ModificarPerfilPeticion peticion,
+            Principal cliente) {
+        return perfilService.modificarPerfil(cliente.getName(), peticion);
+    }
+
+    /**
+     * Qué: Endpoint POST /api/perfil/suscripcion: alta oficial en el servicio Premium (HDU 329 / Tarea 330).
+     * Para qué: Permitir al cliente activar su suscripción Premium a través del flujo oficial de la tienda.
+     * Cómo: Exige rol CLIENTE y delega en perfilService.suscribirPremium con el id de la sesión.
+     */
+    @PostMapping("/suscripcion")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public PerfilClienteDto suscribirPremium(Principal cliente) {
+        return perfilService.suscribirPremium(cliente.getName());
     }
 
     /**
