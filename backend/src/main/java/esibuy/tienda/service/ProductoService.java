@@ -93,7 +93,7 @@ public class ProductoService {
             CategoriaRepository categoriaRepository,
             ImagenProductoService imagenProductoService,
             ValoracionResumenRepository valoracionResumenRepository,
-            AlertaProductoNuevoService alertaProductoNuevoService) {
+            AlertaProductoNuevoService alertaProductoNuevoService,
             MongoTemplate mongoTemplate) {
         this.productoRepository = productoRepository;
         this.clienteRepository = clienteRepository;

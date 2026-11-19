@@ -71,7 +71,8 @@ class ProductoServiceTest {
 
     @Mock
     private AlertaProductoNuevoService alertaProductoNuevoService;
-    
+
+    @Mock
     private MongoTemplate mongoTemplate;
 
     @InjectMocks
