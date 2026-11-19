@@ -8,6 +8,7 @@ import { URL_API } from '../../services/comunes/api.config';
 import { NotificacionService } from '../../services/comunes/notificacion.service';
 import { PerfilService } from '../../services/identidad/perfil.service';
 import { SesionService } from '../../services/identidad/sesion.service';
+import { AlertaService } from '../../services/tienda/alerta.service';
 import { CategoriaService } from '../../services/tienda/categoria.service';
 import { CategoriaOpcion } from '../../types/categoria';
 import { DatosPerfil, PerfilCliente } from '../../types/perfil';
@@ -36,7 +37,11 @@ export class Perfil implements OnInit {
   private readonly sesionService = inject(SesionService);
   private readonly notificacionService = inject(NotificacionService);
   private readonly categoriaService = inject(CategoriaService);
+  private readonly alertaService = inject(AlertaService);
   private readonly router = inject(Router);
+
+  /** HDU 292: alertas de producto nuevo sin leer; es el número del acceso "Mis alertas". */
+  protected readonly alertasNoLeidas = this.alertaService.noLeidas;
 
   protected readonly perfil = signal<PerfilCliente | null>(null);
   protected readonly cargando = signal(true);

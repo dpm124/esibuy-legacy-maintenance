@@ -219,6 +219,21 @@
               <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
               Mis pedidos
             </a>
+            <!-- HDU 292: alertas de producto nuevo en las categorías favoritas; el número son las no leídas -->
+            <a
+              class="primary-button enlace-alertas"
+              [routerLink]="editando() ? null : '/perfil/alertas'"
+              [attr.aria-disabled]="editando() || null"
+              [attr.title]="editando() ? 'Guarda o cancela los cambios para salir del perfil' : null"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+              Mis alertas
+              @if (alertasNoLeidas() > 0) {
+                <span class="contador-alertas"
+                  >{{ alertasNoLeidas() }}<span class="visually-hidden"> sin leer</span></span
+                >
+              }
+            </a>
           </nav>
 
           <div class="perfil-botones">

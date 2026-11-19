@@ -1,0 +1,103 @@
+<!-- HDU 292 · Mis alertas. La lógica (qué se muestra y qué hace cada botón) está en alertas.component.ts -->
+
+<!-- Vuelta a "Mi perfil", desde donde se entra a esta página (la cabecera enseña también "Inicio / Mi perfil / …") -->
+<a class="enlace-volver" routerLink="/perfil">
+  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+  Volver a mi perfil
+</a>
+
+<!-- Cabecera de la página: título a la izquierda y contador a la derecha -->
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Mi perfil</p>
+    <h1>Mis alertas</h1>
+    <p class="page-description">
+      Te avisamos aquí cuando se publica un producto nuevo en alguna de tus categorías favoritas.
+    </p>
+  </div>
+  <!-- El contador solo aparece cuando ya hay alertas -->
+  @if (estado() === 'cargada' && alertas().length > 0) {
+    <span class="result-count">{{ textoContador() }}</span>
+  }
+</div>
+
+<!-- Aviso de error al marcar una alerta como leída. <output> hace que los lectores de pantalla lo lean al aparecer -->
+@if (aviso()) {
+  <output class="aviso aviso-error aviso-cerrable">
+    <span>{{ aviso() }}</span>
+    <button type="button" class="cerrar-aviso" aria-label="Ocultar aviso" (click)="ocultarAviso()">✕</button>
+  </output>
+}
+
+<!-- Lo que se ve depende del estado de la carga: cargando, error o ya cargada (con o sin alertas) -->
+@switch (estado()) {
+  @case ('cargando') {
+    <!-- Mientras llegan los datos: tres huecos grises (solo visuales) y un texto oculto para lectores de pantalla -->
+    <output class="visually-hidden">Cargando tus alertas…</output>
+    <ul class="lista-alertas" aria-hidden="true">
+      @for (hueco of [1, 2, 3]; track hueco) {
+        <li class="tarjeta-alerta tarjeta-cargando"></li>
+      }
+    </ul>
+  }
+  @case ('error') {
+    <!-- Error al cargar: mensaje y, salvo que sea falta de permisos, botón para volver a intentarlo -->
+    <section class="panel-section estado-pagina" aria-labelledby="titulo-error">
+      <span class="material-symbols-outlined icono-estado" aria-hidden="true">error</span>
+      <h2 id="titulo-error">No hemos podido mostrar tus alertas</h2>
+      <p class="aviso aviso-error" role="alert">{{ mensajeError() }}</p>
+      @if (puedeReintentar()) {
+        <button type="button" class="secondary-button boton-reintentar" (click)="cargarAlertas()">Reintentar</button>
+      }
+    </section>
+  }
+  @default {
+    @if (alertas().length === 0) {
+      <!-- Cliente sin alertas: se le explica cómo recibirlas -->
+      <section class="panel-section estado-pagina" aria-labelledby="titulo-vacio">
+        <span class="material-symbols-outlined icono-estado" aria-hidden="true">notifications_off</span>
+        <h2 id="titulo-vacio">Todavía no tienes alertas</h2>
+        <p class="page-description">
+          Cuando se publique un producto nuevo en una de tus categorías favoritas lo verás aquí. Puedes elegir esas
+          categorías en tu perfil.
+        </p>
+        <a class="secondary-button enlace-categorias" routerLink="/perfil">Elegir mis categorías favoritas</a>
+      </section>
+    } @else {
+      <!-- Lista de alertas: una tarjeta por alerta. Las pendientes llevan la insignia "Nueva" (no solo color) -->
+      <ul class="lista-alertas" aria-label="Alertas de productos nuevos">
+        @for (alerta of alertas(); track alerta.id) {
+          <li class="tarjeta-alerta" [class.alerta-pendiente]="!alerta.leida">
+            <span class="material-symbols-outlined icono-alerta" aria-hidden="true">{{
+              alerta.leida ? 'notifications' : 'notifications_active'
+            }}</span>
+            <div class="datos-alerta">
+              <p class="titulo-alerta">
+                @if (!alerta.leida) {
+                  <span class="insignia-nueva">Nueva</span>
+                }
+                Producto nuevo en {{ alerta.categoria }}
+              </p>
+              <!-- Abre el detalle del producto en el catálogo y, a la vez, marca la alerta como leída -->
+              <a
+                class="enlace-producto"
+                [routerLink]="['/catalogo/detalle-producto', alerta.productoId]"
+                (click)="abrirProducto(alerta)"
+                >{{ alerta.nombreProducto }}</a
+              >
+              <time class="fecha-alerta" [attr.datetime]="alerta.fecha">{{
+                alerta.fecha | date: 'dd/MM/yyyy HH:mm'
+              }}</time>
+            </div>
+            @if (!alerta.leida) {
+              <button type="button" class="accion-alerta" (click)="marcarLeida(alerta)">
+                <span class="material-symbols-outlined" aria-hidden="true">done</span>
+                Marcar como leída
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+}

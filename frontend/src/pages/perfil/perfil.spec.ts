@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { URL_PERFIL } from '../../services/identidad/perfil.service';
 import { SesionService } from '../../services/identidad/sesion.service';
+import { AlertaService, URL_ALERTAS } from '../../services/tienda/alerta.service';
 import { URL_CATEGORIAS } from '../../services/tienda/categoria.service';
 import { PerfilCliente } from '../../types/perfil';
 import { Perfil } from './perfil';
@@ -90,6 +91,38 @@ describe('Perfil (HU-03 y HU-35)', () => {
     expect(elemento.querySelector('.enlace-metodos-pago')?.getAttribute('href')).toBe(
       '/perfil/metodos-pago',
     );
+  });
+
+  it('HDU 292: ofrece el acceso a "Mis alertas", sin número mientras no haya alertas sin leer', () => {
+    const enlace = elemento.querySelector('.enlace-alertas');
+
+    expect(enlace?.getAttribute('href')).toBe('/perfil/alertas');
+    expect(enlace?.textContent).toContain('Mis alertas');
+    expect(enlace?.classList).toContain('primary-button');
+    expect(elemento.querySelector('.contador-alertas')).toBeNull();
+  });
+
+  it('HDU 292: el acceso a "Mis alertas" enseña cuántas alertas hay sin leer', () => {
+    const alertas = TestBed.inject(AlertaService);
+    alertas.obtenerAlertas().subscribe();
+    http.expectOne(URL_ALERTAS).flush([
+      { id: 'a1', productoId: 'p1', nombreProducto: 'Auriculares', categoria: 'Audio', fecha: '2026-11-18T12:00:00Z', leida: false },
+      { id: 'a2', productoId: 'p2', nombreProducto: 'Teclado', categoria: 'Informática', fecha: '2026-11-17T12:00:00Z', leida: true },
+    ]);
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.contador-alertas')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('1 sin leer');
+  });
+
+  it('HDU 292: mientras se editan los datos, el acceso a "Mis alertas" también se desactiva', () => {
+    pulsar('.boton-modificar');
+
+    const alertas = elemento.querySelector('.enlace-alertas') as HTMLAnchorElement;
+    expect(alertas.getAttribute('href')).toBeNull();
+    expect(alertas.getAttribute('aria-disabled')).toBe('true');
+
+    pulsar('.boton-cancelar');
+    expect(alertas.getAttribute('href')).toBe('/perfil/alertas');
   });
 
   it('los accesos a direcciones y métodos de pago van en la misma fila que "Editar" y con su mismo estilo', () => {
