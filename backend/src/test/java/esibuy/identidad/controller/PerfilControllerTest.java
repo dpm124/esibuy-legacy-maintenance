@@ -7,9 +7,13 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -61,7 +65,28 @@ class PerfilControllerTest {
     @Test
     void modificarPerfilValidoDevuelveElPerfilActualizado() throws Exception {
         when(perfilService.modificarPerfil(eq("cliente-1"), any(ModificarPerfilPeticion.class)))
-                .thenReturn(perfil(TipoCliente.PREMIUM));
+                .thenReturn(perfil(TipoCliente.NORMAL));
+
+        mockMvc.perform(put(URL_PERFIL).principal(() -> "cliente-1").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "nombre": "Laura",
+                          "apellidos": "García",
+                          "dni": "12345678Z",
+                          "telefono": "612345678",
+                          "fechaNacimiento": "1998-05-14",
+                          "tipoCliente": "NORMAL"
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipoCliente").value("NORMAL"));
+    }
+
+    @Test
+    void modificarPerfilDirectoAPremiumDevuelve403Forbidden() throws Exception {
+        when(perfilService.modificarPerfil(eq("cliente-1"), any(ModificarPerfilPeticion.class)))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "No está autorizado a modificar directamente el estado Premium. Debe completar el proceso de alta oficial."));
 
         mockMvc.perform(put(URL_PERFIL).principal(() -> "cliente-1").contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -74,6 +99,59 @@ class PerfilControllerTest {
                           "tipoCliente": "PREMIUM"
                         }
                         """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.estado").value(403))
+                .andExpect(jsonPath("$.mensaje").value(
+                        "No está autorizado a modificar directamente el estado Premium. Debe completar el proceso de alta oficial."));
+    }
+
+    @Test
+    void modificarPerfilPatchDirectoAPremiumDevuelve403Forbidden() throws Exception {
+        when(perfilService.modificarPerfil(eq("cliente-1"), any(ModificarPerfilPeticion.class)))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "No está autorizado a modificar directamente el estado Premium. Debe completar el proceso de alta oficial."));
+
+        mockMvc.perform(patch(URL_PERFIL).principal(() -> "cliente-1").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "nombre": "Laura",
+                          "apellidos": "García",
+                          "dni": "12345678Z",
+                          "telefono": "612345678",
+                          "fechaNacimiento": "1998-05-14",
+                          "tipoCliente": "PREMIUM"
+                        }
+                        """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.estado").value(403))
+                .andExpect(jsonPath("$.mensaje").value(
+                        "No está autorizado a modificar directamente el estado Premium. Debe completar el proceso de alta oficial."));
+    }
+
+    @Test
+    void modificarPerfilPatchValidoDevuelveElPerfilActualizado() throws Exception {
+        when(perfilService.modificarPerfil(eq("cliente-1"), any(ModificarPerfilPeticion.class)))
+                .thenReturn(perfil(TipoCliente.NORMAL));
+
+        mockMvc.perform(patch(URL_PERFIL).principal(() -> "cliente-1").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "nombre": "Laura",
+                          "apellidos": "García",
+                          "dni": "12345678Z",
+                          "telefono": "612345678",
+                          "fechaNacimiento": "1998-05-14"
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Laura"));
+    }
+
+    @Test
+    void suscribirPremiumAltaOficialDevuelveOk() throws Exception {
+        when(perfilService.suscribirPremium("cliente-1")).thenReturn(perfil(TipoCliente.PREMIUM));
+
+        mockMvc.perform(post(URL_PERFIL + "/suscripcion").principal(() -> "cliente-1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tipoCliente").value("PREMIUM"));
     }
@@ -100,7 +178,10 @@ class PerfilControllerTest {
     }
 
     @Test
-    void modificarPerfilSinTipoDevuelve400() throws Exception {
+    void modificarPerfilSinTipoClienteDevuelveOk() throws Exception {
+        when(perfilService.modificarPerfil(eq("cliente-1"), any(ModificarPerfilPeticion.class)))
+                .thenReturn(perfil(TipoCliente.NORMAL));
+
         mockMvc.perform(put(URL_PERFIL).principal(() -> "cliente-1").contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -111,8 +192,8 @@ class PerfilControllerTest {
                           "fechaNacimiento": "1998-05-14"
                         }
                         """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.mensaje").value("Debes seleccionar un tipo de cliente"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Laura"));
     }
 
     @Test

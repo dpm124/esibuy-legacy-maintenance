@@ -34,7 +34,6 @@ public record ModificarPerfilPeticion(
     @Past(message = "La fecha de nacimiento debe ser anterior a hoy")
     LocalDate fechaNacimiento,
 
-    @NotNull(message = "Debes seleccionar un tipo de cliente")
     TipoCliente tipoCliente
 ) {
 
