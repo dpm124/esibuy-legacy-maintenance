@@ -69,13 +69,6 @@ describe('Perfil (HU-03 y HU-35)', () => {
     fixture.detectChanges();
   }
 
-  function elegirTipo(valor: string): void {
-    const select = elemento.querySelector('#perfil-tipo') as HTMLSelectElement;
-    select.value = valor;
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-  }
-
   function enviar(): void {
     (elemento.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
@@ -149,7 +142,6 @@ describe('Perfil (HU-03 y HU-35)', () => {
       dni: '12345678Z',
       telefono: '612345678',
       fechaNacimiento: '1998-05-14',
-      tipoCliente: 'NORMAL',
     });
     peticion.flush({ ...PERFIL, nombre: 'Laura María' });
     fixture.detectChanges();
@@ -171,46 +163,52 @@ describe('Perfil (HU-03 y HU-35)', () => {
     expect(elemento.querySelector('.aviso-exito')).toBeNull();
   });
 
-  it('al pasar a Premium avisa y solo envía el cambio cuando se confirma', () => {
+  it('el formulario de edición no permite manipular el tipo de cliente y no envía el campo', () => {
     pulsar('.boton-modificar');
-    elegirTipo('PREMIUM');
+    expect(campo('#perfil-tipo').disabled).toBe(true);
+    expect(campo('#perfil-tipo').value).toBe('Normal');
+
+    escribir('#perfil-nombre', 'Laura Modificada');
     enviar();
 
-    http.expectNone(URL_PERFIL);
+    const peticion = http.expectOne(URL_PERFIL);
+    expect(peticion.request.body.tipoCliente).toBeUndefined();
+    peticion.flush({ ...PERFIL, nombre: 'Laura Modificada' });
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.perfil-tipo')?.textContent).toContain('Cliente Normal');
+  });
+
+  it('HDU 329 / Tarea 331: permite tramitar el alta oficial a Premium y actualiza la vista con el nuevo estado', () => {
+    pulsar('.boton-alta-premium');
     expect(elemento.querySelector('app-dialogo-confirmacion')?.textContent).toContain(
-      'pasar a cliente Premium',
+      'Alta en suscripción Premium',
     );
 
     pulsar('.boton-confirmar');
-    const peticion = http.expectOne(URL_PERFIL);
-    expect(peticion.request.body.tipoCliente).toBe('PREMIUM');
+    const peticion = http.expectOne(`${URL_PERFIL}/suscripcion`);
+    expect(peticion.request.method).toBe('POST');
     peticion.flush({ ...PERFIL, tipoCliente: 'PREMIUM' });
     fixture.detectChanges();
 
     expect(elemento.querySelector('.perfil-tipo')?.textContent).toContain('Cliente Premium');
-    // Un cliente Premium tiene su etiqueta con el estilo especial (dorado)
     expect(elemento.querySelector('.perfil-tipo-premium')).not.toBeNull();
   });
 
-  it('al dejar de ser Premium muestra el aviso correspondiente y cancelar no envía nada', () => {
-    // Primero se pasa a Premium para poder comprobar después el aviso contrario
+  it('HDU 329 / Tarea 331: muestra aviso amigable si el servidor rechaza con 403 y mantiene visible el estado normal', () => {
     pulsar('.boton-modificar');
-    elegirTipo('PREMIUM');
+    escribir('#perfil-nombre', 'Intento Invalido');
     enviar();
-    pulsar('.boton-confirmar');
-    http.expectOne(URL_PERFIL).flush({ ...PERFIL, tipoCliente: 'PREMIUM' });
+
+    const peticion = http.expectOne(URL_PERFIL);
+    peticion.flush(
+      { estado: 403, mensaje: 'No está autorizado a modificar directamente el estado Premium. Debe completar el proceso de alta oficial.' },
+      { status: 403, statusText: 'Forbidden' },
+    );
     fixture.detectChanges();
 
-    pulsar('.boton-modificar');
-    elegirTipo('NORMAL');
-    enviar();
-
-    expect(elemento.querySelector('app-dialogo-confirmacion')?.textContent).toContain(
-      'dejar de ser cliente Premium',
-    );
-    pulsar('app-dialogo-confirmacion .secondary-button');
-    http.expectNone(URL_PERFIL);
-    expect(elemento.querySelector('app-dialogo-confirmacion')).toBeNull();
+    expect(elemento.querySelector('.aviso-error')?.textContent).toContain('No está autorizado');
+    expect(elemento.querySelector('.perfil-tipo')?.textContent).toContain('Cliente Normal');
   });
 
   it('no envía el formulario si hay datos inválidos y los explica', () => {

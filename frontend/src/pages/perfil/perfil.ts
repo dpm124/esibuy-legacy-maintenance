@@ -15,7 +15,7 @@ import { TipoCliente } from '../../types/usuario';
 import { PATRON_APELLIDOS, PATRON_NOMBRE, mayorDeEdad } from '../../utils/usuario.validators';
 import { EnlaceVolverComponent } from '../../components/enlace-volver/enlace-volver.component';
 
-type CampoPerfil = 'nombre' | 'apellidos' | 'dni' | 'telefono' | 'fechaNacimiento' | 'tipoCliente';
+type CampoPerfil = 'nombre' | 'apellidos' | 'dni' | 'telefono' | 'fechaNacimiento';
 
 /** Paso en el que está la baja de la cuenta (HU-36): sin empezar, primer aviso o segundo aviso. */
 type FaseBaja = 'ninguna' | 'primer-aviso' | 'segundo-aviso';
@@ -45,8 +45,9 @@ export class Perfil implements OnInit {
   protected readonly guardando = signal(false);
   protected readonly errorGuardado = signal('');
   protected readonly mensajeExito = signal('');
-  /** Datos pendientes de confirmar cuando el cliente cambia de tipo (Normal ↔ Premium). */
-  protected readonly cambioTipoPendiente = signal<DatosPerfil | null>(null);
+  /** HDU 329 / Tarea 331: Estado de suscripción oficial a Premium. */
+  protected readonly confirmandoAltaPremium = signal(false);
+  protected readonly procesandoAltaPremium = signal(false);
 
   /** HDU 48.1: Estado del selector múltiple de categorías favoritas. */
   protected readonly categoriasDisponibles = signal<CategoriaOpcion[]>([]);
@@ -73,12 +74,6 @@ export class Perfil implements OnInit {
   protected readonly eliminandoCuenta = signal(false);
   protected readonly errorBaja = signal('');
 
-  protected readonly mensajeAvisoTipo = computed(() =>
-    this.cambioTipoPendiente()?.tipoCliente === 'PREMIUM'
-      ? 'Al pasar a cliente Premium tendrás acceso a los productos exclusivos y a los descuentos Premium. ¿Quieres continuar?'
-      : 'Al dejar de ser cliente Premium perderás el acceso a los productos exclusivos y a los descuentos Premium. ¿Quieres continuar?',
-  );
-
   protected readonly formulario = this.fb.nonNullable.group({
     nombre: [
       '',
@@ -101,7 +96,6 @@ export class Perfil implements OnInit {
     dni: ['', [Validators.required, Validators.pattern(/^\d{8}[A-Za-z]$/)]],
     telefono: ['', [Validators.required, Validators.pattern(/^\d{9}$/)]],
     fechaNacimiento: ['', [Validators.required, mayorDeEdad]],
-    tipoCliente: ['NORMAL' as TipoCliente, [Validators.required]],
   });
 
   /**
@@ -196,9 +190,8 @@ export class Perfil implements OnInit {
 
   /**
    * Qué: Gestiona el botón "Guardar cambios".
-   * Para qué: Validar y, si cambia el tipo de cliente, pedir confirmación antes de enviar (HU-35).
-   * Cómo: Si el formulario es inválido marca errores; si el tipo difiere del actual guarda los datos
-   *     en cambioTipoPendiente (se abre el aviso); si no, envía directamente.
+   * Para qué: Validar y enviar los datos del perfil (HU-35).
+   * Cómo: Si el formulario es inválido marca errores; si es válido, envía directamente sin tocar el estado Premium.
    */
   protected guardar(): void {
     if (this.formulario.invalid) {
@@ -207,33 +200,48 @@ export class Perfil implements OnInit {
     }
 
     const datos = this.construirDatos();
-    if (datos.tipoCliente !== this.perfil()?.tipoCliente) {
-      this.cambioTipoPendiente.set(datos);
-      return;
-    }
     this.enviar(datos);
   }
 
   /**
-   * Qué: Confirma el aviso de cambio de tipo de cliente.
-   * Para qué: Enviar el cambio solo cuando la persona ha leído que pasa a Premium o deja de serlo.
-   * Cómo: Recupera los datos pendientes, cierra el aviso y llama a enviar().
+   * Qué: Abre el modal de confirmación de alta oficial en Premium (HDU 329 / Tarea 331).
    */
-  protected confirmarCambioTipo(): void {
-    const datos = this.cambioTipoPendiente();
-    this.cambioTipoPendiente.set(null);
-    if (datos) {
-      this.enviar(datos);
-    }
+  protected abrirConfirmacionAltaPremium(): void {
+    this.confirmandoAltaPremium.set(true);
   }
 
   /**
-   * Qué: Cancela el aviso de cambio de tipo.
-   * Para qué: Permitir arrepentirse sin enviar nada al servidor.
-   * Cómo: Vacía cambioTipoPendiente y deja el formulario en edición.
+   * Qué: Cancela el proceso de alta en Premium sin enviar petición.
    */
-  protected cancelarCambioTipo(): void {
-    this.cambioTipoPendiente.set(null);
+  protected cancelarAltaPremium(): void {
+    this.confirmandoAltaPremium.set(false);
+  }
+
+  /**
+   * Qué: Confirma y envía el alta oficial en Premium al backend (HDU 329 / Tarea 331).
+   * Para qué: Pasar a Premium solo a través del flujo oficial de la tienda sin fricción.
+   * Cómo: Llama a perfilService.solicitarAltaPremium() y actualiza la vista.
+   */
+  protected confirmarAltaPremium(): void {
+    this.procesandoAltaPremium.set(true);
+    this.errorGuardado.set('');
+    this.perfilService.solicitarAltaPremium().subscribe({
+      next: (perfilActualizado) => {
+        this.procesandoAltaPremium.set(false);
+        this.confirmandoAltaPremium.set(false);
+        this.aplicarPerfil(perfilActualizado);
+        const mensaje = '¡Te has suscrito con éxito a la cuenta Premium!';
+        this.mensajeExito.set(mensaje);
+        this.notificacionService.mostrar(mensaje, 'exito');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.procesandoAltaPremium.set(false);
+        this.confirmandoAltaPremium.set(false);
+        const mensaje = obtenerMensajeError(error, 'No se ha podido tramitar el alta en Premium.');
+        this.errorGuardado.set(mensaje);
+        this.notificacionService.mostrar(mensaje, 'error');
+      },
+    });
   }
 
   /**
@@ -365,7 +373,6 @@ export class Perfil implements OnInit {
       dni: perfil.dni ?? '',
       telefono: perfil.telefono ?? '',
       fechaNacimiento: perfil.fechaNacimiento ?? '',
-      tipoCliente: perfil.tipoCliente,
     });
     this.formulario.markAsPristine();
     this.formulario.disable();
@@ -384,7 +391,6 @@ export class Perfil implements OnInit {
       dni: valores.dni.trim(),
       telefono: valores.telefono.trim(),
       fechaNacimiento: valores.fechaNacimiento,
-      tipoCliente: valores.tipoCliente,
     };
   }
 
@@ -482,7 +488,10 @@ function obtenerMensajeError(error: HttpErrorResponse, porDefecto: string): stri
     return 'No se pudo conectar con ESIBuy. Comprueba que el servidor esté disponible.';
   }
   if (error.status === 403) {
-    return 'No tienes permisos para consultar este perfil.';
+    return (
+      error.error?.mensaje ??
+      'No tienes permisos para realizar esta operación o modificar directamente el estado Premium.'
+    );
   }
   return error.error?.mensaje ?? porDefecto;
 }
