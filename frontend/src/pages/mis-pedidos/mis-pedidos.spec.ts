@@ -4,8 +4,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { URL_API } from '../../services/comunes/api.config';
+import { URL_API, URL_BACKEND } from '../../services/comunes/api.config';
 import { PedidoRespuesta } from '../../services/tienda/pedido.service';
+import { urlValoracion } from '../../services/tienda/valoracion.service';
+import { ValoracionProducto } from '../../types/valoracion';
 import { MisPedidos } from './mis-pedidos';
 
 registerLocaleData(localeEs);
@@ -62,11 +64,22 @@ const PEDIDOS_MOCK: PedidoRespuesta[] = [
       {
         productoId: 'prod3',
         nombre: 'Ratón óptico',
-        imagen: null,
+        imagen: '/imagenes/productos/raton.jpg',
         precioUnitario: 25.0,
         descuentoAplicado: 0,
         cantidad: 1,
         subtotal: 25.0,
+        yaValorado: false,
+      },
+      {
+        productoId: 'prod5',
+        nombre: 'Alfombrilla',
+        imagen: null,
+        precioUnitario: 10.0,
+        descuentoAplicado: 0,
+        cantidad: 1,
+        subtotal: 10.0,
+        yaValorado: true,
       },
     ],
     total: 25.0,
@@ -98,6 +111,10 @@ const PEDIDOS_MOCK: PedidoRespuesta[] = [
     fechaCancelacion: null,
   },
 ];
+
+function datosValoracion(cambios: Partial<ValoracionProducto> = {}): ValoracionProducto {
+  return { media: 4, numeroValoraciones: 2, puedeValorar: false, miPuntuacion: null, motivo: null, ...cambios };
+}
 
 describe('MisPedidos (HU-42 y HDU 79 / Task 345)', () => {
   let fixture: ComponentFixture<MisPedidos>;
@@ -165,6 +182,58 @@ describe('MisPedidos (HU-42 y HDU 79 / Task 345)', () => {
 
     expect(component.historial().length).toBe(1);
     expect(component.historial()[0].estado).toBe('FINALIZADO');
+  });
+
+  it('abre la valoración del artículo pendiente y oculta el botón al publicarla', () => {
+    fixture.detectChanges();
+    http.expectOne(URL_PEDIDOS).flush(PEDIDOS_MOCK);
+    fixture.detectChanges();
+    component.seleccionarPestana('historial');
+    fixture.detectChanges();
+
+    const botonesValorar = elemento.querySelectorAll<HTMLButtonElement>('.boton-valorar');
+    expect(botonesValorar.length).toBe(1);
+    expect(botonesValorar[0].textContent).toContain('Valorar producto');
+    const dialogo = elemento.querySelector<HTMLDialogElement>('.dialogo-valoracion')!;
+    dialogo.showModal = () => {
+      dialogo.open = true;
+    };
+    botonesValorar[0].click();
+    fixture.detectChanges();
+
+    const url = urlValoracion('prod3');
+    http.expectOne(url).flush(datosValoracion({ puedeValorar: true }));
+    fixture.detectChanges();
+    expect(dialogo.open).toBe(true);
+    expect(dialogo.textContent).toContain('Valorar Ratón óptico');
+    const miniatura = dialogo.querySelector<HTMLImageElement>('.dialogo-valoracion-imagen');
+    expect(miniatura?.getAttribute('src')).toBe(`${URL_BACKEND}/imagenes/productos/raton.jpg`);
+    expect(miniatura?.getAttribute('alt')).toBe('Ratón óptico');
+    expect(elemento.querySelector('app-valoracion-producto .valoracion-formulario')).not.toBeNull();
+
+    elemento.querySelectorAll<HTMLInputElement>('input.estrella-input')[3].click();
+    fixture.detectChanges();
+    (elemento.querySelector('app-valoracion-producto .boton-publicar') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (elemento.querySelector('app-valoracion-producto .boton-confirmar') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    http.expectOne((peticion) => peticion.method === 'POST' && peticion.url === url).flush({
+      productoId: 'prod3',
+      puntuacion: 4,
+      fecha: '2026-11-18T10:00:00Z',
+    });
+    fixture.detectChanges();
+    expect(
+      Array.from(elemento.querySelectorAll('.boton-valorar'))
+        .some((boton) => boton.textContent?.includes('Valorar producto'))
+    ).toBe(false);
+    expect(elemento.textContent).toContain('Tu valoración se ha publicado correctamente');
+
+    http.expectOne((peticion) => peticion.method === 'GET' && peticion.url === url).flush(
+      datosValoracion({ numeroValoraciones: 3, miPuntuacion: 4, motivo: 'Ya has valorado este producto' })
+    );
+    fixture.detectChanges();
   });
 
   it('solo permite cancelar pedidos en estado PAGADO', () => {

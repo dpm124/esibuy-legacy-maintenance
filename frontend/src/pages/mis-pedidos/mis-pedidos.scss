@@ -178,13 +178,72 @@ h2 {
 
 .pedido-lineas {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
   list-style: none;
   overflow-wrap: anywhere;
+}
+
+.pedido-linea {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+
+  > span {
+    min-width: 0;
+  }
+}
+
+.boton-valorar {
+  min-height: 34px;
+  flex-shrink: 0;
+  padding: 0 var(--space-3);
+}
+
+.dialogo-valoracion {
+  max-width: 560px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.dialogo-valoracion-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dialogo-valoracion-producto {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dialogo-valoracion-imagen,
+.dialogo-valoracion-sin-imagen {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.dialogo-valoracion-imagen {
+  object-fit: cover;
+}
+
+.dialogo-valoracion-sin-imagen {
+  display: grid;
+  place-items: center;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 0.625rem;
+  text-align: center;
 }
 
 .pedido-datos {

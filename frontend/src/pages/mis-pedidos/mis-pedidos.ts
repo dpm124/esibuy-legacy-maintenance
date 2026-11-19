@@ -4,8 +4,10 @@ import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } fr
 import { RouterLink } from '@angular/router';
 
 import { EnlaceVolverComponent } from '../../components/enlace-volver/enlace-volver.component';
+import { URL_BACKEND } from '../../services/comunes/api.config';
 import { PedidoRespuesta, PedidoService } from '../../services/tienda/pedido.service';
 import { contarArticulos, referenciaDePedido } from '../../utils/pedido.utils';
+import { ValoracionProductoComponent } from '../valoracion-producto/valoracion-producto.component';
 
 type Pestana = 'curso' | 'historial';
 
@@ -27,7 +29,7 @@ const ETIQUETAS_ESTADO: Record<string, string> = {
 @Component({
   selector: 'app-mis-pedidos',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, RouterLink, EnlaceVolverComponent],
+  imports: [CurrencyPipe, DatePipe, RouterLink, EnlaceVolverComponent, ValoracionProductoComponent],
   templateUrl: './mis-pedidos.html',
   styleUrl: './mis-pedidos.scss',
 })
@@ -35,6 +37,7 @@ export class MisPedidos implements OnInit {
 
   private readonly pedidoService = inject(PedidoService);
   private readonly dialogo = viewChild<ElementRef<HTMLDialogElement>>('dialogoCancelar');
+  private readonly dialogoValoracion = viewChild<ElementRef<HTMLDialogElement>>('dialogoValoracion');
 
   pedidos = signal<PedidoRespuesta[]>([]);
   pestanaActiva = signal<Pestana>('curso');
@@ -46,6 +49,7 @@ export class MisPedidos implements OnInit {
   mensajeAviso = signal<string | null>(null);
   mensajeExito = signal<string | null>(null);
   pedidoPorCancelar = signal<PedidoRespuesta | null>(null);
+  productoPorValorar = signal<{ productoId: string; nombre: string; imagen: string | null } | null>(null);
 
   enCurso = computed(() =>
     this.pedidos().filter((pedido) => pedido.estado === PAGADO || pedido.estado === TRAMITADO)
@@ -149,6 +153,45 @@ export class MisPedidos implements OnInit {
         this.cargarPedidos();
       },
     });
+  }
+
+  pedirValoracion(productoId: string, nombre: string, imagen: string | null): void {
+    this.productoPorValorar.set({ productoId, nombre, imagen });
+    this.mensajeAviso.set(null);
+    this.mensajeExito.set(null);
+    this.dialogoValoracion()?.nativeElement.showModal();
+  }
+
+  urlImagen(imagen: string): string {
+    if (/^https?:\/\//i.test(imagen)) {
+      return imagen;
+    }
+
+    const rutaImagen = imagen.startsWith('/') ? imagen : `/imagenes/productos/${imagen}`;
+    return `${URL_BACKEND}${rutaImagen}`;
+  }
+
+  cerrarValoracion(): void {
+    this.dialogoValoracion()?.nativeElement.close();
+  }
+
+  marcarComoValorado(productoId: string, resultado: 'publicada' | 'ya-valorada'): void {
+    this.pedidos.update((lista) =>
+      lista.map((pedido) =>
+        ({
+          ...pedido,
+          lineas: pedido.lineas.map((linea) =>
+            linea.productoId === productoId ? { ...linea, yaValorado: true } : linea
+          ),
+        })
+      )
+    );
+    this.mensajeAviso.set(null);
+    this.mensajeExito.set(
+      resultado === 'publicada'
+        ? 'Tu valoración se ha publicado correctamente. ¡Gracias por compartir tu opinión!'
+        : 'Este producto ya constaba como valorado. Hemos actualizado el pedido.'
+    );
   }
 
   referencia(pedido: PedidoRespuesta): string {

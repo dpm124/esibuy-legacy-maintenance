@@ -24,6 +24,7 @@ export interface LineaPedidoResumen {
   descuentoAplicado: number;
   cantidad: number;
   subtotal: number;
+  yaValorado?: boolean;
 }
 
 export interface PedidoRespuesta {
