@@ -23,6 +23,7 @@ import esibuy.tienda.model.Producto;
 import esibuy.tienda.repository.DatosClienteRepository;
 import esibuy.tienda.repository.PedidoRepository;
 import esibuy.tienda.repository.ProductoRepository;
+import esibuy.tienda.repository.ValoracionRepository;
 
 /*
 Pedidos del cliente. Ofrece las direcciones y métodos de pago guardados y confirma el pedido de una
@@ -41,6 +42,7 @@ public class PedidoService {
 
     private final PedidoRepository pedidoRepository;
     private final ProductoRepository productoRepository;
+    private final ValoracionRepository valoracionRepository;
     private final ClienteService clienteService;
     private final DatosClienteRepository datosClienteRepository;
     private final CrearLineasPedidoService crearLineasPedidoService;
@@ -48,11 +50,13 @@ public class PedidoService {
     public PedidoService(
             PedidoRepository pedidoRepository,
             ProductoRepository productoRepository,
+            ValoracionRepository valoracionRepository,
             ClienteService clienteService,
             DatosClienteRepository datosClienteRepository,
             CrearLineasPedidoService crearLineasPedidoService) {
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
+        this.valoracionRepository = valoracionRepository;
         this.clienteService = clienteService;
         this.datosClienteRepository = datosClienteRepository;
         this.crearLineasPedidoService = crearLineasPedidoService;
@@ -96,11 +100,12 @@ public class PedidoService {
      *     logo del tipo de método de pago.
      */
     public PedidoRespuestaDto obtenerPedido(String idCliente, String idPedido) {
+        ObjectId clienteId = ConversorObjectId.aObjectId(idCliente);
         Pedido pedido = pedidoRepository
-                .findByIdAndClienteId(ConversorObjectId.aObjectId(idPedido), ConversorObjectId.aObjectId(idCliente))
+                .findByIdAndClienteId(ConversorObjectId.aObjectId(idPedido), clienteId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(MENSAJE_PEDIDO_NO_ENCONTRADO));
 
-        return PedidoMapper.aRespuestaConLogo(pedido, buscarLogoDelMetodoDePago(pedido));
+        return respuestaParaCliente(pedido, clienteId, buscarLogoDelMetodoDePago(pedido));
     }
 
     /**
@@ -124,12 +129,24 @@ public class PedidoService {
      * Cómo: Consulta los pedidos cuyo estado no es EN_PROCESO, aplica el filtro de cesta y convierte a DTO.
      */
     public List<PedidoRespuestaDto> listarPedidos(String idCliente) {
+        ObjectId clienteId = ConversorObjectId.aObjectId(idCliente);
         return pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(
-                        ConversorObjectId.aObjectId(idCliente), EstadoPedido.EN_PROCESO)
+                        clienteId, EstadoPedido.EN_PROCESO)
                 .stream()
                 .filter(pedido -> !pedido.esCesta())
-                .map(PedidoMapper::aRespuesta)
+                .map(pedido -> respuestaParaCliente(pedido, clienteId, null))
                 .toList();
+    }
+
+    private PedidoRespuestaDto respuestaParaCliente(Pedido pedido, ObjectId clienteId, String logoMetodoPago) {
+        if (pedido.getEstado() != EstadoPedido.FINALIZADO) {
+            return PedidoMapper.aRespuestaConLogo(pedido, logoMetodoPago);
+        }
+
+        return PedidoMapper.aRespuestaConLogo(
+                pedido,
+                logoMetodoPago,
+                productoId -> valoracionRepository.existsByClienteIdAndProductoId(clienteId, productoId));
     }
 
     /**

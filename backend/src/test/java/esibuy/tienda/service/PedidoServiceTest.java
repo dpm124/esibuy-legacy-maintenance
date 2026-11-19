@@ -39,6 +39,7 @@ import esibuy.tienda.model.Producto;
 import esibuy.tienda.repository.DatosClienteRepository;
 import esibuy.tienda.repository.PedidoRepository;
 import esibuy.tienda.repository.ProductoRepository;
+import esibuy.tienda.repository.ValoracionRepository;
 
 @ExtendWith(MockitoExtension.class)
 class PedidoServiceTest {
@@ -58,6 +59,9 @@ class PedidoServiceTest {
 
     @Mock
     private ProductoRepository productoRepository;
+
+    @Mock
+    private ValoracionRepository valoracionRepository;
 
     @Mock
     private ClienteService clienteService;
@@ -254,6 +258,39 @@ class PedidoServiceTest {
         assertEquals(2, pedidos.size());
         assertTrue(pedidos.stream().anyMatch(pedido -> pedido.estado().equals("FINALIZADO")));
         assertTrue(pedidos.stream().anyMatch(pedido -> pedido.estado().equals("CANCELADO")));
+    }
+
+    @Test
+    void listarPedidosMarcaLasLineasFinalizadasValoradasYPendientes() {
+        ObjectId productoValorado = new ObjectId();
+        ObjectId productoPendiente = new ObjectId();
+        Pedido finalizado = crearCesta();
+        finalizado.establecerLinea(new LineaPedido(productoValorado, ID_VENDEDOR, "Teclado", null,
+                new BigDecimal("20.00"), BigDecimal.ZERO, 1));
+        finalizado.establecerLinea(new LineaPedido(productoPendiente, ID_VENDEDOR, "Ratón", null,
+                new BigDecimal("10.00"), BigDecimal.ZERO, 1));
+        ReflectionTestUtils.setField(finalizado, "estado", EstadoPedido.FINALIZADO);
+        when(pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(finalizado));
+        when(valoracionRepository.existsByClienteIdAndProductoId(ID_CLIENTE, productoValorado)).thenReturn(true);
+        when(valoracionRepository.existsByClienteIdAndProductoId(ID_CLIENTE, productoPendiente)).thenReturn(false);
+
+        List<PedidoRespuestaDto> pedidos = pedidoService.listarPedidos(ID_CLIENTE_TEXTO);
+
+        assertEquals(Boolean.TRUE, pedidos.get(0).lineas().get(0).yaValorado());
+        assertEquals(Boolean.FALSE, pedidos.get(0).lineas().get(1).yaValorado());
+    }
+
+    @Test
+    void listarPedidosNoConsultaValoracionesNiIncluyeElFlagEnPedidosNoFinalizados() {
+        Pedido pagado = crearPedidoConEstado(EstadoPedido.PAGADO);
+        when(pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(pagado));
+
+        List<PedidoRespuestaDto> pedidos = pedidoService.listarPedidos(ID_CLIENTE_TEXTO);
+
+        assertNull(pedidos.get(0).lineas().get(0).yaValorado());
+        verify(valoracionRepository, never()).existsByClienteIdAndProductoId(any(), any());
     }
 
     @Test

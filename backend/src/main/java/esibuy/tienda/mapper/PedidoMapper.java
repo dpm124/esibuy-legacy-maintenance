@@ -1,6 +1,9 @@
 package esibuy.tienda.mapper;
 
 import java.util.List;
+import java.util.function.Predicate;
+
+import org.bson.types.ObjectId;
 
 import esibuy.tienda.dto.LineaPedidoDto;
 import esibuy.tienda.dto.PedidoRespuestaDto;
@@ -27,13 +30,29 @@ public final class PedidoMapper {
     }
 
     /**
+     * Convierte un pedido y determina si cada línea ya fue valorada por el cliente.
+     */
+    public static PedidoRespuestaDto aRespuesta(Pedido pedido, Predicate<ObjectId> productoValorado) {
+        return aRespuestaConLogo(pedido, null, productoValorado);
+    }
+
+    /**
      * Qué: Convierte un pedido en su respuesta incluyendo el logo del método de pago.
      * Para qué: Que la pantalla de pago (HU-41) enseñe la imagen del método elegido.
      * Cómo: Copia los datos del pedido, describe el método de pago en texto y añade el logo recibido.
      */
     public static PedidoRespuestaDto aRespuestaConLogo(Pedido pedido, String logoMetodoPago) {
+        return aRespuestaConLogo(pedido, logoMetodoPago, null);
+    }
+
+    /**
+     * Convierte un pedido e incluye el estado de valoración cuando se recibe el comprobador.
+     */
+    public static PedidoRespuestaDto aRespuestaConLogo(
+            Pedido pedido, String logoMetodoPago, Predicate<ObjectId> productoValorado) {
         List<LineaPedidoDto> lineas = pedido.getLineas().stream()
-                .map(linea -> aLineaDto(linea, null))
+                .map(linea -> aLineaDto(linea, null,
+                        productoValorado == null ? null : productoValorado.test(linea.getProductoId())))
                 .toList();
 
         return new PedidoRespuestaDto(
@@ -55,6 +74,10 @@ public final class PedidoMapper {
      * Cómo: Copia los campos de la línea, calcula el subtotal y añade el stock solo si se indica.
      */
     public static LineaPedidoDto aLineaDto(LineaPedido linea, Integer stockDisponible) {
+        return aLineaDto(linea, stockDisponible, null);
+    }
+
+    private static LineaPedidoDto aLineaDto(LineaPedido linea, Integer stockDisponible, Boolean yaValorado) {
         return new LineaPedidoDto(
                 linea.getProductoId().toHexString(),
                 linea.getNombre(),
@@ -63,7 +86,8 @@ public final class PedidoMapper {
                 linea.getDescuentoAplicado(),
                 linea.getCantidad(),
                 stockDisponible,
-                linea.calcularSubtotal());
+                linea.calcularSubtotal(),
+                yaValorado);
     }
 
     /**
