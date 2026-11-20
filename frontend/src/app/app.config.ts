@@ -1,4 +1,4 @@
-
+import { provideIonicAngular } from '@ionic/angular';
 import {
   ApplicationConfig,
   provideBrowserGlobalErrorListeners,
@@ -21,6 +21,7 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes, withComponentInputBinding()),
     // El interceptor añade el token de la sesión a cada petición a la API
-    provideHttpClient(withInterceptors([autenticacionInterceptor]))
+    provideHttpClient(withInterceptors([autenticacionInterceptor])),
+    provideIonicAngular({}) 
   ]
 };
