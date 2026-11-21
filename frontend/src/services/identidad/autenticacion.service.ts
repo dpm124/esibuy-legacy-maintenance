@@ -3,7 +3,12 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { RolUsuario } from '../../types/usuario';
-import { ProcesoAutenticacionMfa, VinculacionTotpPreparada, ContinuacionMfaRespuesta } from '../../types/autenticacion-mfa';
+import {
+  ProcesoAutenticacionMfa,
+  VinculacionTotpPreparada,
+  ContinuacionMfaRespuesta,
+  CodigosRespaldoMfa
+} from '../../types/autenticacion-mfa';
 import { URL_API } from '../comunes/api.config';
 
 export interface CredencialesInicioSesion {
@@ -94,15 +99,15 @@ export class AutenticacionService {
   }
 
   /**
-   * Confirma la vinculación verificando un código TOTP.
+   * Confirma la vinculación verificando un código TOTP y obtiene códigos de respaldo.
    *
    * No genera todavía una sesión definitiva.
    */
   confirmarVinculacionTotp(
     tokenProceso: string,
     codigo: string
-  ): Observable<void> {
-    return this.http.post<void>(
+  ): Observable<CodigosRespaldoMfa> {
+    return this.http.post<CodigosRespaldoMfa>(
       `${URL_API}/autenticacion-mfa/totp/confirmar`,
       { tokenProceso, codigo }
     );

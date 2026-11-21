@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 
+import esibuy.identidad.dto.CodigosRespaldoMfaDTO;
 import esibuy.identidad.dto.ConfirmacionVinculacionTotpDTO;
 import esibuy.identidad.dto.PreparacionVinculacionTotpDTO;
 import esibuy.identidad.dto.VinculacionTotpPreparada;
@@ -116,17 +118,19 @@ class VinculacionTotpControllerTest {
 
     @Test
     void debeConfirmarVinculacionCorrectamente() {
+        List<String> codigos = List.of("12345678", "87654321");
         when(vinculacion.confirmarVinculacion(TOKEN, CODIGO))
-                .thenReturn(true);
+                .thenReturn(codigos);
 
-        ResponseEntity<Void> respuesta = controlador.confirmar(
+        ResponseEntity<CodigosRespaldoMfaDTO> respuesta = controlador.confirmar(
                 new ConfirmacionVinculacionTotpDTO(
                         TOKEN, CODIGO));
 
-        assertEquals(HttpStatus.NO_CONTENT,
+        assertEquals(HttpStatus.OK,
                 respuesta.getStatusCode());
 
-        assertNull(respuesta.getBody());
+        assertNotNull(respuesta.getBody());
+        assertEquals(codigos, respuesta.getBody().backupCodes());
 
         assertTrue(respuesta.getHeaders()
                 .getCacheControl().contains("no-store"));
@@ -137,7 +141,7 @@ class VinculacionTotpControllerTest {
     @Test
     void debeRechazarCodigoIncorrecto() {
         when(vinculacion.confirmarVinculacion(TOKEN, CODIGO))
-                .thenReturn(false);
+                .thenReturn(List.of());
 
         ConfirmacionVinculacionTotpDTO solicitud =
                 new ConfirmacionVinculacionTotpDTO(TOKEN, CODIGO);

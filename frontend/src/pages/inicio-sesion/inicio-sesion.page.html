@@ -2,7 +2,13 @@
   <main class="contenido">
     <section class="formulario" aria-labelledby="titulo-inicio-sesion">
         <div class="formulario__encabezado">
-          @if (!procesoMfa) {
+          @if (mostrarCodigosRespaldo) {
+            <p class="formulario__sobrelinea">Seguridad de tu cuenta</p>
+            <h1 id="titulo-inicio-sesion">Guarda tus códigos de respaldo</h1>
+            <p class="formulario__descripcion">
+              Estos códigos de un solo uso te permitirán acceder a tu cuenta si pierdes acceso a tu aplicación de autenticación.
+            </p>
+          } @else if (!procesoMfa) {
             <p class="formulario__sobrelinea">Bienvenido de nuevo</p>
             <h1 id="titulo-inicio-sesion">Iniciar sesión</h1>
             <p class="formulario__descripcion">
@@ -159,7 +165,53 @@
       
       } @else {
 
-        @if (procesoMfa.estado ===
+        @if (mostrarCodigosRespaldo) {
+
+          <div class="respaldo-contenedor">
+            <div class="aviso aviso--advertencia" role="alert">
+              <strong>Importante:</strong> Estos códigos solo se mostrarán una vez. Guárdalos en un lugar seguro (por ejemplo, en un gestor de contraseñas).
+            </div>
+
+            <ul class="lista-codigos-respaldo" aria-label="Lista de códigos de respaldo">
+              @for (codigo of codigosRespaldo; track codigo) {
+                <li class="item-codigo-respaldo">
+                  <code>{{ codigo }}</code>
+                </li>
+              }
+            </ul>
+
+            <div class="acciones-respaldo">
+              <button
+                class="boton boton--secundario"
+                type="button"
+                (click)="copiarCodigosRespaldo()"
+              >
+                @if (codigosCopiados) {
+                  ¡Códigos copiados!
+                } @else {
+                  Copiar códigos
+                }
+              </button>
+              <button
+                class="boton boton--secundario"
+                type="button"
+                (click)="descargarCodigosRespaldo()"
+              >
+                Descargar (.txt)
+              </button>
+            </div>
+
+            <button
+              class="boton"
+              type="button"
+              [disabled]="cargando"
+              (click)="finalizarRespaldoYContinuar()"
+            >
+              He guardado mis códigos y continuar
+            </button>
+          </div>
+
+        } @else if (procesoMfa.estado ===
             'CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE') {
 
           @if (!codigoCorreoSolicitado) {
@@ -316,7 +368,7 @@
 
             <div class="campo">
               <label for="codigo-segundo-factor">
-                Código del autenticador
+                Código del autenticador o código de respaldo
               </label>
 
               <input
@@ -326,8 +378,8 @@
                 type="text"
                 inputmode="numeric"
                 autocomplete="one-time-code"
-                maxlength="6"
-                pattern="[0-9]{6}"
+                maxlength="8"
+                pattern="[0-9]{6,8}"
                 placeholder="000000"
                 [(ngModel)]="codigoTotp"
                 [attr.aria-invalid]="mensajeErrorCodigo ? 'true' : null"
@@ -337,8 +389,7 @@
             </div>
 
             <p class="codigo-verificacion__ayuda">
-              Consulta el código en Google Authenticator,
-              Microsoft Authenticator o tu aplicación habitual.
+              Introduce el código de 6 dígitos de tu aplicación autenticadora o uno de tus códigos de respaldo de 8 dígitos.
             </p>
 
             @if (mensajeErrorCodigo) {

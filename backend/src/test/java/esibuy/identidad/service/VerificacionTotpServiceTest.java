@@ -6,8 +6,11 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,10 +69,11 @@ class VerificacionTotpServiceTest {
     @Mock
     private ControlIntentosAutenticacionService controlIntentos;
 
-    
-        
-        @BeforeEach
-        void preparar() {
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @BeforeEach
+    void preparar() {
 
         lenient().when(controlIntentos.permitirIntento(
                 eq(ControlIntentosAutenticacionService.Factor.TOTP),
@@ -82,9 +86,10 @@ class VerificacionTotpServiceTest {
                 totpService,
                 cifradoTotpService,
                 mongoTemplate,
-                controlIntentos
+                controlIntentos,
+                passwordEncoder
         );
-        }
+    }
 
 
 
@@ -235,6 +240,68 @@ class VerificacionTotpServiceTest {
                 IllegalStateException.class,
                 () -> servicio.verificarSegundoFactor(
                         TOKEN, CODIGO));
+    }
+
+    @Test
+    void debeVerificarCodigoRespaldoYAvanzarProceso() {
+        prepararProceso();
+        when(proceso.getUsuarioId()).thenReturn(USUARIO_ID);
+        when(configuraciones.findByUsuarioId(USUARIO_ID)).thenReturn(Optional.of(configuracion));
+        when(configuracion.estaActiva()).thenReturn(true);
+        when(configuracion.getCodigosRespaldo()).thenReturn(List.of("hash-87654321"));
+        when(passwordEncoder.matches("87654321", "hash-87654321")).thenReturn(true);
+
+        when(mongoTemplate.findAndModify(
+                any(Query.class),
+                any(Update.class),
+                any(FindAndModifyOptions.class),
+                eq(ConfiguracionTotp.class)))
+                .thenReturn(configuracion);
+
+        when(proceso.getHashTokenProceso()).thenReturn(HASH);
+
+        when(mongoTemplate.updateFirst(
+                any(Query.class),
+                any(Update.class),
+                eq(AutenticacionPendiente.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        assertTrue(servicio.verificarSegundoFactor(TOKEN, "87654321"));
+
+        verify(mongoTemplate).findAndModify(
+                any(Query.class),
+                any(Update.class),
+                any(FindAndModifyOptions.class),
+                eq(ConfiguracionTotp.class));
+
+        verify(mongoTemplate).updateFirst(
+                any(Query.class),
+                any(Update.class),
+                eq(AutenticacionPendiente.class));
+    }
+
+    @Test
+    void debeRechazarCodigoRespaldoIncorrecto() {
+        prepararProceso();
+        when(proceso.getUsuarioId()).thenReturn(USUARIO_ID);
+        when(configuraciones.findByUsuarioId(USUARIO_ID)).thenReturn(Optional.of(configuracion));
+        when(configuracion.estaActiva()).thenReturn(true);
+        when(configuracion.getCodigosRespaldo()).thenReturn(List.of("hash-otro"));
+        when(passwordEncoder.matches("87654321", "hash-otro")).thenReturn(false);
+
+        assertFalse(servicio.verificarSegundoFactor(TOKEN, "87654321"));
+        verify(procesos).registrarIntentoFallido(TOKEN, EstadoAutenticacion.SEGUNDO_FACTOR_PENDIENTE);
+    }
+
+    @Test
+    void debeRechazarCodigoConLongitudInvalida() {
+        prepararProceso();
+        when(proceso.getUsuarioId()).thenReturn(USUARIO_ID);
+
+        assertFalse(servicio.verificarSegundoFactor(TOKEN, "12345"));
+        assertFalse(servicio.verificarSegundoFactor(TOKEN, "1234567"));
+        assertFalse(servicio.verificarSegundoFactor(TOKEN, "123456789"));
+        assertFalse(servicio.verificarSegundoFactor(TOKEN, "abcdef"));
     }
 
     private void prepararProceso() {

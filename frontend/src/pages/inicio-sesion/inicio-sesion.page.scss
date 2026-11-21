@@ -235,6 +235,66 @@ input[aria-invalid='true'] {
 	border-color: var(--color-primary);
 }
 
+.aviso--advertencia {
+	color: #7c4a03;
+	background: #fef5e7;
+	border-color: var(--color-warning);
+}
+
+/* Códigos de respaldo MFA */
+.respaldo-contenedor {
+	display: grid;
+	gap: 16px;
+}
+
+.lista-codigos-respaldo {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 10px;
+	margin: 8px 0;
+	padding: 0;
+	list-style: none;
+}
+
+.item-codigo-respaldo {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 8px;
+	background: var(--color-primary-soft);
+	border: 1px solid var(--color-border);
+	border-radius: 6px;
+}
+
+.item-codigo-respaldo code {
+	color: var(--color-primary-dark);
+	font-family: monospace;
+	font-size: 1.125rem;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+}
+
+.acciones-respaldo {
+	display: flex;
+	gap: 12px;
+}
+
+.acciones-respaldo .boton {
+	flex: 1;
+}
+
+.boton--secundario {
+	color: var(--color-primary);
+	background: transparent;
+	border-color: var(--color-primary);
+
+	&:hover:not(:disabled) {
+		color: var(--color-surface);
+		background: var(--color-primary);
+	}
+}
+
 .boton:disabled {
 	cursor: wait;
 	opacity: 0.75;

@@ -2,6 +2,7 @@
 package esibuy.identidad.service;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.OptionalLong;
 
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
@@ -10,6 +11,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -40,6 +42,7 @@ public class VerificacionTotpService {
     private final MongoTemplate mongoTemplate;
 
     private final ControlIntentosAutenticacionService controlIntentos;
+    private final PasswordEncoder passwordEncoder;
 
     public VerificacionTotpService(
             AutenticacionPendienteService procesos,
@@ -47,7 +50,8 @@ public class VerificacionTotpService {
             TotpService totpService,
             CifradoTotpService cifradoTotpService,
             MongoTemplate mongoTemplate,
-            ControlIntentosAutenticacionService controlIntentos) {
+            ControlIntentosAutenticacionService controlIntentos,
+            PasswordEncoder passwordEncoder) {
 
         this.procesos = procesos;
         this.configuraciones = configuraciones;
@@ -55,16 +59,17 @@ public class VerificacionTotpService {
         this.cifradoTotpService = cifradoTotpService;
         this.mongoTemplate = mongoTemplate;
         this.controlIntentos = controlIntentos;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /**
-     * Verifica un código TOTP y avanza el proceso MFA.
+     * Verifica un código TOTP o código de respaldo y avanza el proceso MFA.
      *
-     * El periodo aceptado y la transición del proceso
-     * se actualizan dentro de la misma transacción.
+     * Impide reutilizar periodos TOTP previamente aceptados o
+     * códigos de respaldo ya consumidos.
      *
      * @param tokenProceso token temporal del proceso
-     * @param codigo código de seis dígitos del autenticador
+     * @param codigo código de seis dígitos del autenticador o de ocho dígitos de respaldo
      * @return true si se verifica correctamente
      */
     @Transactional(transactionManager = "mfaMongoTransactionManager")
@@ -95,7 +100,7 @@ public class VerificacionTotpService {
                                 + "Inténtalo más tarde");
         }
 
-        if (codigo == null || !codigo.matches("\\d{6}")) {
+        if (codigo == null || (!codigo.matches("\\d{6}") && !codigo.matches("\\d{8}"))) {
             registrarFallo(tokenProceso);
             return false;
         }
@@ -109,6 +114,16 @@ public class VerificacionTotpService {
             return false;
         }
 
+        // Si el código tiene 8 dígitos, verificar como código de respaldo
+        if (codigo.matches("\\d{8}")) {
+            if (verificarYConsumirCodigoRespaldo(tokenProceso, proceso, configuracion, codigo)) {
+                return true;
+            }
+            registrarFallo(tokenProceso);
+            return false;
+        }
+
+        // Si tiene 6 dígitos, verificar primero como código TOTP
         String secreto = cifradoTotpService.descifrar(
                 proceso.getUsuarioId(),
                 configuracion.getSecretoCifrado(),
@@ -120,20 +135,70 @@ public class VerificacionTotpService {
                 totpService.buscarPeriodoValido(
                         secreto, codigo, ahora);
 
-        if (periodoValido.isEmpty()) {
-            registrarFallo(tokenProceso);
+        if (periodoValido.isPresent()) {
+            long periodo = periodoValido.getAsLong();
+            if (reservarPeriodoTotp(proceso, periodo)) {
+                return avanzarProcesoASegundoFactorVerificado(proceso);
+            }
+        }
+
+        // Si no fue válido como TOTP, comprobar si coincide con algún código de respaldo
+        if (verificarYConsumirCodigoRespaldo(tokenProceso, proceso, configuracion, codigo)) {
+            return true;
+        }
+
+        registrarFallo(tokenProceso);
+        return false;
+    }
+
+    private boolean verificarYConsumirCodigoRespaldo(
+            String tokenProceso,
+            AutenticacionPendiente proceso,
+            ConfiguracionTotp configuracion,
+            String codigo) {
+
+        if (passwordEncoder == null) {
             return false;
         }
 
-        long periodo = periodoValido.getAsLong();
-
-        if (!reservarPeriodoTotp(proceso, periodo)) {
-            // El código puede ser válido matemáticamente,
-            // pero pertenecer a un periodo ya utilizado.
-            registrarFallo(tokenProceso);
+        List<String> hashes = configuracion.getCodigosRespaldo();
+        if (hashes == null || hashes.isEmpty()) {
             return false;
         }
 
+        String hashValido = null;
+        for (String hash : hashes) {
+            if (passwordEncoder.matches(codigo, hash)) {
+                hashValido = hash;
+                break;
+            }
+        }
+
+        if (hashValido == null) {
+            return false;
+        }
+
+        Query consultaConfig = Query.query(
+                Criteria.where(ConfiguracionTotp::getUsuarioId)
+                        .is(proceso.getUsuarioId())
+                        .and("codigosRespaldo").is(hashValido)
+        );
+        Update actualizacionConfig = new Update().pull("codigosRespaldo", hashValido);
+        ConfiguracionTotp actualizada = mongoTemplate.findAndModify(
+                consultaConfig,
+                actualizacionConfig,
+                FindAndModifyOptions.options().returnNew(true),
+                ConfiguracionTotp.class
+        );
+
+        if (actualizada == null) {
+            return false;
+        }
+
+        return avanzarProcesoASegundoFactorVerificado(proceso);
+    }
+
+    private boolean avanzarProcesoASegundoFactorVerificado(AutenticacionPendiente proceso) {
         Query consultaProceso = Query.query(
                 Criteria.where(AutenticacionPendiente::getHashTokenProceso)
                         .is(proceso.getHashTokenProceso())
@@ -157,10 +222,8 @@ public class VerificacionTotpService {
         ).getModifiedCount();
 
         if (modificados != 1) {
-            // La excepción provoca rollback de la reserva
-            // del periodo TOTP realizada anteriormente.
             throw new IllegalStateException(
-                    "No se pudo finalizar la verificación TOTP");
+                    "No se pudo finalizar la verificación del segundo factor");
         }
 
         return true;

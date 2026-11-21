@@ -3,12 +3,14 @@ package esibuy.identidad.service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Instant;
-
-import org.springframework.stereotype.Service;
-
-
+import java.util.List;
 import java.util.OptionalLong;
+import java.util.stream.IntStream;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
 
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,12 +45,15 @@ public class VinculacionTotpService {
     private final MongoTemplate mongoTemplate;
 
     private static final String EMISOR = "ESIBuy";
+    private static final int NUMERO_CODIGOS_RESPALDO = 8;
+    private static final int LIMITE_CODIGO_RESPALDO = 100_000_000;
 
     private final AutenticacionPendienteService procesos;
     private final UsuarioRepository usuarios;
     private final ConfiguracionTotpRepository configuraciones;
     private final TotpService totpService;
     private final CifradoTotpService cifradoService;
+    private final PasswordEncoder passwordEncoder;
 
     public VinculacionTotpService(
             AutenticacionPendienteService procesos,
@@ -56,7 +61,8 @@ public class VinculacionTotpService {
             ConfiguracionTotpRepository configuraciones,
             TotpService totpService,
             CifradoTotpService cifradoService,
-            MongoTemplate mongoTemplate) {
+            MongoTemplate mongoTemplate,
+            PasswordEncoder passwordEncoder) {
 
         this.procesos = procesos;
         this.usuarios = usuarios;
@@ -64,6 +70,7 @@ public class VinculacionTotpService {
         this.totpService = totpService;
         this.cifradoService = cifradoService;
         this.mongoTemplate = mongoTemplate;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /**
@@ -276,7 +283,7 @@ public class VinculacionTotpService {
 
     
         /**
-         * Confirma y activa una configuración TOTP pendiente.
+         * Confirma y activa una configuración TOTP pendiente, generando códigos de respaldo.
          *
          * El proceso temporal se reserva atómicamente antes
          * de modificar la configuración del autenticador.
@@ -285,10 +292,10 @@ public class VinculacionTotpService {
          *
          * @param tokenProceso token temporal de autenticación
          * @param codigo código TOTP proporcionado por el usuario
-         * @return true si la vinculación se ha completado
+         * @return lista de códigos de respaldo generados en texto plano, o lista vacía si falla la verificación
          */
         @Transactional(transactionManager = "mfaMongoTransactionManager")
-        public boolean confirmarVinculacion(
+        public List<String> confirmarVinculacion(
                 String tokenProceso,
                 String codigo) {
 
@@ -333,14 +340,19 @@ public class VinculacionTotpService {
                 procesos.registrarIntentoFallido(
                         tokenProceso,
                         estadoRequerido);
-                return false;
+                return List.of();
         }
 
         // Reservar el proceso antes de activar el autenticador.
         if (!procesos.reservarActivacionTotp(
                 tokenProceso, usuario.getId())) {
-                return false;
+                return List.of();
         }
+
+        List<String> codigosPlanos = generarCodigosRespaldo();
+        List<String> codigosHasheados = passwordEncoder != null
+                ? codigosPlanos.stream().map(passwordEncoder::encode).toList()
+                : codigosPlanos;
 
         // Activar TOTP solamente si sigue sin activar y vigente.
         Query consulta = new Query(
@@ -358,7 +370,8 @@ public class VinculacionTotpService {
 
         Update actualizacion = new Update()
                 .set(ConfiguracionTotp::getFechaActivacion, Instant.now())
-                .set(ConfiguracionTotp::getUltimoPeriodoAceptado, periodo.getAsLong());
+                .set(ConfiguracionTotp::getUltimoPeriodoAceptado, periodo.getAsLong())
+                .set("codigosRespaldo", codigosHasheados);
 
         ConfiguracionTotp activada = mongoTemplate.findAndModify(
                 consulta,
@@ -378,7 +391,14 @@ public class VinculacionTotpService {
                         "No se pudo completar el proceso de vinculación");
         }
 
-        return true;
+        return codigosPlanos;
+        }
+
+        public List<String> generarCodigosRespaldo() {
+                SecureRandom random = new SecureRandom();
+                return IntStream.range(0, NUMERO_CODIGOS_RESPALDO)
+                        .mapToObj(i -> String.format("%08d", random.nextInt(LIMITE_CODIGO_RESPALDO)))
+                        .toList();
         }
 
 }

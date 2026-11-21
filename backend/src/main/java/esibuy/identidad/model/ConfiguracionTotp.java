@@ -2,6 +2,8 @@
 package esibuy.identidad.model;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 import org.springframework.data.annotation.Id;
@@ -43,6 +45,9 @@ public class ConfiguracionTotp {
     private Instant fechaActivacion;
 
     private Long ultimoPeriodoAceptado;
+
+    /** Códigos de respaldo almacenados como hashes. */
+    private List<String> codigosRespaldo = new ArrayList<>();
 
     protected ConfiguracionTotp() {
         // Constructor requerido por Spring Data MongoDB.
@@ -122,5 +127,13 @@ public class ConfiguracionTotp {
 
     public Long getUltimoPeriodoAceptado() {
         return ultimoPeriodoAceptado;
+    }
+
+    public List<String> getCodigosRespaldo() {
+        return codigosRespaldo != null ? codigosRespaldo : List.of();
+    }
+
+    public void setCodigosRespaldo(List<String> codigosRespaldo) {
+        this.codigosRespaldo = codigosRespaldo != null ? new ArrayList<>(codigosRespaldo) : new ArrayList<>();
     }
 }
