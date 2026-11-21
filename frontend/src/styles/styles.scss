@@ -3,7 +3,7 @@
 /* Estilos base de Ionic */
 @import "@ionic/angular/css/core.css";
 @import "@ionic/angular/css/normalize.css";
-@import "@ionic/angular/css/structure.css";
+// @import "@ionic/angular/css/structure.css"; NO DEJA SCROLEAR
 @import "@ionic/angular/css/typography.css";
 /* Variables de diseño comunes del equipo (mismos valores que el resto de vistas de ESIBuy) */
 :root {
@@ -38,6 +38,12 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* Asegurar scroll fluido tanto en web como en móvil */
+html, body {
+  overflow-y: auto;
+  min-height: 100%;
 }
 
 body {

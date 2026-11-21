@@ -405,6 +405,17 @@
     margin-top: var(--space-2);
   }
 
+  .product-purchase {
+    gap: var(--space-2);
+  }
+
+  .list-button,
+  .cart-button {
+    width: 38px;
+    height: 38px;
+    font-size: 1.25rem;
+    border-radius: 6px;
+  }
 }
 .product-card-bloqueado {
   background: var(--color-surface-muted);
@@ -532,10 +543,15 @@
   .catalog-filters {
     flex-direction: column;
     align-items: stretch;
+    gap: var(--space-3);
   }
 
-  .filter-field input[type='number'],
+  .filter-field input[type='number'] {
+    width: 100%;
+  }
+
   .filter-search {
+    flex: 0 1 auto;
     width: 100%;
   }
 }
@@ -581,3 +597,51 @@
   font-size: 0.875rem;
   font-weight: 600;
 }
+
+
+/* --- Adaptación móvil del catálogo (TASK 327) --- */
+@media (max-width: 900px) {
+  .product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .catalog-hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    text-align: center;
+  }
+
+  .catalog-section-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .product-card-body {
+    padding: var(--space-3);
+  }
+
+  .product-title {
+    font-size: 0.875rem;
+  }
+
+  .product-price strong {
+    font-size: 1.125rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .product-grid {
+    grid-template-columns: 1fr; /* Para pantallas muy estrechas, 1 columna completa */
+  }
+}
+
