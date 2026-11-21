@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DialogoConfirmacionComponent } from '../../../components/dialogo-confirmacion/dialogo-confirmacion.component';
 import { AlertaService } from '../../../services/tienda/alerta.service';
 import { AlertaProductoNuevo } from '../../../types/alerta';
 
@@ -15,6 +16,8 @@ const MENSAJE_SIN_CONEXION = 'No se ha podido conectar con el servidor. Inténta
 const MENSAJE_SIN_PERMISOS = 'Solo los clientes pueden consultar sus alertas.';
 const MENSAJE_ERROR = 'No se han podido cargar tus alertas. Inténtalo de nuevo.';
 const MENSAJE_NO_MARCADA = 'No se ha podido marcar la alerta como leída. Inténtalo de nuevo.';
+const MENSAJE_NO_ELIMINADA = 'No se ha podido eliminar la alerta. Inténtalo de nuevo.';
+const MENSAJE_NO_ELIMINADAS_TODAS = 'No se han podido eliminar las alertas. Inténtalo de nuevo.';
 
 /**
  * HDU 292: página "Mis alertas". El cliente ve aquí los productos nuevos que se han publicado en sus categorías
@@ -27,7 +30,7 @@ const MENSAJE_NO_MARCADA = 'No se ha podido marcar la alerta como leída. Intén
  */
 @Component({
   selector: 'app-alertas',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, DialogoConfirmacionComponent],
   templateUrl: './alertas.component.html',
   styleUrl: './alertas.component.scss',
 })
@@ -49,6 +52,13 @@ export class AlertasComponent implements OnInit {
     const total = this.alertas().length;
     return `${total} ${total === 1 ? 'alerta' : 'alertas'}, ${this.alertaService.noLeidas()} sin leer`;
   });
+
+  /** Alerta que se va a eliminar; mientras no es null se muestra el diálogo de confirmación. */
+  protected readonly alertaAEliminar = signal<AlertaProductoNuevo | null>(null);
+  /** True cuando se muestra el diálogo de confirmación para eliminar todas las alertas. */
+  protected readonly confirmandoEliminarTodas = signal(false);
+  /** True mientras se procesa la eliminación en el backend (el botón del diálogo se desactiva). */
+  protected readonly eliminando = signal(false);
 
   /** Angular lo llama una vez al mostrar la página: es el momento de pedir los datos. */
   ngOnInit(): void {
@@ -78,6 +88,77 @@ export class AlertasComponent implements OnInit {
     this.aviso.set('');
     this.alertaService.marcarLeida(alerta.id).subscribe({
       error: () => this.aviso.set(MENSAJE_NO_MARCADA),
+    });
+  }
+
+  /**
+   * Abre el diálogo de confirmación para eliminar la alerta por si se ha pulsado por error.
+   */
+  solicitarEliminacion(alerta: AlertaProductoNuevo): void {
+    this.aviso.set('');
+    this.alertaAEliminar.set(alerta);
+  }
+
+  /** Cancela la eliminación y cierra el diálogo. */
+  cancelarEliminacion(): void {
+    this.alertaAEliminar.set(null);
+  }
+
+  /**
+   * El cliente ha confirmado en el diálogo: se envía la petición de borrado lógico
+   * y la alerta desaparece de la vista al completarse.
+   */
+  confirmarEliminacion(): void {
+    const alerta = this.alertaAEliminar();
+    if (alerta === null) {
+      return;
+    }
+    this.eliminando.set(true);
+    this.alertaService.eliminarAlerta(alerta.id).subscribe({
+      next: () => {
+        this.terminarEliminacion();
+      },
+      error: () => {
+        this.terminarEliminacion();
+        this.aviso.set(MENSAJE_NO_ELIMINADA);
+      },
+    });
+  }
+
+  private terminarEliminacion(): void {
+    this.eliminando.set(false);
+    this.alertaAEliminar.set(null);
+  }
+
+  /** Texto del diálogo de confirmación. */
+  preguntaEliminar(alerta: AlertaProductoNuevo): string {
+    return `¿Seguro que quieres eliminar la alerta del producto "${alerta.nombreProducto}"?`;
+  }
+
+  /** Abre el diálogo de confirmación para eliminar todas las alertas. */
+  solicitarEliminarTodas(): void {
+    this.aviso.set('');
+    this.confirmandoEliminarTodas.set(true);
+  }
+
+  /** Cancela la eliminación masiva y cierra el diálogo. */
+  cancelarEliminarTodas(): void {
+    this.confirmandoEliminarTodas.set(false);
+  }
+
+  /** Confirma la eliminación de todas las alertas. */
+  confirmarEliminarTodas(): void {
+    this.eliminando.set(true);
+    this.alertaService.eliminarTodas().subscribe({
+      next: () => {
+        this.eliminando.set(false);
+        this.confirmandoEliminarTodas.set(false);
+      },
+      error: () => {
+        this.eliminando.set(false);
+        this.confirmandoEliminarTodas.set(false);
+        this.aviso.set(MENSAJE_NO_ELIMINADAS_TODAS);
+      },
     });
   }
 

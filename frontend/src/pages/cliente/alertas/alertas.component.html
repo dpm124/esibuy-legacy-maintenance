@@ -15,9 +15,19 @@
       Te avisamos aquí cuando se publica un producto nuevo en alguna de tus categorías favoritas.
     </p>
   </div>
-  <!-- El contador solo aparece cuando ya hay alertas -->
+  <!-- El contador y el botón de vaciar solo aparecen cuando ya hay alertas -->
   @if (estado() === 'cargada' && alertas().length > 0) {
-    <span class="result-count">{{ textoContador() }}</span>
+    <div class="cabecera-acciones">
+      <span class="result-count">{{ textoContador() }}</span>
+      <button
+        type="button"
+        class="secondary-button boton-eliminar-todas"
+        (click)="solicitarEliminarTodas()"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">delete_sweep</span>
+        Eliminar todas
+      </button>
+    </div>
   }
 </div>
 
@@ -89,15 +99,52 @@
                 alerta.fecha | date: 'dd/MM/yyyy HH:mm'
               }}</time>
             </div>
-            @if (!alerta.leida) {
-              <button type="button" class="accion-alerta" (click)="marcarLeida(alerta)">
-                <span class="material-symbols-outlined" aria-hidden="true">done</span>
-                Marcar como leída
+            <div class="acciones-alerta">
+              @if (!alerta.leida) {
+                <button type="button" class="accion-alerta" (click)="marcarLeida(alerta)">
+                  <span class="material-symbols-outlined" aria-hidden="true">done</span>
+                  Marcar como leída
+                </button>
+              }
+              <button
+                type="button"
+                class="accion-alerta accion-peligro boton-eliminar"
+                [attr.aria-label]="'Eliminar alerta de ' + alerta.nombreProducto"
+                (click)="solicitarEliminacion(alerta)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                Eliminar
               </button>
-            }
+            </div>
           </li>
         }
       </ul>
     }
   }
+}
+
+<!-- Diálogo de confirmación antes de eliminar la alerta por si se pulsa por error -->
+@if (alertaAEliminar(); as alerta) {
+  <app-dialogo-confirmacion
+    titulo="Eliminar alerta"
+    [mensaje]="preguntaEliminar(alerta)"
+    textoConfirmar="Sí, eliminar"
+    [peligroso]="true"
+    [ocupado]="eliminando()"
+    (confirmar)="confirmarEliminacion()"
+    (cancelar)="cancelarEliminacion()"
+  />
+}
+
+<!-- Diálogo de confirmación para eliminar todas las alertas -->
+@if (confirmandoEliminarTodas()) {
+  <app-dialogo-confirmacion
+    titulo="Eliminar todas las alertas"
+    mensaje="¿Seguro que quieres eliminar todas las alertas de tu bandeja? Esta acción retirará todas las notificaciones."
+    textoConfirmar="Sí, eliminar todas"
+    [peligroso]="true"
+    [ocupado]="eliminando()"
+    (confirmar)="confirmarEliminarTodas()"
+    (cancelar)="cancelarEliminarTodas()"
+  />
 }

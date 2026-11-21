@@ -57,6 +57,30 @@ export class AlertaService {
     );
   }
 
+  /**
+   * Da de baja lógica una alerta (DELETE /api/alertas/{id}, responde 204 sin contenido)
+   * y, cuando el servidor lo confirma, la retira de la lista guardada para que desaparezca de la vista al instante.
+   */
+  eliminarAlerta(id: string): Observable<void> {
+    return this.http.delete<void>(`${URL_ALERTAS}/${id}`).pipe(
+      tap(() =>
+        this.alertasSignal.update((alertas) =>
+          alertas.filter((alerta) => alerta.id !== id),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * Da de baja lógica todas las alertas del cliente (DELETE /api/alertas, responde 204 sin contenido)
+   * y vacía la lista guardada para retirar todas las alertas de la vista al instante y poner el contador a 0.
+   */
+  eliminarTodas(): Observable<void> {
+    return this.http.delete<void>(URL_ALERTAS).pipe(
+      tap(() => this.alertasSignal.set([])),
+    );
+  }
+
   /** Olvida las alertas guardadas: se usa al cerrar sesión para que no las vea la siguiente persona. */
   limpiar(): void {
     this.alertasSignal.set([]);

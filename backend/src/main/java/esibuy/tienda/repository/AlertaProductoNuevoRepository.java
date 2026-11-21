@@ -17,6 +17,13 @@ public interface AlertaProductoNuevoRepository extends MongoRepository<AlertaPro
     List<AlertaProductoNuevo> findTop50ByUsuarioIdOrderByFechaDesc(String usuarioId);
 
     /**
+     * Qué: Devuelve todas las alertas de un cliente.
+     * Para qué: Poder aplicar acciones masivas como la eliminación de todas sus alertas.
+     * Cómo: Spring Data deriva la consulta filtrando por usuario.
+     */
+    List<AlertaProductoNuevo> findByUsuarioId(String usuarioId);
+
+    /**
      * Qué: Busca una alerta que pertenezca a un cliente concreto.
      * Para qué: Impedir que un cliente lea o modifique las alertas de otro.
      * Cómo: Spring Data filtra a la vez por id de la alerta y por usuario.

@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
 
+import esibuy.exception.AccesoDenegadoException;
 import esibuy.exception.RecursoNoEncontradoException;
 import esibuy.identidad.model.Cliente;
 import esibuy.identidad.repository.ClienteRepository;
@@ -123,6 +124,7 @@ public class AlertaProductoNuevoService {
 
         Set<String> productosALaVenta = idsProductosALaVenta(alertas);
         return alertas.stream()
+                .filter(AlertaProductoNuevo::isActivo)
                 .filter(alerta -> productosALaVenta.contains(alerta.getProductoId()))
                 .map(this::aDto)
                 .toList();
@@ -160,6 +162,43 @@ public class AlertaProductoNuevoService {
         if (!alerta.isLeida()) {
             alerta.marcarLeida();
             alertaRepository.save(alerta);
+        }
+    }
+
+    /**
+     * Qué: Da de baja lógica una alerta de la bandeja del cliente autenticado.
+     * Para qué: Que deje de aparecer en su lista sin destruir el registro físico en MongoDB.
+     * Cómo: Busca la alerta por id; si no existe lanza 404, si pertenece a otro cliente lanza 403 Forbidden
+     *     (AccesoDenegadoException) con mensaje neutro, y si pertenece al cliente cambia activo a false y guarda.
+     */
+    public void eliminarAlerta(String usuarioId, String idAlerta) {
+        AlertaProductoNuevo alerta = alertaRepository.findById(idAlerta)
+                .orElseThrow(() -> new RecursoNoEncontradoException(ALERTA_NO_ENCONTRADA));
+
+        if (!alerta.getUsuarioId().equals(usuarioId)) {
+            throw new AccesoDenegadoException();
+        }
+
+        if (alerta.isActivo()) {
+            alerta.desactivar();
+            alertaRepository.save(alerta);
+        }
+    }
+
+    /**
+     * Qué: Da de baja lógica todas las alertas de la bandeja del cliente autenticado.
+     * Para qué: Permitir al cliente vaciar su bandeja al completo sin destruir el histórico físico en MongoDB.
+     * Cómo: Busca todas las alertas del cliente, filtra las activas, las desactiva y las persiste en lote.
+     */
+    public void eliminarTodasAlertas(String usuarioId) {
+        List<AlertaProductoNuevo> alertas = alertaRepository.findByUsuarioId(usuarioId);
+        List<AlertaProductoNuevo> activas = alertas.stream()
+                .filter(AlertaProductoNuevo::isActivo)
+                .toList();
+
+        if (!activas.isEmpty()) {
+            activas.forEach(AlertaProductoNuevo::desactivar);
+            alertaRepository.saveAll(activas);
         }
     }
 
