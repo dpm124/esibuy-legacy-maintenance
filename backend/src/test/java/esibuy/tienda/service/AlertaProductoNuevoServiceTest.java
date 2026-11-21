@@ -247,7 +247,7 @@ class AlertaProductoNuevoServiceTest {
     @Test
     @DisplayName("Sin alertas devuelve una lista vacía sin consultar productos")
     void listarAlertas_sinAlertas_devuelveListaVacia() {
-        when(alertaRepository.findTop50ByUsuarioIdOrderByFechaDesc(USUARIO)).thenReturn(List.of());
+        when(alertaRepository.findTop50ByUsuarioIdAndActivoTrueOrderByFechaDesc(USUARIO)).thenReturn(List.of());
 
         assertThat(alertaService.listarAlertas(USUARIO)).isEmpty();
 
@@ -261,7 +261,7 @@ class AlertaProductoNuevoServiceTest {
         Producto sinStock = producto(true, 0, new ObjectId());
         String productoBorrado = new ObjectId().toHexString();
         Instant ahora = Instant.parse("2026-11-18T10:00:00Z");
-        when(alertaRepository.findTop50ByUsuarioIdOrderByFechaDesc(USUARIO)).thenReturn(List.of(
+        when(alertaRepository.findTop50ByUsuarioIdAndActivoTrueOrderByFechaDesc(USUARIO)).thenReturn(List.of(
                 alerta("a1", aLaVenta.getId().toHexString(), false, ahora),
                 alerta("a2", sinStock.getId().toHexString(), false, ahora.minusSeconds(60)),
                 alerta("a3", productoBorrado, true, ahora.minusSeconds(120)),
@@ -286,7 +286,7 @@ class AlertaProductoNuevoServiceTest {
     @DisplayName("Marcar una alerta pendiente la guarda como leída")
     void marcarLeida_alertaPendiente_laGuardaLeida() {
         AlertaProductoNuevo alerta = alerta("a1", new ObjectId().toHexString(), false, Instant.now());
-        when(alertaRepository.findByIdAndUsuarioId("a1", USUARIO)).thenReturn(Optional.of(alerta));
+        when(alertaRepository.findByIdAndUsuarioIdAndActivoTrue("a1", USUARIO)).thenReturn(Optional.of(alerta));
 
         alertaService.marcarLeida(USUARIO, "a1");
 
@@ -298,7 +298,7 @@ class AlertaProductoNuevoServiceTest {
     @DisplayName("Marcar una alerta que ya estaba leída no vuelve a guardarla")
     void marcarLeida_alertaYaLeida_noGuarda() {
         AlertaProductoNuevo alerta = alerta("a1", new ObjectId().toHexString(), true, Instant.now());
-        when(alertaRepository.findByIdAndUsuarioId("a1", USUARIO)).thenReturn(Optional.of(alerta));
+        when(alertaRepository.findByIdAndUsuarioIdAndActivoTrue("a1", USUARIO)).thenReturn(Optional.of(alerta));
 
         alertaService.marcarLeida(USUARIO, "a1");
 
@@ -308,12 +308,64 @@ class AlertaProductoNuevoServiceTest {
     @Test
     @DisplayName("Marcar una alerta inexistente o de otro cliente lanza 'no encontrado'")
     void marcarLeida_alertaAjenaOInexistente_lanzaNoEncontrado() {
-        when(alertaRepository.findByIdAndUsuarioId("a1", USUARIO)).thenReturn(Optional.empty());
+        when(alertaRepository.findByIdAndUsuarioIdAndActivoTrue("a1", USUARIO)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> alertaService.marcarLeida(USUARIO, "a1"))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .hasMessage("No se encontró la alerta");
 
         verify(alertaRepository, never()).save(any());
+    }
+
+    // --- Eliminar alerta (borrado lógico) ------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("Eliminar una alerta activa aplica borrado lógico (activo=false) y la guarda")
+    void eliminarAlerta_alertaActiva_laDesactivaYGuarda() {
+        AlertaProductoNuevo alerta = alerta("a1", new ObjectId().toHexString(), false, Instant.now());
+        when(alertaRepository.findByIdAndUsuarioIdAndActivoTrue("a1", USUARIO)).thenReturn(Optional.of(alerta));
+
+        alertaService.eliminarAlerta(USUARIO, "a1");
+
+        assertThat(alerta.isActivo()).isFalse();
+        verify(alertaRepository).save(alerta);
+    }
+
+    @Test
+    @DisplayName("Eliminar una alerta inexistente, inactiva o de otro cliente lanza 404 neutro anti-fugas")
+    void eliminarAlerta_alertaAjenaOInexistente_lanzaNoEncontrado() {
+        when(alertaRepository.findByIdAndUsuarioIdAndActivoTrue("a1", USUARIO)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> alertaService.eliminarAlerta(USUARIO, "a1"))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessage("No se encontró la alerta");
+
+        verify(alertaRepository, never()).save(any());
+    }
+
+    // --- Eliminar todas las alertas -----------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("Eliminar todas las alertas desactiva en lote las alertas activas del cliente")
+    void eliminarTodasAlertas_conAlertasActivas_lasDesactivaYGuardaTodas() {
+        AlertaProductoNuevo a1 = alerta("a1", new ObjectId().toHexString(), false, Instant.now());
+        AlertaProductoNuevo a2 = alerta("a2", new ObjectId().toHexString(), true, Instant.now());
+        when(alertaRepository.findByUsuarioIdAndActivoTrue(USUARIO)).thenReturn(List.of(a1, a2));
+
+        alertaService.eliminarTodasAlertas(USUARIO);
+
+        assertThat(a1.isActivo()).isFalse();
+        assertThat(a2.isActivo()).isFalse();
+        verify(alertaRepository).saveAll(List.of(a1, a2));
+    }
+
+    @Test
+    @DisplayName("Eliminar todas cuando no hay alertas activas no persiste nada")
+    void eliminarTodasAlertas_sinAlertasActivas_noGuarda() {
+        when(alertaRepository.findByUsuarioIdAndActivoTrue(USUARIO)).thenReturn(List.of());
+
+        alertaService.eliminarTodasAlertas(USUARIO);
+
+        verify(alertaRepository, never()).saveAll(any());
     }
 }

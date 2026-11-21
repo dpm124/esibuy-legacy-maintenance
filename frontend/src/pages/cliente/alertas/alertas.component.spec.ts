@@ -97,16 +97,19 @@ describe('AlertasComponent (HDU 292)', () => {
     expect(elemento.querySelector('.enlace-producto')?.getAttribute('href')).toBe('/catalogo/detalle-producto/p1');
   });
 
-  it('las alertas sin leer llevan la insignia "Nueva" y el botón "Marcar como leída"; las leídas no', () => {
+  it('las alertas sin leer llevan la insignia "Nueva" y el botón "Marcar como leída"; ambas llevan "Eliminar"', () => {
     cargar(ALERTAS);
 
     const [pendiente, leida] = Array.from(elemento.querySelectorAll('.tarjeta-alerta'));
     expect(pendiente.classList).toContain('alerta-pendiente');
     expect(pendiente.querySelector('.insignia-nueva')?.textContent).toContain('Nueva');
-    expect(pendiente.querySelector('.accion-alerta')?.textContent).toContain('Marcar como leída');
+    expect(pendiente.querySelector('.accion-alerta:not(.boton-eliminar)')?.textContent).toContain('Marcar como leída');
+    expect(pendiente.querySelector('.boton-eliminar')?.textContent).toContain('Eliminar');
+
     expect(leida.classList).not.toContain('alerta-pendiente');
     expect(leida.querySelector('.insignia-nueva')).toBeNull();
-    expect(leida.querySelector('.accion-alerta')).toBeNull();
+    expect(leida.querySelector('.accion-alerta:not(.boton-eliminar)')).toBeNull();
+    expect(leida.querySelector('.boton-eliminar')?.textContent).toContain('Eliminar');
   });
 
   it('el contador dice cuántas alertas hay y cuántas están sin leer', () => {
@@ -125,7 +128,7 @@ describe('AlertasComponent (HDU 292)', () => {
     peticion.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
     expect(elemento.querySelector('.insignia-nueva')).toBeNull();
-    expect(elemento.querySelector('.accion-alerta')).toBeNull();
+    expect(elemento.querySelector('.accion-alerta:not(.boton-eliminar)')).toBeNull();
     expect(texto('.result-count')).toBe('2 alertas, 0 sin leer');
   });
 
@@ -201,5 +204,93 @@ describe('AlertasComponent (HDU 292)', () => {
     fixture.detectChanges();
 
     expect(texto('[role="alert"]')).toBe('No se ha podido conectar con el servidor. Inténtalo de nuevo más tarde.');
+  });
+
+  it('al pulsar "Eliminar" en una tarjeta se abre el diálogo de confirmación y al cancelar no borra', () => {
+    cargar(ALERTAS);
+
+    pulsar('.boton-eliminar');
+
+    expect(elemento.querySelector('app-dialogo-confirmacion')).not.toBeNull();
+    expect(texto('app-dialogo-confirmacion .mensaje')).toContain('Auriculares Bluetooth');
+
+    // Pulsar Cancelar dentro del diálogo
+    pulsar('app-dialogo-confirmacion .secondary-button');
+
+    expect(elemento.querySelector('app-dialogo-confirmacion')).toBeNull();
+    http.expectNone(`${URL_ALERTAS}/a1`);
+  });
+
+  it('al confirmar la eliminación de una alerta se envía DELETE y desaparece de la vista', () => {
+    cargar(ALERTAS);
+
+    pulsar('.boton-eliminar');
+    pulsar('app-dialogo-confirmacion .boton-confirmar');
+
+    const peticion = http.expectOne(`${URL_ALERTAS}/a1`);
+    expect(peticion.request.method).toBe('DELETE');
+    peticion.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('app-dialogo-confirmacion')).toBeNull();
+    expect(elemento.querySelectorAll('.tarjeta-alerta').length).toBe(1);
+    expect(texto('.result-count')).toBe('1 alerta, 0 sin leer');
+  });
+
+  it('si falla la eliminación de una alerta, muestra el aviso de error', () => {
+    cargar(ALERTAS);
+
+    pulsar('.boton-eliminar');
+    pulsar('app-dialogo-confirmacion .boton-confirmar');
+
+    http.expectOne(`${URL_ALERTAS}/a1`).flush('error', { status: 500, statusText: 'Internal Error' });
+    fixture.detectChanges();
+
+    expect(texto('.aviso-error')).toContain('No se ha podido eliminar la alerta');
+    expect(elemento.querySelectorAll('.tarjeta-alerta').length).toBe(2);
+  });
+
+  it('el botón "Eliminar todas" abre el diálogo de confirmación masiva y al cancelar no borra nada', () => {
+    cargar(ALERTAS);
+
+    expect(elemento.querySelector('.boton-eliminar-todas')).not.toBeNull();
+    pulsar('.boton-eliminar-todas');
+
+    expect(elemento.querySelector('app-dialogo-confirmacion')).not.toBeNull();
+    expect(texto('app-dialogo-confirmacion')).toContain('Eliminar todas las alertas');
+
+    pulsar('app-dialogo-confirmacion .secondary-button');
+
+    expect(elemento.querySelector('app-dialogo-confirmacion')).toBeNull();
+    http.expectNone(URL_ALERTAS);
+  });
+
+  it('al confirmar eliminar todas se envía DELETE a /api/alertas y la vista pasa a estado vacío', () => {
+    cargar(ALERTAS);
+
+    pulsar('.boton-eliminar-todas');
+    pulsar('app-dialogo-confirmacion .boton-confirmar');
+
+    const peticion = http.expectOne(URL_ALERTAS);
+    expect(peticion.request.method).toBe('DELETE');
+    peticion.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('app-dialogo-confirmacion')).toBeNull();
+    expect(elemento.querySelectorAll('.tarjeta-alerta').length).toBe(0);
+    expect(texto('#titulo-vacio')).toBe('Todavía no tienes alertas');
+  });
+
+  it('si falla eliminar todas las alertas muestra aviso de error', () => {
+    cargar(ALERTAS);
+
+    pulsar('.boton-eliminar-todas');
+    pulsar('app-dialogo-confirmacion .boton-confirmar');
+
+    http.expectOne(URL_ALERTAS).flush('error', { status: 500, statusText: 'Internal Error' });
+    fixture.detectChanges();
+
+    expect(texto('.aviso-error')).toContain('No se han podido eliminar las alertas');
+    expect(elemento.querySelectorAll('.tarjeta-alerta').length).toBe(2);
   });
 });

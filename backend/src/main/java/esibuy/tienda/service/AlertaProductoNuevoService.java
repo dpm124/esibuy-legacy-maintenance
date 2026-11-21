@@ -10,7 +10,6 @@ import java.util.stream.Collectors;
 import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
 
-import esibuy.exception.AccesoDenegadoException;
 import esibuy.exception.RecursoNoEncontradoException;
 import esibuy.identidad.model.Cliente;
 import esibuy.identidad.repository.ClienteRepository;
@@ -113,18 +112,17 @@ public class AlertaProductoNuevoService {
     /**
      * Qué: Devuelve las alertas de un cliente (HDU 292 / tarea 320).
      * Para qué: Mostrarle las novedades de sus categorías favoritas, de la más reciente a la más antigua.
-     * Cómo: Lee sus últimas alertas y descarta las de productos que ya no existen o no se pueden comprar, para
-     *     que ningún aviso lleve a un producto inaccesible.
+     * Cómo: Lee sus últimas alertas activas directamente en MongoDB y descarta las de productos que ya no existen
+     *     o no se pueden comprar, para que ningún aviso lleve a un producto inaccesible.
      */
     public List<AlertaProductoNuevoDto> listarAlertas(String usuarioId) {
-        List<AlertaProductoNuevo> alertas = alertaRepository.findTop50ByUsuarioIdOrderByFechaDesc(usuarioId);
+        List<AlertaProductoNuevo> alertas = alertaRepository.findTop50ByUsuarioIdAndActivoTrueOrderByFechaDesc(usuarioId);
         if (alertas.isEmpty()) {
             return List.of();
         }
 
         Set<String> productosALaVenta = idsProductosALaVenta(alertas);
         return alertas.stream()
-                .filter(AlertaProductoNuevo::isActivo)
                 .filter(alerta -> productosALaVenta.contains(alerta.getProductoId()))
                 .map(this::aDto)
                 .toList();
@@ -156,7 +154,7 @@ public class AlertaProductoNuevoService {
      *     Si ya estaba leída no hace nada.
      */
     public void marcarLeida(String usuarioId, String idAlerta) {
-        AlertaProductoNuevo alerta = alertaRepository.findByIdAndUsuarioId(idAlerta, usuarioId)
+        AlertaProductoNuevo alerta = alertaRepository.findByIdAndUsuarioIdAndActivoTrue(idAlerta, usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(ALERTA_NO_ENCONTRADA));
 
         if (!alerta.isLeida()) {
@@ -168,33 +166,24 @@ public class AlertaProductoNuevoService {
     /**
      * Qué: Da de baja lógica una alerta de la bandeja del cliente autenticado.
      * Para qué: Que deje de aparecer en su lista sin destruir el registro físico en MongoDB.
-     * Cómo: Busca la alerta por id; si no existe lanza 404, si pertenece a otro cliente lanza 403 Forbidden
-     *     (AccesoDenegadoException) con mensaje neutro, y si pertenece al cliente cambia activo a false y guarda.
+     * Cómo: Busca la alerta activa por id y usuario; si no existe o es de otro cliente lanza 404 (anti-fugas),
+     *     cambia activo a false y guarda en el repositorio.
      */
     public void eliminarAlerta(String usuarioId, String idAlerta) {
-        AlertaProductoNuevo alerta = alertaRepository.findById(idAlerta)
+        AlertaProductoNuevo alerta = alertaRepository.findByIdAndUsuarioIdAndActivoTrue(idAlerta, usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(ALERTA_NO_ENCONTRADA));
 
-        if (!alerta.getUsuarioId().equals(usuarioId)) {
-            throw new AccesoDenegadoException();
-        }
-
-        if (alerta.isActivo()) {
-            alerta.desactivar();
-            alertaRepository.save(alerta);
-        }
+        alerta.desactivar();
+        alertaRepository.save(alerta);
     }
 
     /**
      * Qué: Da de baja lógica todas las alertas de la bandeja del cliente autenticado.
      * Para qué: Permitir al cliente vaciar su bandeja al completo sin destruir el histórico físico en MongoDB.
-     * Cómo: Busca todas las alertas del cliente, filtra las activas, las desactiva y las persiste en lote.
+     * Cómo: Busca solo las alertas activas del cliente directamente en MongoDB, las desactiva y las persiste en lote.
      */
     public void eliminarTodasAlertas(String usuarioId) {
-        List<AlertaProductoNuevo> alertas = alertaRepository.findByUsuarioId(usuarioId);
-        List<AlertaProductoNuevo> activas = alertas.stream()
-                .filter(AlertaProductoNuevo::isActivo)
-                .toList();
+        List<AlertaProductoNuevo> activas = alertaRepository.findByUsuarioIdAndActivoTrue(usuarioId);
 
         if (!activas.isEmpty()) {
             activas.forEach(AlertaProductoNuevo::desactivar);
