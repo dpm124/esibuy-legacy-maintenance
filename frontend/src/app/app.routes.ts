@@ -3,7 +3,6 @@ import { Routes } from '@angular/router';
 import { AppShell } from '../components/app-shell/app-shell';
 import { RUTAS_HOME } from '../pages/home/home.routes';
 import { RUTAS_CLIENTE } from '../pages/cliente/cliente.routes';
-import { PanelUsuarios } from '../pages/admin/usuarios/panel-usuarios';
 import { InicioSesionPage } from '../pages/inicio-sesion/inicio-sesion.page';
 import { Catalogo } from '../pages/catalogo/catalogo';
 import { CuentaInactiva } from '../pages/cuenta-inactiva/cuenta-inactiva';
@@ -14,7 +13,6 @@ import { VendedorProductos } from '../pages/vendedor-productos/vendedor-producto
 import { adminGuard, rolGuard, soloVisitantesGuard } from './guards/admin.guard';
 import { Cesta } from '../pages/cesta/cesta';
 import { MisListas } from '../pages/mis-listas/mis-listas';
-
 
 import { Registro } from '../pages/registro/registro';
 import { PedidoNuevo } from '../pages/pedido-nuevo/pedido-nuevo';
@@ -77,7 +75,8 @@ export const routes: Routes = [
       { path: 'vendedor/productos/nuevo', redirectTo: 'vendedor/productos', pathMatch: 'full' },
       {
         path: 'panel-admin',
-        component: PanelUsuarios,
+        loadComponent: () =>
+          import('../pages/admin/usuarios/panel-usuarios').then((modulo) => modulo.PanelUsuarios),
         canActivate: [adminGuard],
         title: 'Panel de control | ESIBuy',
         data: { menu: 'Panel de control', rol: 'ADMIN' },
@@ -184,7 +183,7 @@ export const routes: Routes = [
           padre: { menu: 'Pedidos por tramitar', ruta: '/vendedor/pedidos' },
         },
       },
-      
+
       // Listas de productos y Favoritos del cliente (HU-22, HU-24, HU-30)
       {
         path: 'mis-listas',

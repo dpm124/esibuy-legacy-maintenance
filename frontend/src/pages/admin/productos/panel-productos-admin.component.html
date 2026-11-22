@@ -5,7 +5,7 @@
       <p>Consulta el catálogo de los vendedores en modo de solo lectura.</p>
     </div>
     @if (!cargando() && !mensajeError()) {
-      <span class="result-count">{{ productosVisibles().length }} productos</span>
+      <span class="result-count" aria-live="polite">{{ totalProductos() }} productos</span>
     }
   </div>
 
@@ -40,37 +40,97 @@
       <p>{{ mensajeError() }}</p>
       <button class="secondary-button" type="button" (click)="cargarProductos()">Reintentar</button>
     </div>
-  } @else if (productosVisibles().length === 0) {
-    <p class="products-message">No hay productos que coincidan con los filtros.</p>
+  } @else if (totalProductos() === 0) {
+    <p class="products-message">
+      {{
+        hayFiltrosActivos()
+          ? 'No hay productos que coincidan con los filtros.'
+          : 'No hay productos publicados por vendedores.'
+      }}
+    </p>
   } @else {
     <div class="products-table-wrapper">
       <table class="products-table">
-        <caption class="visually-hidden">Productos publicados por vendedores</caption>
+        <caption class="visually-hidden">
+          Productos publicados por vendedores
+        </caption>
         <thead>
           <tr>
             <th scope="col" [attr.aria-sort]="obtenerOrdenAria('producto')">
-              <button class="sort-button" [class.sort-active]="orden().campo === 'producto'" [class.sort-desc]="orden().campo === 'producto' && orden().direccion === 'DESC'" type="button" (click)="ordenarPor('producto')">Producto</button>
+              <button
+                class="sort-button"
+                [class.sort-active]="orden().campo === 'producto'"
+                [class.sort-desc]="orden().campo === 'producto' && orden().direccion === 'DESC'"
+                type="button"
+                (click)="ordenarPor('producto')"
+              >
+                Producto
+              </button>
             </th>
             <th scope="col" [attr.aria-sort]="obtenerOrdenAria('vendedor')">
-              <button class="sort-button" [class.sort-active]="orden().campo === 'vendedor'" [class.sort-desc]="orden().campo === 'vendedor' && orden().direccion === 'DESC'" type="button" (click)="ordenarPor('vendedor')">Vendedor</button>
+              <button
+                class="sort-button"
+                [class.sort-active]="orden().campo === 'vendedor'"
+                [class.sort-desc]="orden().campo === 'vendedor' && orden().direccion === 'DESC'"
+                type="button"
+                (click)="ordenarPor('vendedor')"
+              >
+                Vendedor
+              </button>
             </th>
             <th scope="col">Correo</th>
             <th scope="col" [attr.aria-sort]="obtenerOrdenAria('precio')">
-              <button class="sort-button" [class.sort-active]="orden().campo === 'precio'" [class.sort-desc]="orden().campo === 'precio' && orden().direccion === 'DESC'" type="button" (click)="ordenarPor('precio')">Precio</button>
+              <button
+                class="sort-button"
+                [class.sort-active]="orden().campo === 'precio'"
+                [class.sort-desc]="orden().campo === 'precio' && orden().direccion === 'DESC'"
+                type="button"
+                (click)="ordenarPor('precio')"
+              >
+                Precio
+              </button>
             </th>
             <th scope="col" [attr.aria-sort]="obtenerOrdenAria('stock')">
-              <button class="sort-button" [class.sort-active]="orden().campo === 'stock'" [class.sort-desc]="orden().campo === 'stock' && orden().direccion === 'DESC'" type="button" (click)="ordenarPor('stock')">Stock</button>
+              <button
+                class="sort-button"
+                [class.sort-active]="orden().campo === 'stock'"
+                [class.sort-desc]="orden().campo === 'stock' && orden().direccion === 'DESC'"
+                type="button"
+                (click)="ordenarPor('stock')"
+              >
+                Stock
+              </button>
             </th>
             <th scope="col" [attr.aria-sort]="obtenerOrdenAria('disponibilidad')">
-              <button class="sort-button" [class.sort-active]="orden().campo === 'disponibilidad'" [class.sort-desc]="orden().campo === 'disponibilidad' && orden().direccion === 'DESC'" type="button" (click)="ordenarPor('disponibilidad')">Disponibilidad</button>
+              <button
+                class="sort-button"
+                [class.sort-active]="orden().campo === 'disponibilidad'"
+                [class.sort-desc]="
+                  orden().campo === 'disponibilidad' && orden().direccion === 'DESC'
+                "
+                type="button"
+                (click)="ordenarPor('disponibilidad')"
+              >
+                Disponibilidad
+              </button>
             </th>
             <th scope="col" [attr.aria-sort]="obtenerOrdenAria('estadoVendedor')">
-              <button class="sort-button" [class.sort-active]="orden().campo === 'estadoVendedor'" [class.sort-desc]="orden().campo === 'estadoVendedor' && orden().direccion === 'DESC'" type="button" (click)="ordenarPor('estadoVendedor')">Estado</button>
+              <button
+                class="sort-button"
+                [class.sort-active]="orden().campo === 'estadoVendedor'"
+                [class.sort-desc]="
+                  orden().campo === 'estadoVendedor' && orden().direccion === 'DESC'
+                "
+                type="button"
+                (click)="ordenarPor('estadoVendedor')"
+              >
+                Estado
+              </button>
             </th>
           </tr>
         </thead>
         <tbody>
-          @for (producto of productosVisibles(); track producto.id) {
+          @for (producto of productos(); track producto.id) {
             <tr>
               <td class="product-name">{{ producto.nombre }}</td>
               <td>{{ producto.nombreVendedor }}</td>
@@ -78,7 +138,11 @@
               <td>{{ producto.precio | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</td>
               <td>{{ producto.stock }}</td>
               <td>
-                <span class="product-status" [class.product-status-active]="producto.disponible" [class.product-status-inactive]="!producto.disponible">
+                <span
+                  class="product-status"
+                  [class.product-status-active]="producto.disponible"
+                  [class.product-status-inactive]="!producto.disponible"
+                >
                   {{ producto.disponible ? 'Disponible' : 'No disponible' }}
                 </span>
               </td>
@@ -88,5 +152,28 @@
         </tbody>
       </table>
     </div>
+    @if (totalPaginas() > 1) {
+      <nav class="table-pagination" aria-label="Paginación de productos">
+        <button
+          class="secondary-button pagination-nav"
+          type="button"
+          [disabled]="cargando() || paginaActual() === 0"
+          (click)="irAPagina(paginaActual() - 1)"
+        >
+          Anterior
+        </button>
+        <span class="pagination-summary" aria-live="polite">
+          Página {{ paginaActual() + 1 }} de {{ totalPaginas() }}
+        </span>
+        <button
+          class="secondary-button pagination-nav"
+          type="button"
+          [disabled]="cargando() || paginaActual() >= totalPaginas() - 1"
+          (click)="irAPagina(paginaActual() + 1)"
+        >
+          Siguiente
+        </button>
+      </nav>
+    }
   }
 </section>
