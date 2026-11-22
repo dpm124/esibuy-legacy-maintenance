@@ -116,9 +116,7 @@ public class Producto {
      */
     public void setStock(int stock) {
         this.stock = stock;
-        if (stock <= 0) {
-            this.disponible = false;
-        }
+        actualizarDisponibilidadSegunStock();
     }
 
     public boolean isDisponible() {
@@ -131,7 +129,19 @@ public class Producto {
      * Cómo: Solo establece disponibilidad verdadera si se solicita y el stock es positivo.
      */
     public void setDisponible(boolean disponible) {
-        this.disponible = disponible && stock > 0;
+        this.disponible = disponible;
+        actualizarDisponibilidadSegunStock();
+    }
+
+    /**
+     * Qué: Desactiva el producto cuando no tiene unidades disponibles.
+     * Para qué: Mantener la disponibilidad coherente con el stock antes de persistirlo.
+     * Cómo: Fuerza disponible a false si el stock es cero o negativo.
+     */
+    public void actualizarDisponibilidadSegunStock() {
+        if (stock <= 0) {
+            disponible = false;
+        }
     }
 
     /**

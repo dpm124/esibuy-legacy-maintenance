@@ -301,6 +301,7 @@ public class ProductoService {
 
         ObjectId vendedorId = convertirObjectId(idVendedor);
         Producto producto = ProductoMapper.aDocumento(dto, vendedorId);
+        producto.actualizarDisponibilidadSegunStock();
 
         // Validar y almacenar la imagen procesada.
         String rutaImagen = imagenProductoService.guardarImagen(imagen);
@@ -349,7 +350,9 @@ public class ProductoService {
         Producto producto = buscarProductoPropio(idVendedor, idProducto);
 
         validarDescuentos(dto.descuento(), dto.descuentoPremium());
-        Producto actualizado = productoRepository.save(ProductoMapper.actualizarDocumento(dto, producto));
+        Producto actualizado = ProductoMapper.actualizarDocumento(dto, producto);
+        actualizado.actualizarDisponibilidadSegunStock();
+        actualizado = productoRepository.save(actualizado);
         return ProductoMapper.aDetalleVendedor(actualizado, obtenerNombresCategorias(actualizado));
     }
 
@@ -393,8 +396,9 @@ public class ProductoService {
      * cambio.
      */
     private Producto normalizarDisponibilidadPorStock(Producto producto) {
-        if (producto.getStock() <= 0 && producto.isDisponible()) {
-            producto.setDisponible(false);
+        boolean disponibleAnterior = producto.isDisponible();
+        producto.actualizarDisponibilidadSegunStock();
+        if (disponibleAnterior && !producto.isDisponible()) {
             return productoRepository.save(producto);
         }
         return producto;
