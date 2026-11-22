@@ -13,6 +13,7 @@ import { DialogoConfirmacionComponent } from '../../components/dialogo-confirmac
 import { CrearProducto } from './crear-producto';
 
 import {
+  estaDisponibleParaVenta,
   ProductoResumen,
   ProductoService
 } from '../../services/tienda/producto';
@@ -123,7 +124,13 @@ export class VendedorProductos implements OnInit {
       next: () => {
         this.productos.update((productos) => productos.map((actual) =>
           actual.id === producto.id
-            ? { ...actual, disponible: nuevaDisponibilidad }
+            ? {
+                ...actual,
+                disponible: estaDisponibleParaVenta({
+                  stock: actual.stock,
+                  disponible: nuevaDisponibilidad,
+                }),
+              }
             : actual
         ));
         this.mensajeDisponibilidad.set(
@@ -146,10 +153,7 @@ export class VendedorProductos implements OnInit {
 
     this.productoService.obtenerMisProductos().subscribe({
       next: (productos) => {
-        this.productos.set(productos.map((producto) => ({
-          ...producto,
-          disponible: producto.disponible && producto.stock > 0,
-        })));
+        this.productos.set(productos);
         this.cargando.set(false);
       },
       error: (error: HttpErrorResponse) => {

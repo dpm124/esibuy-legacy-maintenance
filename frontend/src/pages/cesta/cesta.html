@@ -116,7 +116,11 @@
                         {{ linea.precioUnitario | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
                       }
                     </p>
-                    @if (superaStock(linea)) {
+                    @if (estaAgotada(linea)) {
+                      <p class="linea-aviso" role="alert">
+                        Este producto se ha agotado. Quítalo de la cesta para continuar.
+                      </p>
+                    } @else if (superaStock(linea)) {
                       <p class="linea-aviso">
                         Stock insuficiente: quedan {{ linea.stockDisponible }}. Reduce la cantidad o quita el producto.
                       </p>

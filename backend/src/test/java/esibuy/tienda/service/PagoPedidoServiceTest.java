@@ -74,7 +74,7 @@ class PagoPedidoServiceTest {
                 () -> pagoPedidoService.pagarPedido(ID_CLIENTE_TEXTO, ID_PEDIDO_TEXTO));
 
         assertEquals(HttpStatus.CONFLICT, excepcion.getStatusCode());
-        verify(productoStockRepository).reponer(ID_PRODUCTO_A, 2);
+        verify(productoStockRepository).revertirDescuento(ID_PRODUCTO_A, 2);
         verify(pedidoRepository, never()).save(any(Pedido.class));
     }
 

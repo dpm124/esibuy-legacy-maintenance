@@ -96,7 +96,7 @@ export class PedidoPago implements OnInit {
 
   private obtenerMensajeDePago(error: HttpErrorResponse): string {
     if (error.status === ESTADO_CONFLICTO) {
-      return 'Ya no queda stock suficiente de algún producto o el pedido ya no admite pago. Revisa tu cesta.';
+      return 'Algún producto se ha agotado o el pedido ya no admite pago. Vuelve a la cesta y revisa las cantidades.';
     }
 
     return 'No se pudo completar el pago.';

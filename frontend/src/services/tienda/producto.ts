@@ -1,10 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
-import { PaginaRespuesta } from '../../types/pagina-respuesta';
+import { map, Observable } from 'rxjs';
+import type { PaginaRespuesta } from '../../types/pagina-respuesta';
 import { URL_API } from '../comunes/api.config';
 
-export type { PaginaRespuesta } from '../../types/pagina-respuesta';
+export type { PaginaRespuesta };
 
 export interface ProductoResumen {
   id: string;
@@ -24,6 +24,10 @@ export interface ProductoDetalle {
   categorias: string[];
   pocoStock: boolean;
   requierePremium: boolean;
+}
+
+export function estaDisponibleParaVenta(producto: { stock?: number; disponible?: boolean }): boolean {
+  return producto.disponible !== false && (producto.stock === undefined || producto.stock > 0);
 }
 
 export interface ProductoDetalleVendedor {
@@ -120,7 +124,12 @@ export class ProductoService {
   private readonly http = inject(HttpClient);
 
   obtenerMisProductos(): Observable<ProductoResumen[]> {
-    return this.http.get<ProductoResumen[]>(this.URL_MIS_PRODUCTOS);
+    return this.http.get<ProductoResumen[]>(this.URL_MIS_PRODUCTOS).pipe(
+      map((productos) => productos.map((producto) => ({
+        ...producto,
+        disponible: estaDisponibleParaVenta(producto),
+      }))),
+    );
   }
 
   obtenerCatalogo(
@@ -150,7 +159,8 @@ export class ProductoService {
     page = 0,
     size = TAMANO_PAGINA_CATALOGO,
   ): Observable<PaginaRespuesta<ProductoCatalogo>> {
-    let params = new HttpParams().set('page', page).set('size', size);
+    const pagina = Number.isFinite(page) ? Math.max(0, Math.trunc(page)) : 0;
+    let params = new HttpParams().set('page', pagina).set('size', size);
 
     if (filtros.nombre?.trim()) {
       params = params.set('nombre', filtros.nombre.trim());

@@ -71,11 +71,11 @@
 
         @if (esVendedor()) {
           <div class="seller-product-status">
-            <div class="availability" [class.status-unavailable]="!producto.disponible">
+            <div class="availability" [class.status-unavailable]="!productoDisponible(producto)">
               <span class="material-symbols-outlined" aria-hidden="true">
-                {{ producto.disponible ? 'check_circle' : 'cancel' }}
+                {{ productoDisponible(producto) ? 'check_circle' : 'cancel' }}
               </span>
-              {{ producto.disponible ? 'Visible en el catálogo' : 'No visible en el catálogo' }}
+              {{ productoDisponible(producto) ? 'Visible en el catálogo' : 'No visible en el catálogo' }}
             </div>
             <p class="product-stock">Stock: <strong>{{ producto.stock }}</strong> unidades</p>
           </div>
@@ -112,9 +112,11 @@
             </div>
           </dl>
         } @else {
-          <div class="availability">
-            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-            Disponible
+          <div class="availability" [class.status-unavailable]="!productoDisponible(producto)">
+            <span class="material-symbols-outlined" aria-hidden="true">
+              {{ productoDisponible(producto) ? 'check_circle' : 'cancel' }}
+            </span>
+            {{ productoDisponible(producto) ? 'Disponible' : 'No disponible actualmente' }}
           </div>
         }
 
@@ -130,6 +132,17 @@
           </a>
         } @else {
           <div class="product-actions" aria-label="Acciones del producto">
+            @if (avisoCesta(); as aviso) {
+              @if (aviso.tipo === 'exito') {
+                <output class="cart-notice cart-notice-success">
+                  <span>{{ aviso.texto }}</span>
+                  <a class="cart-notice-link" routerLink="/cesta">Ver cesta</a>
+                </output>
+              } @else {
+                <p class="cart-notice cart-notice-error" role="alert">{{ aviso.texto }}</p>
+              }
+            }
+
             <button
               class="favorite-detail-button"
               type="button"
@@ -152,6 +165,10 @@
                   <span>Hazte cliente Premium para poder comprarlo.</span>
                 </span>
               </div>
+            } @else if (!productoDisponible(producto)) {
+              <p class="cart-notice cart-notice-error" role="status">
+                Este producto ya no está disponible para la compra.
+              </p>
             } @else {
               <button class="secondary-button list-detail-button" type="button" (click)="abrirSelectorLista()">
                 <span class="material-symbols-outlined" aria-hidden="true">playlist_add</span>
@@ -167,17 +184,6 @@
                 <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
                 {{ anadiendoACesta() ? 'Añadiendo...' : 'Añadir a la cesta' }}
               </button>
-
-              @if (avisoCesta(); as aviso) {
-                @if (aviso.tipo === 'exito') {
-                  <output class="cart-notice cart-notice-success">
-                    <span>{{ aviso.texto }}</span>
-                    <a class="cart-notice-link" routerLink="/cesta">Ver cesta</a>
-                  </output>
-                } @else {
-                  <p class="cart-notice cart-notice-error" role="alert">{{ aviso.texto }}</p>
-                }
-              }
             }
           </div>
         }

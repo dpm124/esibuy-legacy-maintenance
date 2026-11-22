@@ -81,7 +81,11 @@ export class Cesta implements OnInit {
   }
 
   superaStock(linea: LineaCesta): boolean {
-    return linea.cantidad > linea.stockDisponible;
+    return linea.stockDisponible <= 0 || linea.cantidad > linea.stockDisponible;
+  }
+
+  estaAgotada(linea: LineaCesta): boolean {
+    return linea.stockDisponible <= 0;
   }
 
   tieneProblemasDeStock(tienda: CestaTienda): boolean {
@@ -120,10 +124,13 @@ export class Cesta implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.mensajeAviso.set(
           error.status === ESTADO_CONFLICTO
-            ? 'No hay stock suficiente para esa cantidad.'
+            ? 'Un producto se ha agotado o ya no tiene stock suficiente. Hemos actualizado tu cesta.'
             : 'No se pudo actualizar la cesta.'
         );
         this.operacionEnCurso.set(false);
+        if (error.status === ESTADO_CONFLICTO) {
+          this.cargarCesta();
+        }
       },
     });
   }

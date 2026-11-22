@@ -49,6 +49,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
@@ -278,6 +279,7 @@ class ProductoServiceTest {
 
         assertThat(detalle.nombre()).isEqualTo("Producto exclusivo");
         assertThat(detalle.requierePremium()).isTrue();
+        verify(productoRepository, never()).save(any(Producto.class));
     }
 
     /**
@@ -339,6 +341,30 @@ class ProductoServiceTest {
         assertThat(resultado.descuento()).isEqualByComparingTo("10.00");
         assertThat(resultado.descuentoPremium()).isEqualByComparingTo("15.00");
         assertThat(resultado.fechaCreacion()).isEqualTo(Instant.parse("2026-10-22T12:00:00Z"));
+        verify(productoRepository, never()).save(any(Producto.class));
+    }
+
+    @Test
+    @DisplayName("Consultar el detalle de un producto agotado no modifica ni persiste el producto")
+    void obtenerDetalleVendedor_productoAgotado_noModificaNiGuarda() {
+        ObjectId idVendedor = new ObjectId();
+        ObjectId idProducto = new ObjectId();
+        Producto producto = new Producto();
+        producto.setId(idProducto);
+        producto.setVendedorId(idVendedor);
+        producto.setNombre("Teclado");
+        producto.setPrecio(new BigDecimal("49.99"));
+        ReflectionTestUtils.setField(producto, "stock", 0);
+        ReflectionTestUtils.setField(producto, "disponible", true);
+        when(productoRepository.findByIdAndVendedorId(idProducto, idVendedor))
+                .thenReturn(Optional.of(producto));
+
+        var resultado = productoService.obtenerDetalleVendedor(
+                idVendedor.toHexString(), idProducto.toHexString());
+
+        assertThat(resultado.disponible()).isFalse();
+        assertThat(producto.isDisponible()).isTrue();
+        verify(productoRepository, never()).save(any(Producto.class));
     }
 
     @Test
@@ -658,6 +684,28 @@ class ProductoServiceTest {
         assertThat(resultado).containsExactly(new ProductoResumenDto(
                 producto.getId().toHexString(), "Teclado", new BigDecimal("49.99"),
                 5, true, "teclado.png"));
+        verify(productoRepository, never()).save(any(Producto.class));
+    }
+
+    @Test
+    @DisplayName("Listar productos agotados no modifica ni persiste los documentos")
+    void obtenerProductosPorVendedor_productoAgotado_noModificaNiGuarda() {
+        ObjectId vendedorId = new ObjectId();
+        Producto producto = new Producto();
+        producto.setId(new ObjectId());
+        producto.setNombre("Teclado");
+        producto.setPrecio(new BigDecimal("49.99"));
+        ReflectionTestUtils.setField(producto, "stock", 0);
+        ReflectionTestUtils.setField(producto, "disponible", true);
+        when(productoRepository.findByVendedorId(vendedorId)).thenReturn(List.of(producto));
+
+        List<ProductoResumenDto> resultado = productoService
+                .obtenerProductosPorVendedor(vendedorId.toHexString());
+
+        assertThat(resultado).singleElement().satisfies(resumen ->
+                assertThat(resumen.disponible()).isFalse());
+        assertThat(producto.isDisponible()).isTrue();
+        verify(productoRepository, never()).save(any(Producto.class));
     }
 
     @Test
@@ -788,6 +836,36 @@ class ProductoServiceTest {
         assertThat(respuesta.imagen()).isEqualTo(rutaNueva);
         verify(productoRepository).save(producto);
         verify(imagenProductoService).eliminarImagen(rutaAnterior);
+    }
+
+    @Test
+    @DisplayName("Actualizar la imagen desactiva un producto legado agotado antes de persistir")
+    void cambiarImagenProducto_productoAgotado_persisteComoNoDisponible() {
+        ObjectId vendedorId = new ObjectId();
+        ObjectId productoId = new ObjectId();
+        String rutaNueva = "/api/imagenes/productos/nueva.png";
+        Producto producto = new Producto();
+        producto.setId(productoId);
+        producto.setVendedorId(vendedorId);
+        producto.setNombre("Teclado");
+        producto.setPrecio(new BigDecimal("49.99"));
+        producto.setCategorias(List.of());
+        ReflectionTestUtils.setField(producto, "stock", 0);
+        ReflectionTestUtils.setField(producto, "disponible", true);
+        MockMultipartFile imagen = new MockMultipartFile(
+                "imagen", "nueva.png", "image/png", new byte[] {1, 2, 3});
+        when(productoRepository.findByIdAndVendedorId(productoId, vendedorId))
+                .thenReturn(Optional.of(producto));
+        when(imagenProductoService.guardarImagen(imagen)).thenReturn(rutaNueva);
+        when(productoRepository.save(any(Producto.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        var resultado = productoService.cambiarImagenProducto(
+                vendedorId.toHexString(), productoId.toHexString(), imagen);
+
+        assertThat(resultado.disponible()).isFalse();
+        assertThat(producto.isDisponible()).isFalse();
+        verify(productoRepository).save(producto);
     }
 
     @Test
