@@ -212,4 +212,77 @@ describe('DetalleProducto para cliente', () => {
     expect(modal).not.toBeNull();
     expect(modal?.textContent).toContain('Favoritos');
   });
+
+  it('bloquea la compra si la ficha carga un producto agotado o desactivado', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/catalogo/detalle-producto/producto-1', DetalleProducto);
+
+    http.expectOne(URL_DETALLE).flush({
+      id: 'producto-1',
+      nombre: 'Teclado mecánico',
+      descripcion: null,
+      precio: 79.9,
+      imagen: null,
+      categorias: [],
+      pocoStock: false,
+      stock: 0,
+      disponible: false,
+    });
+    harness.detectChanges();
+    http.expectOne(URL_FAVORITOS).flush(FAVORITOS);
+    harness.detectChanges();
+    http.expectOne(`${URL_API}/productos/catalogo/producto-1/valoracion`).flush({
+      media: null,
+      numeroValoraciones: 0,
+      puedeValorar: false,
+      miPuntuacion: null,
+      motivo: null,
+    });
+    harness.detectChanges();
+
+    const pagina = harness.routeNativeElement as HTMLElement;
+    expect(pagina.querySelector('.availability')?.textContent).toContain('No disponible');
+    expect(pagina.querySelector('.add-cart-button')).toBeNull();
+    expect(pagina.querySelector('.list-detail-button')).toBeNull();
+  });
+
+  it('bloquea la ficha y avisa si el producto se agota al añadirlo a la cesta', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/catalogo/detalle-producto/producto-1', DetalleProducto);
+
+    http.expectOne(URL_DETALLE).flush({
+      id: 'producto-1',
+      nombre: 'Teclado mecánico',
+      descripcion: null,
+      precio: 79.9,
+      imagen: null,
+      categorias: [],
+      pocoStock: false,
+    });
+    harness.detectChanges();
+    http.expectOne(URL_FAVORITOS).flush(FAVORITOS);
+    harness.detectChanges();
+    http.expectOne(`${URL_API}/productos/catalogo/producto-1/valoracion`).flush({
+      media: null,
+      numeroValoraciones: 0,
+      puedeValorar: false,
+      miPuntuacion: null,
+      motivo: null,
+    });
+    harness.detectChanges();
+
+    (harness.routeNativeElement as HTMLElement).querySelector<HTMLButtonElement>('.add-cart-button')!.click();
+    http.expectOne(`${URL_API}/cesta/lineas`).flush(
+      { mensaje: 'Sin stock' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    harness.detectChanges();
+
+    const pagina = harness.routeNativeElement as HTMLElement;
+    expect(pagina.querySelector('.availability')?.textContent).toContain('No disponible');
+    expect(pagina.querySelector('.add-cart-button')).toBeNull();
+    expect(pagina.querySelector('.cart-notice-error')?.textContent).toContain('puede haberse agotado');
+  });
 });

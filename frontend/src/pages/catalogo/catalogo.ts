@@ -325,7 +325,12 @@ export class Catalogo implements OnInit {
    * Cómo: valida el rango, actualiza paginaActual, lanza la consulta y desplaza la vista arriba.
    */
   protected irAPagina(pagina: number): void {
-    if (pagina < 0 || pagina >= this.totalPaginas() || pagina === this.paginaActual()) {
+    if (
+      !Number.isFinite(pagina) ||
+      pagina < 0 ||
+      pagina >= this.totalPaginas() ||
+      pagina === this.paginaActual()
+    ) {
       return;
     }
     this.paginaActual.set(pagina);
@@ -361,7 +366,9 @@ export class Catalogo implements OnInit {
           this.productos.set(respuesta.content ?? []);
           this.totalElementos.set(respuesta.totalElements ?? 0);
           this.totalPaginas.set(respuesta.totalPages ?? 0);
-          this.paginaActual.set(respuesta.number ?? paginaSolicitada);
+          this.paginaActual.set(
+            Number.isFinite(respuesta.number) ? respuesta.number : paginaSolicitada,
+          );
           this.cargando.set(false);
         },
         error: (error: HttpErrorResponse) => {
@@ -400,9 +407,28 @@ export class Catalogo implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.avisoCesta.set({ tipo: 'error', texto: mensajeErrorCesta(error, producto.nombre) });
+        if (error.status === 409) {
+          this.recargarTrasAgotarse(producto.id);
+        }
         this.productoAnadiendoId.set(null);
       },
     });
+  }
+
+  private recargarTrasAgotarse(productoId: string): void {
+    if (!this.productos().some((producto) => producto.id === productoId)) {
+      return;
+    }
+
+    const totalAnterior = this.totalElementos();
+    const totalRestante = Number.isFinite(totalAnterior) ? Math.max(0, totalAnterior - 1) : 0;
+    const paginasRestantes = Math.ceil(totalRestante / this.tamanoPagina);
+    const ultimaPagina = Math.max(0, paginasRestantes - 1);
+    const paginaActual = this.paginaActual();
+    this.paginaActual.set(
+      Number.isFinite(paginaActual) ? Math.max(0, Math.min(paginaActual, ultimaPagina)) : 0,
+    );
+    this.cargarCatalogo();
   }
 
   protected cerrarAviso(): void {

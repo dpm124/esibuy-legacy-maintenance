@@ -141,6 +141,28 @@ describe('Catalogo', () => {
     expect(pagina.querySelectorAll('.list-button')).toHaveLength(2);
   });
 
+  it('retira del catálogo un producto que se agota al intentar añadirlo a la cesta', () => {
+    const { fixture, pagina } = cargarCatalogo(PRODUCTOS);
+
+    (pagina.querySelector('.cart-button') as HTMLButtonElement).click();
+    http.expectOne(`${URL_API}/cesta/lineas`).flush(
+      { mensaje: 'Sin stock' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+
+    const recarga = http.expectOne((req) => req.url === URL_BUSCAR);
+    expect(recarga.request.params.get('page')).toBe('0');
+    recarga.flush(paginaDe([PRODUCTOS[1]], { totalElements: 1, totalPages: 1 }));
+    fixture.detectChanges();
+
+    const tarjetas = Array.from(pagina.querySelectorAll('.product-card'));
+    expect(tarjetas).toHaveLength(1);
+    expect(tarjetas[0].textContent).toContain('Teclado de prueba');
+    expect(tarjetas[0].textContent).not.toContain('Portátil de prueba');
+    expect(pagina.querySelector('.catalog-aviso-error')?.textContent).toContain('puede haberse agotado');
+  });
+
   it('abre el selector de listas al pulsar el botón de añadir a una lista', () => {
     const { fixture, pagina } = cargarCatalogo(PRODUCTOS);
 
