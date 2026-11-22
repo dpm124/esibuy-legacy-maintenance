@@ -1,0 +1,125 @@
+package esibuy.tienda.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import esibuy.tienda.dto.EstadisticaProductoDto;
+import esibuy.tienda.model.EstadoPedido;
+import esibuy.tienda.model.LineaPedido;
+import esibuy.tienda.model.Pedido;
+import esibuy.tienda.model.Producto;
+import esibuy.tienda.repository.PedidoRepository;
+import esibuy.tienda.repository.ProductoRepository;
+
+@ExtendWith(MockitoExtension.class)
+class EstadisticasServiceTest {
+
+    private static final ObjectId ID_VENDEDOR = new ObjectId();
+    private static final String ID_VENDEDOR_TEXTO = ID_VENDEDOR.toHexString();
+
+    @Mock
+    private PedidoRepository pedidoRepository;
+
+    @Mock
+    private ProductoRepository productoRepository;
+
+    @InjectMocks
+    private EstadisticasService estadisticasService;
+
+    @Test
+    void obtenerMasVendidosLimitaADiezYOrdenaLosEmpatesPorNombre() {
+        List<Producto> productos = crearProductos(12);
+        List<LineaPedido> lineas = new ArrayList<>();
+        for (int indice = 1; indice < productos.size(); indice++) {
+            lineas.add(crearLinea(productos.get(indice), 1,
+                    new BigDecimal("10.00"), BigDecimal.ZERO));
+        }
+        prepararDatos(productos, lineas);
+
+        List<EstadisticaProductoDto> ranking = estadisticasService.obtenerMasVendidos(ID_VENDEDOR_TEXTO);
+
+        assertEquals(10, ranking.size());
+        assertEquals("Producto 01", ranking.get(0).nombre());
+        assertEquals("Producto 10", ranking.get(9).nombre());
+    }
+
+    @Test
+    void obtenerMenosVendidosIncluyeProductosSinVentasYDesactivados() {
+        List<Producto> productos = crearProductos(12);
+        productos.get(0).setDisponible(false);
+        prepararDatos(productos, List.of(
+                crearLinea(productos.get(10), 1, new BigDecimal("10.00"), BigDecimal.ZERO),
+                crearLinea(productos.get(11), 2, new BigDecimal("10.00"), BigDecimal.ZERO)));
+
+        List<EstadisticaProductoDto> ranking = estadisticasService.obtenerMenosVendidos(ID_VENDEDOR_TEXTO);
+
+        assertEquals(10, ranking.size());
+        assertEquals("Producto 00", ranking.get(0).nombre());
+        assertEquals(0, ranking.get(0).unidadesVendidas());
+        assertEquals("Producto 09", ranking.get(9).nombre());
+    }
+
+    @Test
+    void importeUsaElPrecioYDescuentoGuardadosEnLaLineaDePedido() {
+        Producto producto = crearProducto("Producto", new ObjectId());
+        producto.setPrecio(new BigDecimal("500.00"));
+        prepararDatos(List.of(producto),
+                List.of(crearLinea(producto, 3, new BigDecimal("19.99"), new BigDecimal("15"))));
+
+        EstadisticaProductoDto estadistica = estadisticasService
+                .obtenerMasVendidos(ID_VENDEDOR_TEXTO)
+                .get(0);
+
+        assertEquals(3, estadistica.unidadesVendidas());
+        assertEquals(new BigDecimal("50.97"), estadistica.importeTotal());
+    }
+
+    private void prepararDatos(List<Producto> productos, List<LineaPedido> lineas) {
+        Pedido pedido = crearPedido(lineas);
+        when(productoRepository.findByVendedorId(ID_VENDEDOR)).thenReturn(productos);
+        when(pedidoRepository.findByVendedorIdAndEstado(ID_VENDEDOR, EstadoPedido.FINALIZADO))
+                .thenReturn(List.of(pedido));
+    }
+
+    private List<Producto> crearProductos(int cantidad) {
+        List<Producto> productos = new ArrayList<>();
+        for (int indice = 0; indice < cantidad; indice++) {
+            productos.add(crearProducto(String.format("Producto %02d", indice), new ObjectId()));
+        }
+        return productos;
+    }
+
+    private Producto crearProducto(String nombre, ObjectId id) {
+        Producto producto = new Producto();
+        producto.setId(id);
+        producto.setNombre(nombre);
+        producto.setImagen("imagen.jpg");
+        producto.setVendedorId(ID_VENDEDOR);
+        return producto;
+    }
+
+    private LineaPedido crearLinea(
+            Producto producto, int cantidad, BigDecimal precio, BigDecimal descuento) {
+        return new LineaPedido(
+                producto.getId(), ID_VENDEDOR, producto.getNombre(), producto.getImagen(),
+                precio, descuento, cantidad);
+    }
+
+    private Pedido crearPedido(List<LineaPedido> lineas) {
+        Pedido pedido = mock(Pedido.class);
+        when(pedido.getLineas()).thenReturn(lineas);
+        return pedido;
+    }
+}
