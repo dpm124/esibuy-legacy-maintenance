@@ -30,8 +30,12 @@ public class AlertaProductoNuevo {
 
     private boolean leida;
 
+    /** Indica si la alerta está activa en la bandeja del cliente (borrado lógico si es false). */
+    private boolean activo = true;
+
     protected AlertaProductoNuevo() {
         // Constructor requerido por Spring Data
+        this.activo = true;
     }
 
     public AlertaProductoNuevo(String usuarioId, String productoId, String nombreProducto, String categoria) {
@@ -41,6 +45,7 @@ public class AlertaProductoNuevo {
         this.categoria = categoria;
         this.fecha = Instant.now();
         this.leida = false;
+        this.activo = true;
     }
 
     /**
@@ -50,6 +55,19 @@ public class AlertaProductoNuevo {
      */
     public void marcarLeida() {
         this.leida = true;
+    }
+
+    /**
+     * Qué: Desactiva la alerta aplicando borrado lógico.
+     * Para qué: Ocultarla de la bandeja del cliente sin eliminar el registro físico en MongoDB.
+     * Cómo: Pone a false el indicador activo.
+     */
+    public void desactivar() {
+        this.activo = false;
+    }
+
+    public boolean isActivo() {
+        return activo;
     }
 
     public String getId() {

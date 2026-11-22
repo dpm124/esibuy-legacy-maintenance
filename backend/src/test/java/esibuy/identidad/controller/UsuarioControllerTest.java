@@ -18,7 +18,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -54,17 +57,22 @@ class UsuarioControllerTest {
     @Mock
     private UsuarioRepository usuarioRepository;
 
+    @Mock
+    private MongoTemplate mongoTemplate;
+
     @BeforeEach
     void prepararPrueba() {
         MockitoAnnotations.openMocks(this);
 
         UsuarioService servicio = new UsuarioService(
                 usuarioRepository,
-                new UsuarioMapper());
+                new UsuarioMapper(),
+                mongoTemplate);
 
         UsuarioController controlador = new UsuarioController(servicio);
 
         mockMvc = MockMvcBuilders.standaloneSetup(controlador)
+                .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .setControllerAdvice(new ManejadorGlobalExcepciones())
                 .build();
     }
@@ -77,16 +85,21 @@ class UsuarioControllerTest {
                 RolUsuario.ADMIN,
                 EstadoUsuario.ACTIVO);
 
-        when(usuarioRepository.findAll()).thenReturn(List.of(usuario));
+        when(mongoTemplate.count(org.mockito.ArgumentMatchers.any(Query.class), org.mockito.ArgumentMatchers.eq(Usuario.class)))
+                .thenReturn(1L);
+        when(mongoTemplate.find(org.mockito.ArgumentMatchers.any(Query.class), org.mockito.ArgumentMatchers.eq(Usuario.class)))
+                .thenReturn(List.of(usuario));
 
         mockMvc.perform(get(API_USUARIOS)
                         .principal(() -> ID_ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("application/json"))
-                .andExpect(jsonPath("$[0].email")
+                .andExpect(jsonPath("$.content[0].email")
                         .value("laura@esibuy.com"))
-                .andExpect(jsonPath("$[0].rol").value("ADMIN"))
-                .andExpect(jsonPath("$[0].contrasena").doesNotExist());
+                .andExpect(jsonPath("$.content[0].rol").value("ADMIN"))
+                .andExpect(jsonPath("$.content[0].passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
     }
 
     @Test

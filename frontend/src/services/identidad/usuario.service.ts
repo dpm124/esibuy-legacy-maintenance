@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -10,16 +10,41 @@ import {
   Usuario,
   UsuarioDetalle,
 } from '../../types/usuario';
+import { PaginaRespuesta } from '../../types/pagina-respuesta';
+
+export interface FiltrosUsuariosAdmin {
+  rol?: Usuario['rol'];
+  estado?: EstadoUsuario;
+  busqueda?: string;
+}
+
+export const TAMANO_PAGINA_USUARIOS = 12;
 
 @Injectable({ providedIn: 'root' })
 export class UsuarioService {
   private static readonly URL_USUARIOS = `${URL_API}/usuarios`;
 
-
   constructor(private readonly http: HttpClient) {}
 
-  obtenerUsuarios(): Observable<Usuario[]> {
-    return this.http.get<Usuario[]>(UsuarioService.URL_USUARIOS);
+  obtenerUsuarios(
+    filtros: FiltrosUsuariosAdmin = {},
+    page = 0,
+    size = TAMANO_PAGINA_USUARIOS,
+    sort = 'nombre,asc',
+  ): Observable<PaginaRespuesta<Usuario>> {
+    let params = new HttpParams().set('page', page).set('size', size).set('sort', sort);
+
+    if (filtros.rol) {
+      params = params.set('rol', filtros.rol);
+    }
+    if (filtros.estado) {
+      params = params.set('estado', filtros.estado);
+    }
+    if (filtros.busqueda?.trim()) {
+      params = params.set('busqueda', filtros.busqueda.trim());
+    }
+
+    return this.http.get<PaginaRespuesta<Usuario>>(UsuarioService.URL_USUARIOS, { params });
   }
 
   cambiarEstadoUsuario(idUsuario: string, estado: EstadoUsuario): Observable<Usuario> {
@@ -28,7 +53,6 @@ export class UsuarioService {
       { estado },
     );
   }
-
 
   /**
    * Qué: Pide al backend crear un administrador.
