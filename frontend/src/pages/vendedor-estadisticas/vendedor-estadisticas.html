@@ -1,0 +1,106 @@
+<section class="seller-layout" [attr.aria-busy]="cargando()">
+  <aside class="seller-sidebar">
+    <nav aria-label="Navegación del vendedor">
+      <a class="sidebar-link" routerLink="/vendedor/productos">Productos</a>
+      <a class="sidebar-link sidebar-link-active" routerLink="/vendedor/estadisticas" aria-current="page">
+        Estadísticas
+      </a>
+      <a class="sidebar-link" routerLink="/vendedor/pedidos">Pedidos por tramitar</a>
+      <a class="sidebar-link" routerLink="/vendedor/pedidos/historial">Historial de pedidos</a>
+      <a class="sidebar-link" routerLink="/vendedor/valoraciones">Valoraciones</a>
+    </nav>
+  </aside>
+
+  <main class="seller-content">
+    <header class="page-heading">
+      <p class="eyebrow">Vendedor</p>
+      <h1>Estadísticas de ventas</h1>
+      <p class="page-description">
+        Consulta qué productos de tu tienda venden más y cuáles tienen menos ventas.
+      </p>
+    </header>
+
+    @if (cargando()) {
+      <output class="data-message" aria-label="Cargando las estadísticas">
+        Cargando tus estadísticas de ventas...
+      </output>
+    } @else if (sinPermisos()) {
+      <div class="data-message data-error" role="alert">
+        No tienes permisos para ver esta sección. Inicia sesión con una cuenta de vendedor.
+      </div>
+    } @else if (mensajeError(); as mensaje) {
+      <div class="data-message data-error" role="alert">
+        <p>{{ mensaje }}</p>
+        <button class="secondary-button" type="button" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else {
+      <div class="rankings">
+        <section class="ranking ranking-mejor" aria-labelledby="titulo-mas-vendidos">
+          <header class="ranking-heading">
+            <h2 id="titulo-mas-vendidos">Top 10 más vendidos</h2>
+            <p>Productos ordenados por unidades vendidas.</p>
+          </header>
+
+          @if (masVendidos().length === 0) {
+            <p class="empty-state">Todavía no hay ventas finalizadas de tus productos.</p>
+          } @else {
+            <div class="table-wrapper">
+              <table class="ranking-table">
+                <caption class="visually-hidden">Top 10 de productos más vendidos</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Producto</th>
+                    <th scope="col">Unidades vendidas</th>
+                    <th scope="col">Importe total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (producto of masVendidos(); track producto.productoId) {
+                    <tr>
+                      <td>{{ producto.nombre }}</td>
+                      <td>{{ producto.unidadesVendidas }}</td>
+                      <td>{{ producto.importeTotalCentimos / 100 | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="ranking ranking-menos" aria-labelledby="titulo-menos-vendidos">
+          <header class="ranking-heading">
+            <h2 id="titulo-menos-vendidos">Top 10 menos vendidos</h2>
+            <p>Incluye productos que todavía no han vendido unidades.</p>
+          </header>
+
+          @if (menosVendidos().length === 0) {
+            <p class="empty-state">Aún no tienes productos en tu catálogo.</p>
+          } @else {
+            <div class="table-wrapper">
+              <table class="ranking-table">
+                <caption class="visually-hidden">Top 10 de productos menos vendidos</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Producto</th>
+                    <th scope="col">Unidades vendidas</th>
+                    <th scope="col">Importe total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (producto of menosVendidos(); track producto.productoId) {
+                    <tr>
+                      <td>{{ producto.nombre }}</td>
+                      <td>{{ producto.unidadesVendidas }}</td>
+                      <td>{{ producto.importeTotalCentimos / 100 | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+    }
+  </main>
+</section>

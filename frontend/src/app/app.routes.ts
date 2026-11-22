@@ -125,6 +125,15 @@ export const routes: Routes = [
         data: { menu: 'Valoraciones', rol: 'VENDEDOR' },
       },
       {
+        path: 'vendedor/estadisticas',
+        loadComponent: () =>
+          import('../pages/vendedor-estadisticas/vendedor-estadisticas')
+            .then((pagina) => pagina.VendedorEstadisticas),
+        canActivate: [rolGuard('VENDEDOR')],
+        title: 'Estadísticas de ventas | ESIBuy',
+        data: { menu: 'Estadísticas', rol: 'VENDEDOR' },
+      },
+      {
         path: 'catalogo',
         component: Catalogo,
         canActivate: [rolGuard('CLIENTE')],
