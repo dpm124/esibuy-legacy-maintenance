@@ -18,6 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -36,10 +39,13 @@ import esibuy.identidad.service.AdministradorService;
 import esibuy.identidad.service.EdicionUsuarioService;
 import esibuy.identidad.service.PerfilService;
 import esibuy.identidad.service.SesionService;
+import esibuy.identidad.service.UsuarioService;
+import esibuy.exception.ReglaUsuarioException;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -83,6 +89,9 @@ class SeguridadUsuariosYPerfilTest {
 
         @MockitoBean
         private EdicionUsuarioService edicionUsuarioService;
+
+        @MockitoBean
+        private UsuarioService usuarioService;
 
         @MockitoBean
         private SesionService sesionService;
@@ -198,11 +207,8 @@ class SeguridadUsuariosYPerfilTest {
 
         @Test
         void unAdministradorNoPuedeAutobloquearseAunqueFalsifiqueElCorreo() throws Exception {
-        when(usuarioRepository.countByEstado(EstadoUsuario.ACTIVO))
-                .thenReturn(2L);
-
-        when(usuarioRepository.actualizarEstado("admin-1", "BLOQUEADO"))
-                .thenReturn(true);
+        when(usuarioService.cambiarEstado("admin-1", "admin-1", "BLOQUEADO"))
+                .thenThrow(new ReglaUsuarioException("Un administrador no puede bloquearse a sí mismo"));
 
         mockMvc.perform(patch("/api/usuarios/admin-1/estado")
                         .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_ADMIN))
@@ -211,6 +217,8 @@ class SeguridadUsuariosYPerfilTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"estado\":\"BLOQUEADO\"}"))
                 .andExpect(status().isConflict());
+
+        verify(usuarioService).cambiarEstado("admin-1", "admin-1", "BLOQUEADO");
         }
 
 
@@ -218,9 +226,14 @@ class SeguridadUsuariosYPerfilTest {
         void unAdministradorPuedeListarUsuariosSinCabecerasAdicionales()
                 throws Exception {
 
+        when(usuarioService.obtenerTodos(isNull(), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(java.util.List.of(), PageRequest.of(0, 12), 0));
+
         mockMvc.perform(get("/api/usuarios")
                         .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_ADMIN)))
                 .andExpect(status().isOk());
+
+        verify(usuarioService).obtenerTodos(isNull(), isNull(), isNull(), any(Pageable.class));
         }
 
         @Test
@@ -232,7 +245,7 @@ class SeguridadUsuariosYPerfilTest {
                         .header("X-Rol-Solicitante", "ADMIN"))
                 .andExpect(status().isForbidden());
 
-        verify(usuarioRepository, never()).findAll();
+        verifyNoInteractions(usuarioService);
         }
 
         @Test
@@ -255,14 +268,16 @@ class SeguridadUsuariosYPerfilTest {
         void unAdministradorPuedeConsultarProductosSinCabeceraDeRol()
                 throws Exception {
 
-        when(productoAdminService.obtenerProductos(null, null, null))
-                .thenReturn(java.util.List.of());
+        when(productoAdminService.obtenerProductos(
+                isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(java.util.List.of(), PageRequest.of(0, 12), 0));
 
         mockMvc.perform(get("/api/admin/productos")
                         .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_ADMIN)))
                 .andExpect(status().isOk());
 
-        verify(productoAdminService).obtenerProductos(null, null, null);
+        verify(productoAdminService).obtenerProductos(
+                isNull(), isNull(), isNull(), isNull(), any(Pageable.class));
         }
 
         @Test
