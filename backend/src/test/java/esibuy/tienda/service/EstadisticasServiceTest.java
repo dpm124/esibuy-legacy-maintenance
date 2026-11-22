@@ -2,6 +2,7 @@ package esibuy.tienda.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -83,7 +84,29 @@ class EstadisticasServiceTest {
                 .get(0);
 
         assertEquals(3, estadistica.unidadesVendidas());
-        assertEquals(new BigDecimal("50.97"), estadistica.importeTotal());
+        assertEquals(5097L, estadistica.importeTotalCentimos());
+    }
+
+    @Test
+    void lasConsultasYLineasDePedidosNoIncluyenProductosDeOtroVendedor() {
+        ObjectId idOtroVendedor = new ObjectId();
+        Producto productoPropio = crearProducto("Propio", new ObjectId());
+        Producto productoAjeno = new Producto();
+        productoAjeno.setId(new ObjectId());
+        productoAjeno.setNombre("Ajeno");
+        productoAjeno.setVendedorId(idOtroVendedor);
+        prepararDatos(List.of(productoPropio), List.of(
+                crearLinea(productoPropio, 2, new BigDecimal("10.00"), BigDecimal.ZERO),
+                new LineaPedido(productoAjeno.getId(), idOtroVendedor, "Ajeno", null,
+                        new BigDecimal("100.00"), BigDecimal.ZERO, 9)));
+
+        List<EstadisticaProductoDto> ranking = estadisticasService.obtenerMasVendidos(ID_VENDEDOR_TEXTO);
+
+        assertEquals(1, ranking.size());
+        assertEquals(productoPropio.getId().toHexString(), ranking.get(0).productoId());
+        assertEquals(2000L, ranking.get(0).importeTotalCentimos());
+        verify(productoRepository).findByVendedorId(ID_VENDEDOR);
+        verify(pedidoRepository).findByVendedorIdAndEstado(ID_VENDEDOR, EstadoPedido.FINALIZADO);
     }
 
     private void prepararDatos(List<Producto> productos, List<LineaPedido> lineas) {

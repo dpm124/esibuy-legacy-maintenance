@@ -1,6 +1,5 @@
 package esibuy.tienda.service;
 
-import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -21,7 +20,6 @@ import esibuy.tienda.repository.ProductoRepository;
 public class EstadisticasService {
 
     private static final int LIMITE_PRODUCTOS = 10;
-    private static final BigDecimal IMPORTE_INICIAL = BigDecimal.ZERO.setScale(2);
     private static final Comparator<ResumenProducto> ORDEN_NOMBRE = Comparator
             .comparing(ResumenProducto::getNombre, String.CASE_INSENSITIVE_ORDER)
             .thenComparing(ResumenProducto::getNombre);
@@ -86,7 +84,7 @@ public class EstadisticasService {
 
         private final Producto producto;
         private int unidadesVendidas;
-        private BigDecimal importeTotal = IMPORTE_INICIAL;
+        private long importeTotalCentimos;
 
         private ResumenProducto(Producto producto) {
             this.producto = producto;
@@ -94,7 +92,10 @@ public class EstadisticasService {
 
         private void agregarVenta(LineaPedido linea) {
             unidadesVendidas = Math.addExact(unidadesVendidas, linea.getCantidad());
-            importeTotal = importeTotal.add(linea.calcularSubtotal());
+            long importeLineaCentimos = linea.calcularSubtotal()
+                    .movePointRight(2)
+                    .longValueExact();
+            importeTotalCentimos = Math.addExact(importeTotalCentimos, importeLineaCentimos);
         }
 
         private String getNombre() {
@@ -111,7 +112,7 @@ public class EstadisticasService {
                     producto.getNombre(),
                     producto.getImagen(),
                     unidadesVendidas,
-                    importeTotal);
+                    importeTotalCentimos);
         }
     }
 }

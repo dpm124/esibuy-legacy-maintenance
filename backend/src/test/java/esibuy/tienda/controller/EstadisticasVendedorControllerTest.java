@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 import org.bson.types.ObjectId;
@@ -53,7 +52,7 @@ class EstadisticasVendedorControllerTest {
                 .andExpect(jsonPath("$[0].productoId").value(ID_PRODUCTO))
                 .andExpect(jsonPath("$[0].nombre").value("Teclado"))
                 .andExpect(jsonPath("$[0].unidadesVendidas").value(4))
-                .andExpect(jsonPath("$[0].importeTotal").value(59.96));
+                .andExpect(jsonPath("$[0].importeTotalCentimos").value(5996));
 
         verify(estadisticasService).obtenerMasVendidos(ID_VENDEDOR);
     }
@@ -72,6 +71,6 @@ class EstadisticasVendedorControllerTest {
 
     private EstadisticaProductoDto crearEstadistica() {
         return new EstadisticaProductoDto(
-                ID_PRODUCTO, "Teclado", "/imagenes/teclado.jpg", 4, new BigDecimal("59.96"));
+                ID_PRODUCTO, "Teclado", "/imagenes/teclado.jpg", 4, 5996);
     }
 }
