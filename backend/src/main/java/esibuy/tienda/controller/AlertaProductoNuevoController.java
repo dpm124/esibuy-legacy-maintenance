@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -50,5 +51,27 @@ public class AlertaProductoNuevoController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void marcarLeida(@PathVariable String id, Principal cliente) {
         alertaService.marcarLeida(cliente.getName(), id);
+    }
+
+    /**
+     * Qué: Da de baja lógica una alerta de la bandeja del cliente.
+     * Para qué: Retirarla de su vista sin destruir el registro físico en MongoDB.
+     * Cómo: Delega en el servicio con el id de la alerta y el id del usuario autenticado, respondiendo 204 sin contenido.
+     */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminar(@PathVariable String id, Principal cliente) {
+        alertaService.eliminarAlerta(cliente.getName(), id);
+    }
+
+    /**
+     * Qué: Da de baja lógica todas las alertas de la bandeja del cliente autenticado.
+     * Para qué: Vaciar su bandeja al completo de una sola vez.
+     * Cómo: Delega en el servicio con el usuario autenticado y responde 204 sin contenido.
+     */
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminarTodas(Principal cliente) {
+        alertaService.eliminarTodasAlertas(cliente.getName());
     }
 }

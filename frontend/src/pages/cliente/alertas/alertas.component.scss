@@ -138,7 +138,15 @@
   font-size: 0.8125rem;
 }
 
-/* ---- Botón "Marcar como leída" de cada alerta pendiente ---- */
+/* ---- Contenedor de acciones de la alerta ---- */
+.acciones-alerta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ---- Botón "Marcar como leída" y "Eliminar" de cada alerta ---- */
 .accion-alerta {
   display: inline-flex;
   min-height: 40px;
@@ -155,6 +163,16 @@
   &:hover {
     border-color: var(--color-primary);
     background: var(--color-primary-soft);
+  }
+}
+
+/* "Eliminar" en rojo, coherente con las demás acciones de borrado de la aplicación */
+.accion-peligro {
+  color: var(--color-danger);
+
+  &:hover {
+    border-color: var(--color-danger);
+    background: #FBE7EA;
   }
 }
 
@@ -176,10 +194,42 @@
   font-size: 2.5rem;
 }
 
+/* ---- Contenedor derecho en la cabecera (contador + botón eliminar todas) ---- */
+.cabecera-acciones {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.boton-eliminar-todas {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-danger);
+  border-color: var(--color-border);
+
+  &:hover {
+    border-color: var(--color-danger);
+    background: #FBE7EA;
+  }
+}
+
 /* ---- Móvil (hasta 639 px): tarjetas con menos relleno y botón a lo ancho ---- */
 @media (max-width: 639px) {
+  .cabecera-acciones {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .tarjeta-alerta {
     padding: var(--space-4);
+  }
+
+  .acciones-alerta {
+    width: 100%;
   }
 
   .accion-alerta {

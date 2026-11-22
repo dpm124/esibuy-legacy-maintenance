@@ -112,11 +112,11 @@ public class AlertaProductoNuevoService {
     /**
      * Qué: Devuelve las alertas de un cliente (HDU 292 / tarea 320).
      * Para qué: Mostrarle las novedades de sus categorías favoritas, de la más reciente a la más antigua.
-     * Cómo: Lee sus últimas alertas y descarta las de productos que ya no existen o no se pueden comprar, para
-     *     que ningún aviso lleve a un producto inaccesible.
+     * Cómo: Lee sus últimas alertas activas directamente en MongoDB y descarta las de productos que ya no existen
+     *     o no se pueden comprar, para que ningún aviso lleve a un producto inaccesible.
      */
     public List<AlertaProductoNuevoDto> listarAlertas(String usuarioId) {
-        List<AlertaProductoNuevo> alertas = alertaRepository.findTop50ByUsuarioIdOrderByFechaDesc(usuarioId);
+        List<AlertaProductoNuevo> alertas = alertaRepository.findTop50ByUsuarioIdAndActivoTrueOrderByFechaDesc(usuarioId);
         if (alertas.isEmpty()) {
             return List.of();
         }
@@ -154,12 +154,40 @@ public class AlertaProductoNuevoService {
      *     Si ya estaba leída no hace nada.
      */
     public void marcarLeida(String usuarioId, String idAlerta) {
-        AlertaProductoNuevo alerta = alertaRepository.findByIdAndUsuarioId(idAlerta, usuarioId)
+        AlertaProductoNuevo alerta = alertaRepository.findByIdAndUsuarioIdAndActivoTrue(idAlerta, usuarioId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(ALERTA_NO_ENCONTRADA));
 
         if (!alerta.isLeida()) {
             alerta.marcarLeida();
             alertaRepository.save(alerta);
+        }
+    }
+
+    /**
+     * Qué: Da de baja lógica una alerta de la bandeja del cliente autenticado.
+     * Para qué: Que deje de aparecer en su lista sin destruir el registro físico en MongoDB.
+     * Cómo: Busca la alerta activa por id y usuario; si no existe o es de otro cliente lanza 404 (anti-fugas),
+     *     cambia activo a false y guarda en el repositorio.
+     */
+    public void eliminarAlerta(String usuarioId, String idAlerta) {
+        AlertaProductoNuevo alerta = alertaRepository.findByIdAndUsuarioIdAndActivoTrue(idAlerta, usuarioId)
+                .orElseThrow(() -> new RecursoNoEncontradoException(ALERTA_NO_ENCONTRADA));
+
+        alerta.desactivar();
+        alertaRepository.save(alerta);
+    }
+
+    /**
+     * Qué: Da de baja lógica todas las alertas de la bandeja del cliente autenticado.
+     * Para qué: Permitir al cliente vaciar su bandeja al completo sin destruir el histórico físico en MongoDB.
+     * Cómo: Busca solo las alertas activas del cliente directamente en MongoDB, las desactiva y las persiste en lote.
+     */
+    public void eliminarTodasAlertas(String usuarioId) {
+        List<AlertaProductoNuevo> activas = alertaRepository.findByUsuarioIdAndActivoTrue(usuarioId);
+
+        if (!activas.isEmpty()) {
+            activas.forEach(AlertaProductoNuevo::desactivar);
+            alertaRepository.saveAll(activas);
         }
     }
 
