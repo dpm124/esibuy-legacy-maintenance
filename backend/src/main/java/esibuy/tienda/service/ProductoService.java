@@ -275,14 +275,13 @@ public class ProductoService {
      * Qué: Obtiene los productos de un vendedor.
      * Para qué: Mostrar su catálogo de gestión.
      * Cómo: Convierte el identificador, consulta los productos y prepara resúmenes
-     * con disponibilidad normalizada.
+     * sin modificar los documentos consultados.
      */
     public List<ProductoResumenDto> obtenerProductosPorVendedor(String idVendedor) {
         ObjectId vendedorObjectId = convertirObjectId(idVendedor);
 
         return productoRepository.findByVendedorId(vendedorObjectId)
                 .stream()
-                .map(this::normalizarDisponibilidadPorStock)
                 .map(this::convertirEnResumen)
                 .toList();
     }
@@ -375,8 +374,8 @@ public class ProductoService {
     /**
      * Qué: Busca un producto perteneciente al vendedor indicado.
      * Para qué: Impedir operaciones sobre productos ajenos o inexistentes.
-     * Cómo: Valida los identificadores, busca por producto y vendedor y normaliza
-     * la disponibilidad.
+     * Cómo: Valida los identificadores y busca por producto y vendedor sin guardar
+     * cambios durante la consulta.
      */
     private Producto buscarProductoPropio(String idVendedor, String idProducto) {
         if (!ObjectId.isValid(idProducto)) {
@@ -384,24 +383,8 @@ public class ProductoService {
         }
 
         ObjectId vendedorObjectId = convertirObjectId(idVendedor);
-        Producto producto = productoRepository.findByIdAndVendedorId(new ObjectId(idProducto), vendedorObjectId)
+        return productoRepository.findByIdAndVendedorId(new ObjectId(idProducto), vendedorObjectId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(PRODUCTO_NO_ENCONTRADO));
-        return normalizarDisponibilidadPorStock(producto);
-    }
-
-    /**
-     * Qué: Ajusta la disponibilidad de un producto sin existencias.
-     * Para qué: Evitar mantenerlo disponible con stock agotado.
-     * Cómo: Si está disponible y su stock no es positivo, lo desactiva y guarda el
-     * cambio.
-     */
-    private Producto normalizarDisponibilidadPorStock(Producto producto) {
-        boolean disponibleAnterior = producto.isDisponible();
-        producto.actualizarDisponibilidadSegunStock();
-        if (disponibleAnterior && !producto.isDisponible()) {
-            return productoRepository.save(producto);
-        }
-        return producto;
     }
 
     /**
@@ -484,6 +467,7 @@ public class ProductoService {
         String rutaNueva = imagenProductoService.guardarImagen(imagen);
 
         producto.setImagen(rutaNueva);
+        producto.actualizarDisponibilidadSegunStock();
 
         Producto guardado;
 
