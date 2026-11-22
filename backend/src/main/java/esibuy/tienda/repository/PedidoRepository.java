@@ -68,6 +68,13 @@ public interface PedidoRepository extends MongoRepository<Pedido, ObjectId> {
     List<Pedido> findByVendedorIdAndEstadoOrderByFechaFinalizacionDesc(ObjectId vendedorId, EstadoPedido estado);
 
     /**
+     * Qué: Busca los pedidos de un vendedor en un estado concreto.
+     * Para qué: Obtener los pedidos FINALIZADOS que cuentan para sus estadísticas de ventas (HDU 22.1).
+     * Cómo: Spring Data filtra por vendedorId y estado.
+     */
+    List<Pedido> findByVendedorIdAndEstado(ObjectId vendedorId, EstadoPedido estado);
+
+    /**
      * Comprueba si un vendedor tiene pedidos pendientes
      * de gestionar que impidan su baja (HU-37).
      */
