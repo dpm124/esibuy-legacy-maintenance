@@ -115,10 +115,11 @@ public class PagoPedidoService {
     /**
      * Qué: Devuelve al stock las unidades que ya se habían reservado.
      * Para qué: Deshacer una reserva parcial cuando falta stock de otro producto del pedido.
-     * Cómo: Repone la cantidad de cada línea con ProductoStockRepository.
+     * Cómo: Revierte stock y disponibilidad de cada línea con ProductoStockRepository.
      */
     private void reponerStock(List<LineaPedido> lineas) {
-        lineas.forEach(linea -> productoStockRepository.reponer(linea.getProductoId(), linea.getCantidad()));
+        lineas.forEach(linea ->
+                productoStockRepository.revertirDescuento(linea.getProductoId(), linea.getCantidad()));
     }
 
     /**
