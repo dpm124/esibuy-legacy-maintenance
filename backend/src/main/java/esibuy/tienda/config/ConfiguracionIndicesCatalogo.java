@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import esibuy.tienda.model.Producto;
 import esibuy.tienda.model.Valoracion;
+import esibuy.identidad.model.Vendedor;
 
 /**
  * Crea al arrancar los índices de MongoDB que aceleran la paginación y el filtrado del catálogo
@@ -29,6 +30,7 @@ public class ConfiguracionIndicesCatalogo implements ApplicationRunner {
     private static final String CAMPO_PRECIO = "precio";
     private static final String CAMPO_CATEGORIAS = "categorias";
     private static final String CAMPO_PRODUCTO_ID = "productoId";
+    private static final String CAMPO_USUARIO_ID = "usuarioId";
 
     private final MongoTemplate mongoTemplate;
 
@@ -55,6 +57,9 @@ public class ConfiguracionIndicesCatalogo implements ApplicationRunner {
 
             mongoTemplate.indexOps(Valoracion.class).createIndex(new Index()
                     .on(CAMPO_PRODUCTO_ID, Sort.Direction.ASC));
+
+            mongoTemplate.indexOps(Vendedor.class).createIndex(new Index()
+                    .on(CAMPO_USUARIO_ID, Sort.Direction.ASC));
         } catch (DataAccessException excepcion) {
             LOGGER.warn("No se pudieron asegurar los índices del catálogo en MongoDB", excepcion);
         }

@@ -20,6 +20,7 @@ import org.springframework.data.mongodb.core.index.IndexOperations;
 
 import esibuy.tienda.model.Producto;
 import esibuy.tienda.model.Valoracion;
+import esibuy.identidad.model.Vendedor;
 
 @ExtendWith(MockitoExtension.class)
 class ConfiguracionIndicesCatalogoTest {
@@ -35,13 +36,16 @@ class ConfiguracionIndicesCatalogoTest {
     void run_creaIndicesDeCatalogoYValoraciones() {
         IndexOperations opsProductos = mock(IndexOperations.class);
         IndexOperations opsValoraciones = mock(IndexOperations.class);
+        IndexOperations opsVendedores = mock(IndexOperations.class);
         when(mongoTemplate.indexOps(Producto.class)).thenReturn(opsProductos);
         when(mongoTemplate.indexOps(Valoracion.class)).thenReturn(opsValoraciones);
+        when(mongoTemplate.indexOps(Vendedor.class)).thenReturn(opsVendedores);
 
         configuracion.run(new DefaultApplicationArguments());
 
         verify(opsProductos, times(3)).createIndex(any());
         verify(opsValoraciones, times(1)).createIndex(any());
+        verify(opsVendedores, times(1)).createIndex(any());
     }
 
     @Test

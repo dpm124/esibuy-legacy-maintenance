@@ -1,9 +1,9 @@
 
 package esibuy.tienda.controller;
 
-import java.util.List;
-
-import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import esibuy.tienda.dto.ProductoAdminResumenDto;
 import esibuy.tienda.service.ProductoAdminService;
+import esibuy.tienda.service.ProductoService;
 
 @RestController
 @RequestMapping("/api/admin/productos")
@@ -31,14 +32,17 @@ public class ProductoAdminController {
      *      No se aceptan cabeceras del cliente para determinar permisos.
      */
     @GetMapping
-    public ResponseEntity<List<ProductoAdminResumenDto>> obtenerProductos(
+    public Page<ProductoAdminResumenDto> obtenerProductos(
             @RequestParam(required = false) Boolean disponible,
             @RequestParam(required = false) String estadoVendedor,
-            @RequestParam(required = false) String nombreVendedor) {
-
-        return ResponseEntity.ok(productoAdminService.obtenerProductos(
+            @RequestParam(required = false) String nombreVendedor,
+            @RequestParam(required = false) String busqueda,
+            @PageableDefault(size = ProductoService.TAMANO_PAGINA_DEFECTO) Pageable pageable) {
+        return productoAdminService.obtenerProductos(
                 disponible,
                 estadoVendedor,
-                nombreVendedor));
+                nombreVendedor,
+                busqueda,
+                pageable);
     }
 }
