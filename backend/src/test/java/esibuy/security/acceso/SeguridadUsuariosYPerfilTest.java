@@ -304,5 +304,68 @@ class SeguridadUsuariosYPerfilTest {
         verifyNoInteractions(productoAdminService);
         }
 
+        @Test
+        void unClientePuedeConsultarSuConfiguracionDeSeguridad() throws Exception {
+                mockMvc.perform(get("/api/perfil/seguridad")
+                                .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_CLIENTE)))
+                        .andExpect(status().isOk());
+        }
 
+        @Test
+        void unAdministradorNoPuedeConsultarSeguridadDeCliente() throws Exception {
+                mockMvc.perform(get("/api/perfil/seguridad")
+                                .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_ADMIN)))
+                        .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void unVendedorNoPuedeManipular2FaDeCliente() throws Exception {
+                mockMvc.perform(patch("/api/perfil/seguridad/2fa")
+                                .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_VENDEDOR))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"activo\": true}"))
+                        .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void unVendedorNoPuedeManipular3FaDeCliente() throws Exception {
+                mockMvc.perform(patch("/api/perfil/seguridad/3fa")
+                                .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_VENDEDOR))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"activo\": true}"))
+                        .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void unAdministradorNoPuedeManipular2FaDeCliente() throws Exception {
+                mockMvc.perform(patch("/api/perfil/seguridad/2fa")
+                                .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_ADMIN))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"activo\": false}"))
+                        .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void unClientePuedeConmutarSu2Fa() throws Exception {
+                mockMvc.perform(patch("/api/perfil/seguridad/2fa")
+                                .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_CLIENTE))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"activo\": true}"))
+                        .andExpect(status().isOk());
+        }
+
+        @Test
+        void unClientePuedeConmutarSu3Fa() throws Exception {
+                mockMvc.perform(patch("/api/perfil/seguridad/3fa")
+                                .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_CLIENTE))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"activo\": true}"))
+                        .andExpect(status().isOk());
+        }
+
+        @Test
+        void sinSesionDevuelve401EnSeguridad() throws Exception {
+                mockMvc.perform(get("/api/perfil/seguridad"))
+                        .andExpect(status().isUnauthorized());
+        }
 }
