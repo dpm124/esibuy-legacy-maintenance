@@ -25,6 +25,7 @@ import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 
 import esibuy.tienda.dto.EstadisticaProductoDto;
+import esibuy.tienda.dto.ProductoValoradoDto;
 import esibuy.tienda.model.EstadoPedido;
 import esibuy.tienda.model.LineaPedido;
 import esibuy.tienda.model.Pedido;
@@ -167,6 +168,39 @@ class EstadisticasServiceTest {
         assertEquals(new Document("unidadesVendidas", -1), etapas.get(3).get("$sort"));
         assertEquals(10, etapas.get(4).get("$limit"));
         assertEquals(1, etapas.get(3).get("$sort", Document.class).size());
+    }
+
+    @Test
+    void rankingGlobalMejorValoradosOrdenaPorMediaExactaLimitaADiezYDevuelveElTotal() {
+        Document resultado = new Document("id", new ObjectId().toHexString())
+                .append("nombre", "Teclado")
+                .append("imagen", "teclado.jpg")
+                .append("media", 4.7)
+                .append("total", 3L);
+        when(mongoTemplate.aggregate(any(Aggregation.class), eq("valoraciones"), eq(Document.class)))
+                .thenReturn(new AggregationResults<>(List.of(resultado), new Document()));
+
+        List<ProductoValoradoDto> ranking = estadisticasService.obtenerMejorValoradosGlobales();
+
+        assertEquals(1, ranking.size());
+        assertEquals("Teclado", ranking.get(0).nombre());
+        assertEquals(4.7, ranking.get(0).media());
+        assertEquals(3L, ranking.get(0).total());
+
+        ArgumentCaptor<Aggregation> agregacionCaptor = ArgumentCaptor.forClass(Aggregation.class);
+        verify(mongoTemplate).aggregate(agregacionCaptor.capture(), eq("valoraciones"), eq(Document.class));
+        List<Document> etapas = agregacionCaptor.getValue().toPipeline(Aggregation.DEFAULT_CONTEXT);
+        Document grupo = etapas.get(0).get("$group", Document.class);
+        assertEquals("$productoId", grupo.get("_id"));
+        assertEquals(new Document("$avg", "$puntuacion"), grupo.get("media"));
+        assertEquals(new Document("$sum", 1), grupo.get("total"));
+        assertEquals("productos", etapas.get(1).get("$lookup", Document.class).get("from"));
+        assertEquals("$producto", etapas.get(2).get("$unwind"));
+        assertEquals(new Document("media", -1), etapas.get(3).get("$sort"));
+        assertEquals(1, etapas.get(3).get("$sort", Document.class).size());
+        assertEquals(10, etapas.get(4).get("$limit"));
+        assertEquals(new Document("$round", List.of("$media", 1)),
+                etapas.get(5).get("$project", Document.class).get("media"));
     }
 
     private void prepararDatos(List<Producto> productos, List<LineaPedido> lineas) {

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import esibuy.tienda.dto.EstadisticaProductoDto;
+import esibuy.tienda.dto.ProductoValoradoDto;
 import esibuy.tienda.service.EstadisticasService;
 
 @RestController
@@ -29,5 +30,15 @@ public class EstadisticasAdminController {
     @GetMapping("/mas-vendidos")
     public List<EstadisticaProductoDto> obtenerMasVendidosGlobales() {
         return estadisticasService.obtenerMasVendidosGlobales();
+    }
+
+    /**
+     * Qué: Devuelve el ranking global de productos mejor valorados.
+     * Para qué: Permitir al equipo administrador consultar los diez productos con mayor nota media (HU 45.2).
+     * Cómo: Spring Security limita el endpoint al rol ADMIN y el servicio agrega las valoraciones de la plataforma.
+     */
+    @GetMapping("/mejor-valorados")
+    public List<ProductoValoradoDto> obtenerMejorValoradosGlobales() {
+        return estadisticasService.obtenerMejorValoradosGlobales();
     }
 }

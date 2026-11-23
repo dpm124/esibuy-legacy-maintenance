@@ -30,6 +30,7 @@ import esibuy.identidad.repository.UsuarioRepository;
 import esibuy.identidad.service.SesionService;
 import esibuy.security.acceso.ConfiguracionSeguridad;
 import esibuy.tienda.dto.EstadisticaProductoDto;
+import esibuy.tienda.dto.ProductoValoradoDto;
 import esibuy.tienda.service.EstadisticasService;
 
 @WebMvcTest(EstadisticasAdminController.class)
@@ -41,6 +42,7 @@ import esibuy.tienda.service.EstadisticasService;
 class EstadisticasAdminSeguridadTest {
 
     private static final String RUTA = "/api/admin/estadisticas/productos/mas-vendidos";
+    private static final String RUTA_MEJOR_VALORADOS = "/api/admin/estadisticas/productos/mejor-valorados";
     private static final String USUARIO_ID = "507f1f77bcf86cd799439011";
     private static final String TOKEN = "token-prueba";
 
@@ -69,8 +71,10 @@ class EstadisticasAdminSeguridadTest {
 
     @Test
     void sinSesionDevuelve403YNoConsultaEstadisticas() throws Exception {
-        mvc.perform(get(RUTA))
-                .andExpect(status().isForbidden());
+        for (String ruta : List.of(RUTA, RUTA_MEJOR_VALORADOS)) {
+            mvc.perform(get(ruta))
+                    .andExpect(status().isForbidden());
+        }
 
         verifyNoInteractions(estadisticasService);
     }
@@ -80,9 +84,11 @@ class EstadisticasAdminSeguridadTest {
         for (RolUsuario rol : List.of(RolUsuario.CLIENTE, RolUsuario.VENDEDOR)) {
             prepararSesion(rol);
 
-            mvc.perform(get(RUTA)
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
-                    .andExpect(status().isForbidden());
+            for (String ruta : List.of(RUTA, RUTA_MEJOR_VALORADOS)) {
+                mvc.perform(get(ruta)
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                        .andExpect(status().isForbidden());
+            }
         }
 
         verifyNoInteractions(estadisticasService);
@@ -104,12 +110,41 @@ class EstadisticasAdminSeguridadTest {
     }
 
     @Test
+    void administradorPuedeConsultarElRankingGlobalDeMejorValorados() throws Exception {
+        prepararSesion(RolUsuario.ADMIN);
+        when(estadisticasService.obtenerMejorValoradosGlobales()).thenReturn(List.of(
+                new ProductoValoradoDto("producto-1", "Teclado", null, 4.7, 3)));
+
+        mvc.perform(get(RUTA_MEJOR_VALORADOS)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nombre").value("Teclado"))
+                .andExpect(jsonPath("$[0].media").value(4.7))
+                .andExpect(jsonPath("$[0].total").value(3));
+
+        verify(estadisticasService).obtenerMejorValoradosGlobales();
+    }
+
+    @Test
     void erroresInternosDevuelvenUnMensajeGenericoSinDetallesDeMongo() throws Exception {
         prepararSesion(RolUsuario.ADMIN);
         when(estadisticasService.obtenerMasVendidosGlobales())
                 .thenThrow(new IllegalStateException("detalle interno de MongoDB"));
 
         mvc.perform(get(RUTA)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.mensaje")
+                        .value("Ha ocurrido un error interno al procesar la solicitud"));
+    }
+
+    @Test
+    void errorEnRankingDeMejorValoradosDevuelveMensajeGenerico() throws Exception {
+        prepararSesion(RolUsuario.ADMIN);
+        when(estadisticasService.obtenerMejorValoradosGlobales())
+                .thenThrow(new IllegalStateException("detalle interno de MongoDB"));
+
+        mvc.perform(get(RUTA_MEJOR_VALORADOS)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.mensaje")
