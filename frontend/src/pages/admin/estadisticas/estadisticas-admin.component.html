@@ -22,7 +22,7 @@
     <p class="statistics-message">Aún no hay ventas registradas.</p>
   } @else {
     <div class="statistics-table-wrapper">
-      <table class="statistics-table">
+      <table class="statistics-table sales-table">
         <caption class="visually-hidden">Top 10 global de productos más vendidos</caption>
         <thead>
           <tr>
@@ -44,6 +44,58 @@
               <td class="numeric-cell">
                 {{ producto.importeTotalCentimos / 100 | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
               </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<section class="panel-section admin-statistics rating-statistics" [attr.aria-busy]="cargandoMejorValorados()">
+  <header class="section-heading">
+    <div>
+      <h2>Productos mejor valorados</h2>
+      <p>Top 10 global por nota media de las reseñas.</p>
+    </div>
+    @if (!cargandoMejorValorados() && !mensajeErrorMejorValorados() && productosMejorValorados().length > 0) {
+      <span class="result-count" aria-live="polite">{{ productosMejorValorados().length }} productos</span>
+    }
+  </header>
+
+  @if (cargandoMejorValorados()) {
+    <output class="statistics-message" aria-label="Cargando los productos mejor valorados">
+      Cargando productos mejor valorados...
+    </output>
+  } @else if (mensajeErrorMejorValorados(); as mensaje) {
+    <div class="statistics-message statistics-error" role="alert">
+      <p>{{ mensaje }}</p>
+      <button class="secondary-button" type="button" (click)="cargarMejorValorados()">Reintentar</button>
+    </div>
+  } @else if (productosMejorValorados().length === 0) {
+    <p class="statistics-message">Aún no hay valoraciones registradas.</p>
+  } @else {
+    <div class="statistics-table-wrapper">
+      <table class="statistics-table rating-table">
+        <caption class="visually-hidden">Top 10 global de productos mejor valorados</caption>
+        <thead>
+          <tr>
+            <th scope="col">Posición</th>
+            <th scope="col">Artículo</th>
+            <th scope="col">Nota media</th>
+            <th scope="col">Total de reseñas</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (producto of productosMejorValorados(); track producto.id; let posicion = $index) {
+            <tr>
+              <td class="numeric-cell">{{ posicion + 1 }}</td>
+              <td class="product-cell">
+                <strong>{{ producto.nombre }}</strong>
+                <small>Ref. {{ producto.id }}</small>
+              </td>
+              <td class="numeric-cell">{{ producto.media | number: '1.1-1' : 'es' }} / 5</td>
+              <td class="numeric-cell">{{ producto.total }}</td>
             </tr>
           }
         </tbody>

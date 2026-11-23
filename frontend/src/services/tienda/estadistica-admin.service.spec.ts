@@ -3,8 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { EstadisticaProducto } from '../../types/estadistica-producto';
+import { ProductoValorado } from '../../types/valoracion-vendedor';
 import {
   EstadisticaAdminService,
+  URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL,
   URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL,
 } from './estadistica-admin.service';
 
@@ -43,6 +45,33 @@ describe('EstadisticaAdminService', () => {
 
     servicio.obtenerMasVendidosGlobales().subscribe((productos) => (recibida = productos));
     backend.expectOne(URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL).flush(respuesta);
+
+    expect(recibida).toEqual(respuesta);
+  });
+
+  it('consulta mediante GET el endpoint global de productos mejor valorados', () => {
+    servicio.obtenerMejorValoradosGlobales().subscribe();
+
+    const peticion = backend.expectOne(URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL);
+    expect(peticion.request.method).toBe('GET');
+    expect(URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL).toBe(
+      'http://localhost:8081/api/admin/estadisticas/productos/mejor-valorados',
+    );
+    peticion.flush([]);
+  });
+
+  it('devuelve los productos mejor valorados recibidos del endpoint', () => {
+    const respuesta: ProductoValorado[] = [{
+      id: 'producto-1',
+      nombre: 'Teclado',
+      imagen: null,
+      media: 4.7,
+      total: 3,
+    }];
+    let recibida: ProductoValorado[] | undefined;
+
+    servicio.obtenerMejorValoradosGlobales().subscribe((productos) => (recibida = productos));
+    backend.expectOne(URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL).flush(respuesta);
 
     expect(recibida).toEqual(respuesta);
   });

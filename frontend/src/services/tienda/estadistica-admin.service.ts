@@ -3,10 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { EstadisticaProducto } from '../../types/estadistica-producto';
+import { ProductoValorado } from '../../types/valoracion-vendedor';
 import { URL_API } from '../comunes/api.config';
 
 export const URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL =
   `${URL_API}/admin/estadisticas/productos/mas-vendidos`;
+export const URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL =
+  `${URL_API}/admin/estadisticas/productos/mejor-valorados`;
 
 /** Consulta las estadísticas globales de productos para administración. */
 @Injectable({
@@ -17,5 +20,9 @@ export class EstadisticaAdminService {
 
   obtenerMasVendidosGlobales(): Observable<EstadisticaProducto[]> {
     return this.http.get<EstadisticaProducto[]>(URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL);
+  }
+
+  obtenerMejorValoradosGlobales(): Observable<ProductoValorado[]> {
+    return this.http.get<ProductoValorado[]>(URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL);
   }
 }
