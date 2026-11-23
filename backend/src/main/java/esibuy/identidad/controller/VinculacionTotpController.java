@@ -1,6 +1,8 @@
 
 package esibuy.identidad.controller;
 
+import java.util.List;
+
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import esibuy.identidad.dto.CodigosRespaldoMfaDTO;
 import esibuy.identidad.dto.ConfirmacionVinculacionTotpDTO;
 import esibuy.identidad.dto.PreparacionVinculacionTotpDTO;
 import esibuy.identidad.dto.VinculacionTotpPreparada;
@@ -96,12 +99,12 @@ public class VinculacionTotpController {
     }
 
     /**
-     * Qué: Confirma la vinculación del autenticador mediante un código TOTP.
-     * Para qué: Activar la configuración solo cuando el usuario puede generar códigos válidos.
-     * Cómo: Valida token y código, delega la confirmación y responde 401 si no se verifica.
+     * Qué: Confirma la vinculación del autenticador mediante un código TOTP y devuelve códigos de respaldo.
+     * Para qué: Activar la configuración y entregar los códigos de recuperación al usuario.
+     * Cómo: Valida token y código, delega la confirmación y devuelve los códigos de respaldo generados.
      */
     @PostMapping("/confirmar")
-    public ResponseEntity<Void> confirmar(
+    public ResponseEntity<CodigosRespaldoMfaDTO> confirmar(
             @RequestBody ConfirmacionVinculacionTotpDTO solicitud) {
 
         String token = validarToken(
@@ -113,18 +116,20 @@ public class VinculacionTotpController {
                     "El código TOTP es obligatorio");
         }
 
-        boolean confirmado = vinculacion.confirmarVinculacion(
+        List<String> codigosRespaldo = vinculacion.confirmarVinculacion(
                 token, solicitud.codigo());
 
-        if (!confirmado) {
+        if (codigosRespaldo == null || codigosRespaldo.isEmpty()) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Código o proceso TOTP no válido");
         }
 
-        return ResponseEntity.noContent()
+        return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .build();
+                .body(new CodigosRespaldoMfaDTO(
+                        codigosRespaldo,
+                        "MFA configurado con éxito. Guarda estos códigos en un lugar seguro."));
     }
 
     /**

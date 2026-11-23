@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.OptionalLong;
 import java.util.UUID;
 
@@ -139,8 +140,10 @@ class VinculacionTotpTransaccionIntegracionTest {
 
     @Test
     void debeConfirmarAmbosDocumentos() {
-        assertTrue(vinculacion.confirmarVinculacion(
-                tokenProceso, CODIGO));
+        List<String> codigos = vinculacion.confirmarVinculacion(
+                tokenProceso, CODIGO);
+        assertNotNull(codigos);
+        assertEquals(8, codigos.size());
 
         assertEquals(
                 EstadoAutenticacion.SEGUNDO_FACTOR_VERIFICADO,
@@ -148,6 +151,8 @@ class VinculacionTotpTransaccionIntegracionTest {
 
         assertNotNull(
                 consultarConfiguracion().get("fechaActivacion"));
+        assertNotNull(
+                consultarConfiguracion().get("codigosRespaldo"));
     }
 
     @Test

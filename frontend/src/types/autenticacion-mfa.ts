@@ -46,3 +46,11 @@ export type ResultadoContinuacionMfa =
 export interface ContinuacionMfaRespuesta {
   resultado: ResultadoContinuacionMfa;
 }
+
+/**
+ * Códigos de respaldo de un solo uso entregados tras configurar 2FA.
+ */
+export interface CodigosRespaldoMfa {
+  backupCodes: string[];
+  mensaje: string;
+}

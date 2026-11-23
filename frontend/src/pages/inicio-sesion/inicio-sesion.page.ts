@@ -44,6 +44,10 @@ export class InicioSesionPage {
   claveManualTotp = '';
   codigoTotp = '';
 
+  codigosRespaldo: string[] = [];
+  mostrarCodigosRespaldo = false;
+  codigosCopiados = false;
+
   listoParaFinalizar = false;
   mostrarReintentoTercerFactor = false;
 
@@ -54,7 +58,7 @@ export class InicioSesionPage {
   }
 
   get codigoTotpValido(): boolean {
-    return /^\d{6}$/.test(this.codigoTotp);
+    return /^(?:\d{6}|\d{8})$/.test(this.codigoTotp);
   }
 
   /**
@@ -122,6 +126,10 @@ export class InicioSesionPage {
    * devuelto por el backend.
    */
   get descripcionPasoMfa(): string {
+    if (this.mostrarCodigosRespaldo) {
+      return 'Guarda tus códigos de respaldo en un lugar seguro.';
+    }
+
     switch (this.procesoMfa?.estado) {
       case 'CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE':
         return 'Debemos confirmar tu correo electrónico antes '
@@ -171,6 +179,9 @@ export class InicioSesionPage {
     this.codigoQrTotp = '';
     this.claveManualTotp = '';
     this.codigoTotp = '';
+    this.codigosRespaldo = [];
+    this.mostrarCodigosRespaldo = false;
+    this.codigosCopiados = false;
     this.listoParaFinalizar = false;
     this.codigoTercerFactor = '';
     this.mostrarReintentoTercerFactor = false;
@@ -393,7 +404,7 @@ export class InicioSesionPage {
         this.codigoTotp
       )
       .subscribe({
-        next: () => {
+        next: (respuesta) => {
           this.procesoMfa = {
             ...proceso,
             estado: 'SEGUNDO_FACTOR_VERIFICADO'
@@ -404,8 +415,9 @@ export class InicioSesionPage {
           this.claveManualTotp = '';
           this.mensajeErrorCodigo = '';
 
+          this.codigosRespaldo = respuesta.backupCodes ?? [];
+          this.mostrarCodigosRespaldo = true;
           this.cargando = false;
-          this.continuarMfa();
         },
 
         error: (error: unknown) => {
@@ -414,6 +426,51 @@ export class InicioSesionPage {
             this.obtenerErrorTotp(error);
         }
       });
+  }
+
+  /**
+   * Finaliza la visualización de los códigos de respaldo
+   * y continúa con el flujo normal de autenticación.
+   */
+  finalizarRespaldoYContinuar(): void {
+    this.mostrarCodigosRespaldo = false;
+    this.continuarMfa();
+  }
+
+  /**
+   * Copia todos los códigos de respaldo al portapapeles.
+   */
+  async copiarCodigosRespaldo(): Promise<void> {
+    if (!this.codigosRespaldo.length) return;
+    try {
+      await navigator.clipboard.writeText(this.codigosRespaldo.join('\n'));
+      this.codigosCopiados = true;
+      setTimeout(() => {
+        this.codigosCopiados = false;
+      }, 2500);
+    } catch {
+      // Ignorar fallo de portapapeles
+    }
+  }
+
+  /**
+   * Descarga un archivo de texto con los códigos de respaldo.
+   */
+  descargarCodigosRespaldo(): void {
+    if (!this.codigosRespaldo.length) return;
+    const contenido =
+      'Códigos de respaldo de ESIBuy\n' +
+      '====================================\n' +
+      'Guarda estos códigos en un lugar seguro.\n' +
+      'Cada código es de un solo uso.\n\n' +
+      this.codigosRespaldo.join('\n') + '\n';
+    const blob = new Blob([contenido], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = 'esibuy-codigos-respaldo.txt';
+    enlace.click();
+    URL.revokeObjectURL(url);
   }
 
   private obtenerErrorTotp(error: unknown): string {

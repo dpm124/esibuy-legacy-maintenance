@@ -8,8 +8,11 @@ import static org.mockito.Mockito.*;
 import org.mockito.InOrder;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,17 +70,24 @@ class VinculacionTotpServiceTest {
     @Mock
     private ConfiguracionTotp configuracion;
 
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
     private VinculacionTotpService servicio;
 
     @BeforeEach
     void preparar() {
+        lenient().when(passwordEncoder.encode(anyString()))
+                .thenAnswer(inv -> "hash-" + inv.getArgument(0));
+
         servicio = new VinculacionTotpService(
                 procesos,
                 usuarios,
                 configuraciones,
                 totpService,
                 cifradoService,
-                mongoTemplate);
+                mongoTemplate,
+                passwordEncoder);
     }
 
     
@@ -102,7 +112,9 @@ class VinculacionTotpServiceTest {
         when(procesos.finalizarActivacionTotp(TOKEN, USUARIO_ID))
                 .thenReturn(true);
 
-        assertTrue(servicio.confirmarVinculacion(TOKEN, CODIGO));
+        List<String> codigos = servicio.confirmarVinculacion(TOKEN, CODIGO);
+        assertNotNull(codigos);
+        assertEquals(8, codigos.size());
 
         InOrder orden = inOrder(procesos, mongoTemplate);
 
@@ -128,7 +140,8 @@ class VinculacionTotpServiceTest {
                 eq(SECRETO), eq(CODIGO), any(Instant.class)))
                 .thenReturn(OptionalLong.empty());
 
-        assertFalse(servicio.confirmarVinculacion(TOKEN, CODIGO));
+        List<String> codigos = servicio.confirmarVinculacion(TOKEN, CODIGO);
+        assertTrue(codigos.isEmpty());
 
         verify(procesos).registrarIntentoFallido(
                 TOKEN,
@@ -249,7 +262,7 @@ class VinculacionTotpServiceTest {
                 when(procesos.reservarActivacionTotp(TOKEN, USUARIO_ID))
                         .thenReturn(false);
 
-                assertFalse(servicio.confirmarVinculacion(TOKEN, CODIGO));
+                assertTrue(servicio.confirmarVinculacion(TOKEN, CODIGO).isEmpty());
 
                 verifyNoInteractions(mongoTemplate);
 

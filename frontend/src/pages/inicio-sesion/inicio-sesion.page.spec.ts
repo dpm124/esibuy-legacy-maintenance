@@ -47,4 +47,123 @@ describe('InicioSesionPage', () => {
     expect(pagina.cargando).toBe(false);
     generarQr.mockRestore();
   });
+
+  it('muestra los códigos de respaldo tras confirmar la vinculación TOTP', () => {
+    const backupCodes = ['12345678', '87654321'];
+    const confirmarVinculacionTotp = vi.fn().mockReturnValue(of({
+      backupCodes,
+      mensaje: 'MFA configurado con éxito'
+    }));
+
+    TestBed.configureTestingModule({
+      imports: [InicioSesionPage],
+      providers: [
+        provideRouter([]),
+        { provide: AutenticacionService, useValue: { confirmarVinculacionTotp } },
+        { provide: SesionService, useValue: {} },
+      ],
+    });
+
+    const pagina = TestBed.createComponent(InicioSesionPage).componentInstance;
+    pagina.procesoMfa = {
+      tokenProceso: 'token-de-prueba',
+      estado: 'CONFIGURACION_TOTP_PENDIENTE',
+      fechaExpiracion: '2030-01-01T00:00:00Z',
+    };
+    pagina.codigoTotp = '123456';
+
+    pagina.confirmarTotp();
+
+    expect(confirmarVinculacionTotp).toHaveBeenCalledWith('token-de-prueba', '123456');
+    expect(pagina.mostrarCodigosRespaldo).toBe(true);
+    expect(pagina.codigosRespaldo).toEqual(backupCodes);
+    expect(pagina.procesoMfa.estado).toBe('SEGUNDO_FACTOR_VERIFICADO');
+    expect(pagina.descripcionPasoMfa).toBe('Guarda tus códigos de respaldo en un lugar seguro.');
+  });
+
+  it('valida códigos de 6 y 8 dígitos para el segundo factor', () => {
+    TestBed.configureTestingModule({
+      imports: [InicioSesionPage],
+      providers: [
+        provideRouter([]),
+        { provide: AutenticacionService, useValue: {} },
+        { provide: SesionService, useValue: {} },
+      ],
+    });
+
+    const pagina = TestBed.createComponent(InicioSesionPage).componentInstance;
+
+    pagina.codigoTotp = '123456';
+    expect(pagina.codigoTotpValido).toBe(true);
+
+    pagina.codigoTotp = '12345678';
+    expect(pagina.codigoTotpValido).toBe(true);
+
+    pagina.codigoTotp = '12345';
+    expect(pagina.codigoTotpValido).toBe(false);
+
+    pagina.codigoTotp = '1234567';
+    expect(pagina.codigoTotpValido).toBe(false);
+
+    pagina.codigoTotp = '123456789';
+    expect(pagina.codigoTotpValido).toBe(false);
+
+    pagina.codigoTotp = 'abcdef';
+    expect(pagina.codigoTotpValido).toBe(false);
+  });
+
+  it('permite continuar después de mostrar los códigos de respaldo', () => {
+    const continuarMfa = vi.fn().mockReturnValue(of({ resultado: 'LISTO_PARA_FINALIZAR' }));
+    const finalizarMfa = vi.fn().mockReturnValue(of({
+      tokenAcceso: 'token',
+      rol: 'CLIENTE',
+      email: 'a@a.es',
+      nombre: 'A',
+      imagen: null,
+    }));
+
+    TestBed.configureTestingModule({
+      imports: [InicioSesionPage],
+      providers: [
+        provideRouter([]),
+        { provide: AutenticacionService, useValue: { continuarMfa, finalizarMfa } },
+        { provide: SesionService, useValue: { guardarSesion: vi.fn() } },
+      ],
+    });
+
+    const pagina = TestBed.createComponent(InicioSesionPage).componentInstance;
+    pagina.mostrarCodigosRespaldo = true;
+    pagina.procesoMfa = {
+      tokenProceso: 'token-de-prueba',
+      estado: 'SEGUNDO_FACTOR_VERIFICADO',
+      fechaExpiracion: '2030-01-01T00:00:00Z',
+    };
+
+    pagina.finalizarRespaldoYContinuar();
+
+    expect(pagina.mostrarCodigosRespaldo).toBe(false);
+    expect(continuarMfa).toHaveBeenCalledWith('token-de-prueba');
+  });
+
+  it('reinicia los códigos de respaldo al reiniciar el flujo', () => {
+    TestBed.configureTestingModule({
+      imports: [InicioSesionPage],
+      providers: [
+        provideRouter([]),
+        { provide: AutenticacionService, useValue: {} },
+        { provide: SesionService, useValue: {} },
+      ],
+    });
+
+    const pagina = TestBed.createComponent(InicioSesionPage).componentInstance;
+    pagina.codigosRespaldo = ['12345678'];
+    pagina.mostrarCodigosRespaldo = true;
+    pagina.codigosCopiados = true;
+
+    pagina.reiniciarInicioMfa();
+
+    expect(pagina.codigosRespaldo).toEqual([]);
+    expect(pagina.mostrarCodigosRespaldo).toBe(false);
+    expect(pagina.codigosCopiados).toBe(false);
+  });
 });

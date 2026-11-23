@@ -60,4 +60,31 @@ describe('AutenticacionService', () => {
     expect(respuestaRecibida).toEqual(respuestaMfa);
     expect(respuestaRecibida).not.toHaveProperty('tokenAcceso');
   });
+
+  it('debe confirmar vinculación TOTP y recibir códigos de respaldo', () => {
+    const respuestaRespaldo = {
+      backupCodes: ['12345678', '87654321'],
+      mensaje: 'MFA configurado con éxito'
+    };
+
+    let respuestaRecibida: unknown = null;
+
+    service.confirmarVinculacionTotp('token-test', '123456').subscribe((respuesta) => {
+      respuestaRecibida = respuesta;
+    });
+
+    const solicitud = httpTestingController.expectOne(
+      (peticion) => peticion.url.endsWith('/api/autenticacion-mfa/totp/confirmar')
+    );
+
+    expect(solicitud.request.method).toBe('POST');
+    expect(solicitud.request.body).toEqual({
+      tokenProceso: 'token-test',
+      codigo: '123456'
+    });
+
+    solicitud.flush(respuestaRespaldo);
+
+    expect(respuestaRecibida).toEqual(respuestaRespaldo);
+  });
 });
