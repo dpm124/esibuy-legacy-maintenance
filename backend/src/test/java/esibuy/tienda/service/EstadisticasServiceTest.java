@@ -1,6 +1,8 @@
 package esibuy.tienda.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -8,13 +10,19 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
+import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 
 import esibuy.tienda.dto.EstadisticaProductoDto;
 import esibuy.tienda.model.EstadoPedido;
@@ -35,6 +43,9 @@ class EstadisticasServiceTest {
 
     @Mock
     private ProductoRepository productoRepository;
+
+    @Mock
+    private MongoTemplate mongoTemplate;
 
     @InjectMocks
     private EstadisticasService estadisticasService;
@@ -128,6 +139,34 @@ class EstadisticasServiceTest {
 
         assertEquals(6, estadistica.unidadesVendidas());
         assertEquals(6000L, estadistica.importeTotalCentimos());
+    }
+
+    @Test
+    void rankingGlobalAgregaEnMongoPedidosConfirmadosYLimitaLosResultadosSinDesempateAlfabetico() {
+        Document resultado = new Document("productoId", new ObjectId().toHexString())
+                .append("nombre", "Teclado")
+                .append("imagen", "teclado.jpg")
+                .append("unidadesVendidas", 12)
+                .append("importeTotalCentimos", 12000L);
+        when(mongoTemplate.aggregate(any(Aggregation.class), eq("pedidos"), eq(Document.class)))
+                .thenReturn(new AggregationResults<>(List.of(resultado), new Document()));
+
+        List<EstadisticaProductoDto> ranking = estadisticasService.obtenerMasVendidosGlobales();
+
+        assertEquals(1, ranking.size());
+        assertEquals("Teclado", ranking.get(0).nombre());
+        assertEquals(12, ranking.get(0).unidadesVendidas());
+        assertEquals(12000L, ranking.get(0).importeTotalCentimos());
+        ArgumentCaptor<Aggregation> agregacionCaptor = ArgumentCaptor.forClass(Aggregation.class);
+        verify(mongoTemplate).aggregate(agregacionCaptor.capture(), eq("pedidos"), eq(Document.class));
+        List<Document> etapas = agregacionCaptor.getValue().toPipeline(Aggregation.DEFAULT_CONTEXT);
+        Document filtro = etapas.get(0).get("$match", Document.class);
+        Document estados = filtro.get("estado", Document.class);
+        assertEquals(List.of("PAGADO", "TRAMITADO", "FINALIZADO"), estados.get("$in"));
+        assertEquals(Set.of("estado"), filtro.keySet());
+        assertEquals(new Document("unidadesVendidas", -1), etapas.get(3).get("$sort"));
+        assertEquals(10, etapas.get(4).get("$limit"));
+        assertEquals(1, etapas.get(3).get("$sort", Document.class).size());
     }
 
     private void prepararDatos(List<Producto> productos, List<LineaPedido> lineas) {
