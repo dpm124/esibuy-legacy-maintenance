@@ -13,6 +13,7 @@ import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.stereotype.Service;
 
 import esibuy.tienda.dto.EstadisticaProductoDto;
+import esibuy.tienda.dto.ProductoValoradoDto;
 import esibuy.tienda.mapper.ConversorObjectId;
 import esibuy.tienda.model.EstadoPedido;
 import esibuy.tienda.model.LineaPedido;
@@ -24,10 +25,13 @@ import esibuy.tienda.repository.ProductoRepository;
 public class EstadisticasService {
 
     private static final String COLECCION_PEDIDOS = "pedidos";
+    private static final String COLECCION_VALORACIONES = "valoraciones";
     private static final String CAMPO_UNIDADES_VENDIDAS = "unidadesVendidas";
     private static final String CAMPO_IMPORTE_TOTAL_CENTIMOS = "importeTotalCentimos";
     private static final String CAMPO_NOMBRE = "nombre";
     private static final String CAMPO_IMAGEN = "imagen";
+    private static final String CAMPO_MEDIA = "media";
+    private static final String CAMPO_TOTAL_VALORACIONES = "total";
     private static final int LIMITE_PRODUCTOS = 10;
     private static final Comparator<ResumenProducto> ORDEN_NOMBRE = Comparator
             .comparing(ResumenProducto::getNombre, String.CASE_INSENSITIVE_ORDER)
@@ -86,6 +90,37 @@ public class EstadisticasService {
         return mongoTemplate.aggregate(agregacion, COLECCION_PEDIDOS, Document.class)
                 .getMappedResults().stream()
                 .map(EstadisticasService::aEstadisticaProducto)
+                .toList();
+    }
+
+    /**
+     * Qué: Obtiene los diez productos con mayor nota media de toda la plataforma.
+     * Para qué: Mostrar el ranking global a los administradores (HU 45.2).
+     * Cómo: Agrupa las valoraciones por producto, ordena por la media exacta y excluye referencias
+     *     cuyo producto ya no exista; la media devuelta se redondea a un decimal.
+     */
+    public List<ProductoValoradoDto> obtenerMejorValoradosGlobales() {
+        Aggregation agregacion = Aggregation.newAggregation(
+                stage("$group", new Document("_id", "$productoId")
+                        .append(CAMPO_MEDIA, new Document("$avg", "$puntuacion"))
+                        .append(CAMPO_TOTAL_VALORACIONES, new Document("$sum", 1))),
+                stage("$lookup", new Document("from", "productos")
+                        .append("localField", "_id")
+                        .append("foreignField", "_id")
+                        .append("as", "producto")),
+                stage("$unwind", "$producto"),
+                stage("$sort", new Document(CAMPO_MEDIA, -1)),
+                stage("$limit", LIMITE_PRODUCTOS),
+                stage("$project", new Document("_id", 0)
+                        .append("id", new Document("$toString", "$_id"))
+                        .append(CAMPO_NOMBRE, "$producto.nombre")
+                        .append(CAMPO_IMAGEN, "$producto.imagen")
+                        .append(CAMPO_MEDIA, new Document("$round", List.of("$" + CAMPO_MEDIA, 1)))
+                        .append(CAMPO_TOTAL_VALORACIONES, 1)));
+
+        return mongoTemplate.aggregate(agregacion, COLECCION_VALORACIONES, Document.class)
+                .getMappedResults().stream()
+                .map(EstadisticasService::aProductoValorado)
                 .toList();
     }
 
@@ -152,6 +187,17 @@ public class EstadisticasService {
                 resultado.getString(CAMPO_IMAGEN),
                 Math.toIntExact(unidadesVendidas.longValue()),
                 importeTotalCentimos.longValue());
+    }
+
+    private static ProductoValoradoDto aProductoValorado(Document resultado) {
+        Number media = resultado.get(CAMPO_MEDIA, Number.class);
+        Number total = resultado.get(CAMPO_TOTAL_VALORACIONES, Number.class);
+        return new ProductoValoradoDto(
+                resultado.getString("id"),
+                resultado.getString(CAMPO_NOMBRE),
+                resultado.getString(CAMPO_IMAGEN),
+                media.doubleValue(),
+                total.longValue());
     }
 
     private static AggregationOperation stage(String name, Object value) {
