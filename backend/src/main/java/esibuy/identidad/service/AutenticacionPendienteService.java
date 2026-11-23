@@ -87,7 +87,8 @@ public class AutenticacionPendienteService {
 
         if (estadoInicial != EstadoAutenticacion.SEGUNDO_FACTOR_PENDIENTE
                 && estadoInicial != EstadoAutenticacion
-                        .CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE) {
+                        .CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE
+                && estadoInicial != EstadoAutenticacion.TERCER_FACTOR_PENDIENTE) {
             throw new IllegalArgumentException(
                     "Estado inicial de autenticación no permitido");
         }
