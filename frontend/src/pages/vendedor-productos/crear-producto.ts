@@ -6,6 +6,7 @@ import { CategoriaService } from '../../services/tienda/categoria.service';
 import { DatosCrearProducto, ProductoService } from '../../services/tienda/producto';
 import { VentanaModalComponent } from '../../components/ventana-modal/ventana-modal.component';
 import { descuentosNoSuperanElMaximo } from '../../utils/producto.validators';
+import { mensajeErrorImagenServidor, validarImagenSeleccionada } from '../../utils/imagen-subida';
 
 @Component({
   selector: 'app-crear-producto',
@@ -31,8 +32,6 @@ export class CrearProducto implements OnInit {
 
   protected imagenSeleccionada: File | null = null;
   protected mensajeErrorImagen = '';
-
-  private readonly TAMANO_MAXIMO_IMAGEN = 2 * 1024 * 1024;
 
   protected readonly formulario = this.fb.group({
     nombre: ['', [Validators.required, Validators.maxLength(200)]],
@@ -158,10 +157,12 @@ export class CrearProducto implements OnInit {
       return 'No tienes permisos para crear productos.';
     }
 
-    return error.error?.mensaje ?? 'No se pudo crear el producto. Revisa los datos e inténtalo de nuevo.';
+    return mensajeErrorImagenServidor(error)
+      ?? error.error?.mensaje
+      ?? 'No se pudo crear el producto. Revisa los datos e inténtalo de nuevo.';
   }
 
-  protected seleccionarImagen(evento: Event): void {
+  protected async seleccionarImagen(evento: Event): Promise<void> {
     const input = evento.target as HTMLInputElement;
     const archivo = input.files?.[0] ?? null;
 
@@ -172,18 +173,11 @@ export class CrearProducto implements OnInit {
       return;
     }
 
-    const formatosPermitidos = ['image/jpeg', 'image/png'];
+    // Comprueba tipo, tamaño y firma binaria: un ejecutable renombrado a .png no pasa.
+    const errorImagen = await validarImagenSeleccionada(archivo);
 
-    if (!formatosPermitidos.includes(archivo.type)) {
-      this.mensajeErrorImagen =
-        'Solo se permiten imágenes JPG o PNG.';
-      input.value = '';
-      return;
-    }
-
-    if (archivo.size > this.TAMANO_MAXIMO_IMAGEN) {
-      this.mensajeErrorImagen =
-        'La imagen no puede superar los 2 MiB.';
+    if (errorImagen) {
+      this.mensajeErrorImagen = errorImagen;
       input.value = '';
       return;
     }
