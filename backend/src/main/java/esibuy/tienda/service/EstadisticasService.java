@@ -42,7 +42,7 @@ public class EstadisticasService {
     /**
      * Qué: Obtiene los diez productos más vendidos del vendedor.
      * Para qué: Mostrar su catálogo ordenado por unidades vendidas (HDU 22.1).
-     * Cómo: Agrega las ventas de pedidos finalizados y desempata por nombre.
+     * Cómo: Agrega las ventas de pedidos pagados, tramitados y finalizados y desempata por nombre.
      */
     public List<EstadisticaProductoDto> obtenerMasVendidos(String idVendedor) {
         return obtenerRanking(idVendedor, ORDEN_MAS_VENDIDOS);
@@ -51,7 +51,8 @@ public class EstadisticasService {
     /**
      * Qué: Obtiene los diez productos menos vendidos del vendedor.
      * Para qué: Mostrar también los productos de su catálogo que todavía no han vendido unidades (HDU 22.1).
-     * Cómo: Incluye primero todos los productos del catálogo y agrega las ventas de pedidos finalizados.
+     * Cómo: Incluye primero todos los productos del catálogo y agrega las ventas de pedidos pagados,
+     * tramitados y finalizados.
      */
     public List<EstadisticaProductoDto> obtenerMenosVendidos(String idVendedor) {
         return obtenerRanking(idVendedor, ORDEN_MENOS_VENDIDOS);
@@ -65,7 +66,8 @@ public class EstadisticasService {
         productoRepository.findByVendedorId(vendedorId).forEach(producto ->
                 resumenPorProducto.put(producto.getId(), new ResumenProducto(producto)));
 
-        pedidoRepository.findByVendedorIdAndEstado(vendedorId, EstadoPedido.FINALIZADO)
+        pedidoRepository.findByVendedorIdAndEstadoIn(vendedorId,
+                List.of(EstadoPedido.PAGADO, EstadoPedido.TRAMITADO, EstadoPedido.FINALIZADO))
                 .forEach(pedido -> pedido.getLineas().forEach(linea -> {
                     ResumenProducto resumen = resumenPorProducto.get(linea.getProductoId());
                     if (resumen != null) {
