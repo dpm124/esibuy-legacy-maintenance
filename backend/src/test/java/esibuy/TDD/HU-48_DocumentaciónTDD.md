@@ -15,7 +15,7 @@
 // cambiarDisponibilidad_productoYaEnElEstadoSolicitado_noCambiaOtrosDatos: es idempotente.
 // cambiarDisponibilidad_productoSinStock_noSeActiva: rechaza activar productos con stock cero.
 // producto_stockLlegaACero_seDesactiva: desactiva automáticamente al agotarse el stock.
-// obtenerProductosPorVendedor_datosAntiguosSinStock_corrigeDisponibilidad: repara registros inconsistentes.
+// obtenerProductosPorVendedor_datosAntiguosSinStock_muestraNoDisponibleSinGuardar: muestra no disponible el registro antiguo sin stock, sin guardar.
 // cambiarDisponibilidad_productoAjeno_noLoModifica: no cambia ni guarda productos de otro vendedor.
 // cambiarDisponibilidad_productoInexistente_noLoGuarda: informa que no existe y no guarda.
 // cambiarDisponibilidad_idProductoNoValido_noConsultaElRepositorio: rechaza el ID antes de consultar.
@@ -616,8 +616,9 @@ private ResultActions peticionSinSesion(String idProducto, String cuerpo) throws
 
 Al modificar el producto, el modelo lo desactiva cuando el stock llega a cero.
 La activación devuelve HTTP 400 si no hay unidades disponibles. La consulta del
-panel del vendedor también corrige los registros antiguos que aún tuvieran
-`disponible=true` con stock cero. Al reponer stock, el producto permanece
+panel del vendedor muestra como no disponibles los registros antiguos que aún
+tuvieran `disponible=true` con stock cero, sin modificarlos ni guardarlos (las
+consultas GET no escriben). Al reponer stock, el producto permanece
 desactivado hasta que el vendedor lo active.
 
 Tests añadidos a `HU-48_CódigoTDD.java`:
@@ -653,15 +654,13 @@ void producto_stockLlegaACero_seDesactiva() {
 }
 
 @Test
-@DisplayName("El listado corrige registros antiguos disponibles sin stock")
-void obtenerProductosPorVendedor_datosAntiguosSinStock_corrigeDisponibilidad() {
+@DisplayName("El listado muestra como no disponibles los registros antiguos sin stock sin modificarlos")
+void obtenerProductosPorVendedor_datosAntiguosSinStock_muestraNoDisponibleSinGuardar() {
     ObjectId vendedorId = new ObjectId();
     Producto producto = producto(vendedorId, true);
     producto.setStock(0);
     ReflectionTestUtils.setField(producto, "disponible", true);
     when(productoRepository.findByVendedorId(vendedorId)).thenReturn(List.of(producto));
-    when(productoRepository.save(any(Producto.class)))
-            .thenAnswer(invocacion -> invocacion.getArgument(0));
 
     List<esibuy.tienda.dto.ProductoResumenDto> productos =
             productoService.obtenerProductosPorVendedor(vendedorId.toHexString());
@@ -669,7 +668,8 @@ void obtenerProductosPorVendedor_datosAntiguosSinStock_corrigeDisponibilidad() {
     assertThat(productos).singleElement()
             .extracting(esibuy.tienda.dto.ProductoResumenDto::disponible)
             .isEqualTo(false);
-    assertThat(producto.isDisponible()).isFalse();
-    verify(productoRepository).save(producto);
+    // Una consulta GET no escribe: el documento antiguo se queda como estaba.
+    assertThat(producto.isDisponible()).isTrue();
+    verify(productoRepository, never()).save(any(Producto.class));
 }
 ```

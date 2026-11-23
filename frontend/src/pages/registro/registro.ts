@@ -17,6 +17,7 @@ import { RegisterVendedor } from '../../types/register-vendedor';
 import { CategoriaOpcion } from '../../types/categoria';
 
 import { PATRON_NOMBRE, PATRON_APELLIDOS, mayorDeEdad } from '../../utils/usuario.validators';
+import { mensajeErrorImagenServidor, validarImagenSeleccionada } from '../../utils/imagen-subida';
 
 import {
   REQUISITOS_CONTRASENA,
@@ -262,12 +263,10 @@ export class Registro implements OnInit {
   private registroFallido(err: HttpErrorResponse): void {
     this.cargando = false;
 
-    if (
-      err.status === 400 &&
-      err.error?.codigo === 'IMAGEN_INVALIDA' &&
-      typeof err.error?.mensaje === 'string'
-    ) {
-      this.error = err.error.mensaje;
+    const errorImagen = mensajeErrorImagenServidor(err);
+
+    if (errorImagen) {
+      this.error = errorImagen;
     } else if (err.status === 400 || err.status === 409) {
       this.error = 'No se ha podido completar el registro. Comprueba los datos introducidos.';
     } else if (err.status === 0) {
@@ -288,7 +287,7 @@ export class Registro implements OnInit {
     return !!(campo?.invalid && campo?.touched);
   }
 
-  seleccionarImagen(event: Event): void {
+  async seleccionarImagen(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const archivo = input.files?.[0] ?? null;
 
@@ -298,16 +297,11 @@ export class Registro implements OnInit {
       return;
     }
 
-    const tiposPermitidos = ['image/jpeg', 'image/png'];
+    // Comprueba tipo, tamaño y firma binaria: un ejecutable renombrado a .png no pasa.
+    const errorImagen = await validarImagenSeleccionada(archivo);
 
-    if (!tiposPermitidos.includes(archivo.type)) {
-      this.error = 'Solo se permiten imágenes JPG o PNG.';
-      input.value = '';
-      return;
-    }
-
-    if (archivo.size > 2 * 1024 * 1024) {
-      this.error = 'La imagen no puede superar los 2 MB.';
+    if (errorImagen) {
+      this.error = errorImagen;
       input.value = '';
       return;
     }

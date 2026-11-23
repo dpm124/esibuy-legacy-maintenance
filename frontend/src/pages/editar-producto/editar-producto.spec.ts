@@ -6,6 +6,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { URL_CATEGORIAS } from '../../services/tienda/categoria.service';
 import { EditarProducto } from './editar-producto';
 
+const CABECERA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
 describe('EditarProducto', () => {
   const idProducto = 'producto-1';
   const idCategoria = 'abcdef0123456789abcdef01';
@@ -152,7 +154,7 @@ describe('EditarProducto', () => {
   const http = TestBed.inject(HttpTestingController);
 
   const archivo = new File(
-    ['contenido de prueba'],
+    [new Uint8Array(CABECERA_PNG)],
     'nueva.png',
     { type: 'image/png' }
   );
@@ -167,7 +169,10 @@ describe('EditarProducto', () => {
   });
 
   entrada.dispatchEvent(new Event('change', { bubbles: true }));
-  harness.detectChanges();
+  await vi.waitFor(() => {
+    harness.detectChanges();
+    expect(elemento.textContent).toContain('Nueva imagen seleccionada: nueva.png');
+  });
 
   elemento.querySelector<HTMLFormElement>('form')!
     .dispatchEvent(new Event('submit', {
@@ -227,7 +232,7 @@ it('informa si los datos se guardan pero falla la imagen', async () => {
   const http = TestBed.inject(HttpTestingController);
 
   const archivo = new File(
-    ['contenido de prueba'],
+    [new Uint8Array(CABECERA_PNG)],
     'nueva.png',
     { type: 'image/png' }
   );
@@ -242,7 +247,10 @@ it('informa si los datos se guardan pero falla la imagen', async () => {
   });
 
   entrada.dispatchEvent(new Event('change', { bubbles: true }));
-  harness.detectChanges();
+  await vi.waitFor(() => {
+    harness.detectChanges();
+    expect(elemento.textContent).toContain('Nueva imagen seleccionada: nueva.png');
+  });
 
   elemento.querySelector<HTMLFormElement>('form')!
     .dispatchEvent(new Event('submit', {
@@ -283,4 +291,81 @@ it('informa si los datos se guardan pero falla la imagen', async () => {
     'La imagen no es válida'
   );
 });
+
+  it('rechaza un ejecutable renombrado como imagen y conserva la actual', async () => {
+    const harness = await abrirFormulario();
+    const elemento = harness.routeNativeElement as HTMLElement;
+
+    const entrada = elemento.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+    Object.defineProperty(entrada, 'files', {
+      configurable: true,
+      value: [
+        new File([new Uint8Array([0x4d, 0x5a, 0x90, 0x00])], 'programa.png', { type: 'image/png' }),
+      ],
+    });
+
+    entrada.dispatchEvent(new Event('change', { bubbles: true }));
+
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(elemento.textContent).toContain('El archivo no es una imagen JPG o PNG válida.');
+    });
+
+    expect(elemento.textContent).not.toContain('Nueva imagen seleccionada');
+
+    elemento.querySelector<HTMLFormElement>('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    harness.detectChanges();
+
+    TestBed.inject(HttpTestingController)
+      .expectNone(`http://localhost:8081/api/productos/mis-productos/${idProducto}`);
+  });
+
+  it('explica el límite de 2 MB cuando el servidor responde 413 al subir la imagen', async () => {
+    const harness = await abrirFormulario();
+    const elemento = harness.routeNativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+
+    const entrada = elemento.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+    Object.defineProperty(entrada, 'files', {
+      configurable: true,
+      value: [new File([new Uint8Array(CABECERA_PNG)], 'nueva.png', { type: 'image/png' })],
+    });
+
+    entrada.dispatchEvent(new Event('change', { bubbles: true }));
+
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(elemento.textContent).toContain('Nueva imagen seleccionada: nueva.png');
+    });
+
+    elemento.querySelector<HTMLFormElement>('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    const url = `http://localhost:8081/api/productos/mis-productos/${idProducto}`;
+
+    http.expectOne(url).flush({
+      id: idProducto,
+      nombre: 'Teclado mecánico',
+      descripcion: 'Teclado compacto',
+      precio: 79.9,
+      descuento: 5,
+      descuentoPremium: 10,
+      imagen: '/api/imagenes/productos/antigua.png',
+      categorias: ['Informática'],
+      idsCategorias: [idCategoria],
+      stock: 7,
+      disponible: true,
+      soloPremium: true,
+      fechaCreacion: '2026-10-22T12:00:00Z',
+    });
+
+    http.expectOne(`${url}/imagen`).flush(null, { status: 413, statusText: 'Payload Too Large' });
+    harness.detectChanges();
+
+    expect(elemento.textContent).toContain('Los datos se han guardado, pero no se pudo actualizar la imagen.');
+    expect(elemento.textContent).toContain('La imagen no puede superar los 2 MB.');
+  });
 });

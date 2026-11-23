@@ -13,6 +13,7 @@ import {
 } from '../../services/tienda/producto';
 import { URL_API } from '../../services/comunes/api.config';
 import { descuentosNoSuperanElMaximo } from '../../utils/producto.validators';
+import { mensajeErrorImagenServidor, validarImagenSeleccionada } from '../../utils/imagen-subida';
 
 const stockEntero: ValidatorFn = (control: AbstractControl) =>
   control.value === null || Number.isInteger(Number(control.value)) ? null : { entero: true };
@@ -46,8 +47,6 @@ export class EditarProducto implements OnInit {
   protected urlImagenActual: string | null = null;
   protected imagenSeleccionada: File | null = null;
   protected mensajeErrorImagen = '';
-
-  private readonly TAMANO_MAXIMO_IMAGEN = 2 * 1024 * 1024;
 
   protected readonly formulario = this.fb.group({
     nombre: ['', [Validators.required, Validators.maxLength(200)]],
@@ -235,10 +234,12 @@ export class EditarProducto implements OnInit {
       return 'No se encontró el producto o no pertenece a tu cuenta.';
     }
 
-    return error.error?.mensaje ?? 'No se pudo guardar el producto. Revisa los datos e inténtalo de nuevo.';
+    return mensajeErrorImagenServidor(error)
+      ?? error.error?.mensaje
+      ?? 'No se pudo guardar el producto. Revisa los datos e inténtalo de nuevo.';
   }
 
-  protected seleccionarImagen(evento: Event): void {
+  protected async seleccionarImagen(evento: Event): Promise<void> {
     const entrada = evento.target as HTMLInputElement;
     const archivo = entrada.files?.[0] ?? null;
 
@@ -249,16 +250,16 @@ export class EditarProducto implements OnInit {
       return;
     }
 
-    if (!['image/jpeg', 'image/png'].includes(archivo.type)) {
-      this.mensajeErrorImagen = 'Selecciona una imagen JPG o PNG.';
-    } else if (archivo.size === 0 || archivo.size > this.TAMANO_MAXIMO_IMAGEN) {
-      this.mensajeErrorImagen = 'La imagen debe ocupar entre 1 byte y 2 MB.';
-    } else {
-      this.imagenSeleccionada = archivo;
+    // Comprueba tipo, tamaño y firma binaria: un ejecutable renombrado a .png no pasa.
+    const errorImagen = await validarImagenSeleccionada(archivo);
+
+    if (errorImagen) {
+      this.mensajeErrorImagen = errorImagen;
+      entrada.value = '';
       return;
     }
 
-    entrada.value = '';
+    this.imagenSeleccionada = archivo;
   }
 
   private resolverUrlImagen(ruta: string | null): string | null {

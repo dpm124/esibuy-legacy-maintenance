@@ -36,7 +36,7 @@ describe('CrearProducto', () => {
   }
 
   /** Simula la selección de una imagen en el formulario. */
-function seleccionarImagen(): File {
+async function seleccionarImagen(): Promise<File> {
   const elemento = fixture.nativeElement as HTMLElement;
   const entrada = elemento.querySelector<HTMLInputElement>('input[type="file"]')!;
 
@@ -52,7 +52,12 @@ function seleccionarImagen(): File {
   });
 
   entrada.dispatchEvent(new Event('change', { bubbles: true }));
-  fixture.detectChanges();
+
+  // La firma del archivo se comprueba de forma asíncrona: se espera a que aparezca el nombre.
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(elemento.textContent).toContain(`Archivo seleccionado: ${archivo.name}`);
+  });
 
   return archivo;
 }
@@ -88,7 +93,7 @@ function seleccionarImagen(): File {
   categoria.dispatchEvent(new Event('change', { bubbles: true }));
   fixture.detectChanges();
 
-  const archivo = seleccionarImagen();
+  const archivo = await seleccionarImagen();
 
   const productoCreado = vi.fn();
   fixture.componentInstance.productoCreado.subscribe(productoCreado);
@@ -169,7 +174,7 @@ function seleccionarImagen(): File {
   categoria.dispatchEvent(new Event('change', { bubbles: true }));
   fixture.detectChanges();
 
-  seleccionarImagen();
+  await seleccionarImagen();
 
   // 60 % + 50 % = 110 %: no debe enviarse.
   rellenar('descuento', '60');
@@ -203,6 +208,101 @@ function seleccionarImagen(): File {
     imagen: '/api/imagenes/productos/producto.png',
   });
 });
+
+  /** Simula que el vendedor elige un archivo cualquiera (sin esperar a que se acepte). */
+  function elegirArchivo(archivo: File): HTMLInputElement {
+    const entrada = (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLInputElement>('input[type="file"]')!;
+
+    Object.defineProperty(entrada, 'files', { configurable: true, value: [archivo] });
+    entrada.dispatchEvent(new Event('change', { bubbles: true }));
+
+    return entrada;
+  }
+
+  it('rechaza un ejecutable renombrado como imagen y no lo envía', async () => {
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    rellenar('nombre', 'Teclado mecánico');
+    rellenar('precio', '59.99');
+
+    const categoria = elemento.querySelector('.category-option input') as HTMLInputElement;
+    categoria.checked = true;
+    categoria.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    const ejecutable = new File(
+      [new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00])],
+      'programa.png',
+      { type: 'image/png' }
+    );
+
+    elegirArchivo(ejecutable);
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(elemento.textContent).toContain('El archivo no es una imagen JPG o PNG válida.');
+    });
+
+    expect(elemento.textContent).not.toContain('Archivo seleccionado');
+
+    (elemento.querySelector('form') as HTMLFormElement)
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    peticiones.expectNone('http://localhost:8081/api/productos');
+    expect(elemento.textContent).toContain('Debes seleccionar una imagen del producto.');
+  });
+
+  it('avisa si el servidor rechaza la imagen aunque pareciera válida', async () => {
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    rellenar('nombre', 'Teclado mecánico');
+    rellenar('precio', '59.99');
+
+    const categoria = elemento.querySelector('.category-option input') as HTMLInputElement;
+    categoria.checked = true;
+    categoria.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    await seleccionarImagen();
+
+    (elemento.querySelector('form') as HTMLFormElement)
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    peticiones.expectOne('http://localhost:8081/api/productos').flush(
+      { codigo: 'IMAGEN_INVALIDA', mensaje: 'El archivo no es una imagen JPG o PNG válida' },
+      { status: 400, statusText: 'Bad Request' }
+    );
+    fixture.detectChanges();
+
+    expect(elemento.textContent).toContain('El archivo no es una imagen JPG o PNG válida');
+  });
+
+  it('explica el límite de 2 MB cuando el servidor responde 413', async () => {
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    rellenar('nombre', 'Teclado mecánico');
+    rellenar('precio', '59.99');
+
+    const categoria = elemento.querySelector('.category-option input') as HTMLInputElement;
+    categoria.checked = true;
+    categoria.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    await seleccionarImagen();
+
+    (elemento.querySelector('form') as HTMLFormElement)
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    peticiones.expectOne('http://localhost:8081/api/productos').flush(
+      null,
+      { status: 413, statusText: 'Payload Too Large' }
+    );
+    fixture.detectChanges();
+
+    expect(elemento.textContent).toContain('La imagen no puede superar los 2 MB.');
+  });
 
   it('permite introducir descuento estándar sin informar el premium', () => {
     const elemento = fixture.nativeElement as HTMLElement;

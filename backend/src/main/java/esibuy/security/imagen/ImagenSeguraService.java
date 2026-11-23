@@ -47,9 +47,14 @@ public class ImagenSeguraService {
             byte[] bytes = archivo.getBytes();
             validarTamanoBytes(bytes, politica);
 
-            return procesarBytes(bytes, politica);
+            String formatoFirma = validarFirma(bytes, politica);
 
-        } catch (IOException excepcion) {
+            return procesarBytes(bytes, politica, formatoFirma);
+
+        } catch (ImagenInvalidaException excepcion) {
+            throw excepcion;
+        } catch (IOException | RuntimeException excepcion) {
+            // Mensaje genérico: no se filtran detalles internos del decodificador.
             throw new ImagenInvalidaException(
                     "No se ha podido procesar la imagen"
             );
@@ -102,13 +107,42 @@ public class ImagenSeguraService {
     }
 
     /**
+     * Qué: Comprueba la firma binaria (magic numbers) del archivo.
+     * Para qué: Rechazar ejecutables, scripts u otros ficheros renombrados como imagen antes de decodificarlos.
+     * Cómo: Compara los primeros bytes con las firmas de PNG y JPEG y exige que el formato esté permitido.
+     *
+     * @return formato detectado por la firma ("png" o "jpeg")
+     */
+    private String validarFirma(
+            byte[] bytes,
+            PoliticaImagen politica) {
+
+        String formato = FirmaImagen.detectarFormato(bytes);
+
+        if (formato == null) {
+            throw new ImagenInvalidaException(
+                    "El archivo no es una imagen JPG o PNG válida"
+            );
+        }
+
+        if (!politica.formatosPermitidos().contains(formato)) {
+            throw new ImagenInvalidaException(
+                    "El formato de imagen no está permitido"
+            );
+        }
+
+        return formato;
+    }
+
+    /**
      * Qué: Valida y recodifica los bytes de una imagen.
      * Para qué: Obtener una imagen procesada que cumpla la política.
      * Cómo: Selecciona un lector, verifica formato y dimensiones, decodifica y comprueba el resultado.
      */
     private ImagenProcesada procesarBytes(
             byte[] bytes,
-            PoliticaImagen politica) throws IOException {
+            PoliticaImagen politica,
+            String formatoFirma) throws IOException {
 
         try (ImageInputStream entrada = ImageIO.createImageInputStream(
                 new ByteArrayInputStream(bytes))) {
@@ -125,6 +159,13 @@ public class ImagenSeguraService {
                 lector.setInput(entrada);
 
                 String formato = obtenerFormatoValidado(lector, politica);
+
+                // La firma binaria y el formato que decodifica ImageIO deben coincidir.
+                if (!formato.equals(formatoFirma)) {
+                    throw new ImagenInvalidaException(
+                            "El archivo no es una imagen JPG o PNG válida"
+                    );
+                }
 
                 validarDimensiones(lector, politica);
 
