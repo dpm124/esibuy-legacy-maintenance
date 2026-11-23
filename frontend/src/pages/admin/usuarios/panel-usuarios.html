@@ -39,6 +39,18 @@
         >
           Productos
         </button>
+        <button
+          class="sidebar-link"
+          [class.sidebar-link-active]="pestanaActiva === 'estadisticas'"
+          id="estadisticas-tab"
+          type="button"
+          role="tab"
+          [attr.aria-selected]="pestanaActiva === 'estadisticas'"
+          aria-controls="estadisticas-panel"
+          (click)="cambiarPestana('estadisticas')"
+        >
+          Estadísticas globales
+        </button>
       </div>
     </aside>
 
@@ -307,9 +319,13 @@
         <div id="categorias-panel" role="tabpanel" aria-labelledby="categorias-tab">
           <app-categorias />
         </div>
-      } @else {
+      } @else if (pestanaActiva === 'productos') {
         <div id="productos-panel" role="tabpanel" aria-labelledby="productos-tab">
           <app-panel-productos-admin />
+        </div>
+      } @else {
+        <div id="estadisticas-panel" role="tabpanel" aria-labelledby="estadisticas-tab">
+          <app-estadisticas-admin />
         </div>
       }
     </div>

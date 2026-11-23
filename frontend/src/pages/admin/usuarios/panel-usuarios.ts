@@ -2,6 +2,7 @@ import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { CategoriasComponent } from '../categorias/categorias.component';
+import { EstadisticasAdminComponent } from '../estadisticas/estadisticas-admin.component';
 import { PanelProductosAdminComponent } from '../productos/panel-productos-admin.component';
 import { CrearAdministradorComponent } from './crear-administrador/crear-administrador.component';
 import { EditarUsuarioComponent } from './editar-usuario/editar-usuario.component';
@@ -15,13 +16,14 @@ import { EstadoUsuario, RolUsuario, Usuario } from '../../../types/usuario';
 
 type OrdenUsuarios = 'NOMBRE' | 'ROL' | 'ESTADO';
 type DireccionOrden = 'ASC' | 'DESC';
-type PestanaPanel = 'usuarios' | 'categorias' | 'productos';
+type PestanaPanel = 'usuarios' | 'categorias' | 'productos' | 'estadisticas';
 
 @Component({
   selector: 'app-panel-usuarios',
   imports: [
     FormsModule,
     CategoriasComponent,
+    EstadisticasAdminComponent,
     PanelProductosAdminComponent,
     CrearAdministradorComponent,
     EditarUsuarioComponent,
@@ -71,7 +73,12 @@ export class PanelUsuarios implements OnDestroy, OnInit {
    */
   @Input()
   set seccion(valor: string | undefined) {
-    if (valor === 'usuarios' || valor === 'categorias' || valor === 'productos') {
+    if (
+      valor === 'usuarios' ||
+      valor === 'categorias' ||
+      valor === 'productos' ||
+      valor === 'estadisticas'
+    ) {
       this.pestanaActiva = valor;
     }
   }

@@ -10,7 +10,7 @@ import { DetalleProducto } from '../pages/detalle-producto/detalle-producto';
 import { EditarProducto } from '../pages/editar-producto/editar-producto';
 import { Perfil } from '../pages/perfil/perfil';
 import { VendedorProductos } from '../pages/vendedor-productos/vendedor-productos';
-import { adminGuard, rolGuard, soloVisitantesGuard } from './guards/admin.guard';
+import { rolGuard, soloVisitantesGuard } from './guards/admin.guard';
 import { Cesta } from '../pages/cesta/cesta';
 import { MisListas } from '../pages/mis-listas/mis-listas';
 
@@ -77,7 +77,7 @@ export const routes: Routes = [
         path: 'panel-admin',
         loadComponent: () =>
           import('../pages/admin/usuarios/panel-usuarios').then((modulo) => modulo.PanelUsuarios),
-        canActivate: [adminGuard],
+        canActivate: [rolGuard('ADMIN')],
         title: 'Panel de control | ESIBuy',
         data: { menu: 'Panel de control', rol: 'ADMIN' },
       },
