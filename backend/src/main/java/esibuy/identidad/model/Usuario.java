@@ -21,6 +21,15 @@ public class Usuario {
     private EstadoUsuario estado;
 
     /**
+     * Indica si el usuario solicita un segundo factor
+     * de autenticación mediante TOTP.
+     *
+     * Voluntario para clientes; administradores y otros roles
+     * pueden estar sujetos a políticas estrictas.
+     */
+    private boolean segundoFactorTotpHabilitado;
+
+    /**
      * Indica si el usuario solicita un tercer factor
      * de autenticación mediante código por correo.
      *
@@ -80,12 +89,37 @@ public class Usuario {
     public Instant getFechaRegistro() { return fechaRegistro; }
     public void setFechaRegistro(Instant fechaRegistro) { this.fechaRegistro = fechaRegistro; }
 
+    public boolean isSegundoFactorTotpHabilitado() {
+        return segundoFactorTotpHabilitado;
+    }
+
+    public void setSegundoFactorTotpHabilitado(boolean segundoFactorTotpHabilitado) {
+        this.segundoFactorTotpHabilitado = segundoFactorTotpHabilitado;
+    }
+
+    public boolean isSegundoFactorHabilitado() {
+        return isSegundoFactorTotpHabilitado();
+    }
+
+    public void setSegundoFactorHabilitado(boolean habilitado) {
+        setSegundoFactorTotpHabilitado(habilitado);
+    }
+
     public boolean isTercerFactorCorreoHabilitado() {
         return tercerFactorCorreoHabilitado;
     }
+
     public void setTercerFactorCorreoHabilitado(
             boolean tercerFactorCorreoHabilitado) {
         this.tercerFactorCorreoHabilitado =
                 tercerFactorCorreoHabilitado;
-}
+    }
+
+    public boolean isTercerFactorHabilitado() {
+        return isTercerFactorCorreoHabilitado();
+    }
+
+    public void setTercerFactorHabilitado(boolean habilitado) {
+        setTercerFactorCorreoHabilitado(habilitado);
+    }
 }

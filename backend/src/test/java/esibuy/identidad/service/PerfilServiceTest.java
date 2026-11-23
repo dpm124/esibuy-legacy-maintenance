@@ -20,14 +20,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import esibuy.exception.RecursoNoEncontradoException;
+import esibuy.identidad.dto.ActualizarFactorDto;
+import esibuy.identidad.dto.ActualizarSeguridadDto;
+import esibuy.identidad.dto.ConfiguracionSeguridadDto;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
 import esibuy.identidad.dto.PerfilClienteDto;
 import esibuy.identidad.model.Cliente;
+import esibuy.identidad.model.ConfiguracionTotp;
 import esibuy.identidad.model.EstadoUsuario;
 import esibuy.identidad.model.RolUsuario;
 import esibuy.identidad.model.TipoCliente;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ClienteRepository;
+import esibuy.identidad.repository.ConfiguracionTotpRepository;
 import esibuy.identidad.repository.UsuarioRepository;
 import esibuy.tienda.repository.CategoriaRepository;
 
@@ -39,6 +44,7 @@ class PerfilServiceTest {
     private ClienteRepository clienteRepository;
     private CategoriaRepository categoriaRepository;
     private ClienteService clienteService;
+    private ConfiguracionTotpRepository configuracionesTotp;
     private PerfilService servicio;
 
     @BeforeEach
@@ -47,7 +53,8 @@ class PerfilServiceTest {
         clienteRepository = mock(ClienteRepository.class);
         categoriaRepository = mock(CategoriaRepository.class);
         clienteService = new ClienteService(clienteRepository);
-        servicio = new PerfilService(usuarioRepository, clienteRepository, categoriaRepository, clienteService);
+        configuracionesTotp = mock(ConfiguracionTotpRepository.class);
+        servicio = new PerfilService(usuarioRepository, clienteRepository, categoriaRepository, clienteService, configuracionesTotp);
         when(usuarioRepository.findById(ID)).thenReturn(Optional.of(
                 new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
                         EstadoUsuario.ACTIVO, Instant.parse("2026-01-01T00:00:00Z"))));
@@ -251,5 +258,71 @@ class PerfilServiceTest {
         Set<String> resultado = servicio.eliminarCategoriaFavorita(ID, "cat-otra");
 
         assertThat(resultado).containsExactly("cat-tecnologia");
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Obtener configuración de seguridad de cliente")
+    void obtenerConfiguracionSeguridad_devuelveEstadoActual() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(true);
+        u.setTercerFactorCorreoHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+        when(configuracionesTotp.findByUsuarioId(ID)).thenReturn(Optional.empty());
+
+        ConfiguracionSeguridadDto dto = servicio.obtenerConfiguracionSeguridad(ID);
+
+        assertThat(dto.segundoFactorHabilitado()).isTrue();
+        assertThat(dto.tercerFactorHabilitado()).isFalse();
+        assertThat(dto.totpConfigurado()).isFalse();
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Conmutar 2FA persiste el cambio en MongoDB sin borrado físico")
+    void conmutarSegundoFactor_persisteEnUsuarioSinBorradoFisico() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        ConfiguracionSeguridadDto dto = servicio.conmutarSegundoFactor(ID, true);
+
+        assertThat(u.isSegundoFactorTotpHabilitado()).isTrue();
+        verify(usuarioRepository).save(u);
+        assertThat(dto.segundoFactorHabilitado()).isTrue();
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Conmutar 3FA persiste el cambio en MongoDB sin borrado físico")
+    void conmutarTercerFactor_persisteEnUsuarioSinBorradoFisico() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setTercerFactorCorreoHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        ConfiguracionSeguridadDto dto = servicio.conmutarTercerFactor(ID, true);
+
+        assertThat(u.isTercerFactorCorreoHabilitado()).isTrue();
+        verify(usuarioRepository).save(u);
+        assertThat(dto.tercerFactorHabilitado()).isTrue();
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Actualizar configuración de seguridad de ambos factores")
+    void actualizarConfiguracionSeguridad_actualizaAmbosFactores() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(false);
+        u.setTercerFactorCorreoHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        ActualizarSeguridadDto peticion = new ActualizarSeguridadDto(true, true);
+        ConfiguracionSeguridadDto dto = servicio.actualizarConfiguracionSeguridad(ID, peticion);
+
+        assertThat(u.isSegundoFactorTotpHabilitado()).isTrue();
+        assertThat(u.isTercerFactorCorreoHabilitado()).isTrue();
+        verify(usuarioRepository).save(u);
+        assertThat(dto.segundoFactorHabilitado()).isTrue();
+        assertThat(dto.tercerFactorHabilitado()).isTrue();
     }
 }

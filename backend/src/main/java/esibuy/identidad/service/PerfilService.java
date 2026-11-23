@@ -9,11 +9,16 @@ import org.springframework.stereotype.Service;
 
 import esibuy.exception.RecursoNoEncontradoException;
 import esibuy.exception.UsuarioNoEncontradoException;
+import esibuy.identidad.dto.ActualizarFactorDto;
+import esibuy.identidad.dto.ActualizarSeguridadDto;
+import esibuy.identidad.dto.ConfiguracionSeguridadDto;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
 import esibuy.identidad.dto.PerfilClienteDto;
 import esibuy.identidad.model.Cliente;
+import esibuy.identidad.model.ConfiguracionTotp;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ClienteRepository;
+import esibuy.identidad.repository.ConfiguracionTotpRepository;
 import esibuy.identidad.repository.UsuarioRepository;
 import esibuy.tienda.repository.CategoriaRepository;
 
@@ -25,13 +30,21 @@ public class PerfilService {
     private final ClienteRepository clienteRepository;
     private final CategoriaRepository categoriaRepository;
     private final ClienteService clienteService;
+    private final ConfiguracionTotpRepository configuracionesTotp;
 
     public PerfilService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
             CategoriaRepository categoriaRepository, ClienteService clienteService) {
+        this(usuarioRepository, clienteRepository, categoriaRepository, clienteService, null);
+    }
+
+    public PerfilService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
+            CategoriaRepository categoriaRepository, ClienteService clienteService,
+            ConfiguracionTotpRepository configuracionesTotp) {
         this.usuarioRepository = usuarioRepository;
         this.clienteRepository = clienteRepository;
         this.categoriaRepository = categoriaRepository;
         this.clienteService = clienteService;
+        this.configuracionesTotp = configuracionesTotp;
     }
 
     /**
@@ -199,5 +212,62 @@ public class PerfilService {
         cliente.setCategoriasFavoritas(categoriasValidadas);
         clienteRepository.save(cliente);
         return cliente.getCategoriasFavoritas();
+    }
+
+    /**
+     * Qué: Obtiene la configuración de seguridad (2FA y 3FA) del cliente autenticado.
+     * Para qué: Permitir consultar el estado de activación en "Mi cuenta" (HDU 367 / Tarea 372).
+     */
+    public ConfiguracionSeguridadDto obtenerConfiguracionSeguridad(String idUsuario) {
+        Usuario usuario = buscarUsuario(idUsuario);
+        boolean totpConfigurado = configuracionesTotp != null && configuracionesTotp
+                .findByUsuarioId(idUsuario)
+                .filter(ConfiguracionTotp::estaActiva)
+                .isPresent();
+
+        return new ConfiguracionSeguridadDto(
+                usuario.isSegundoFactorTotpHabilitado(),
+                usuario.isTercerFactorCorreoHabilitado(),
+                totpConfigurado);
+    }
+
+    /**
+     * Qué: Conmuta de forma independiente y persistente el estado de 2FA en el documento de MongoDB (sin borrado físico).
+     * Para qué: Habilitar o deshabilitar voluntariamente el segundo factor (HDU 367 / Tarea 372).
+     */
+    public ConfiguracionSeguridadDto conmutarSegundoFactor(String idUsuario, boolean activo) {
+        Usuario usuario = buscarUsuario(idUsuario);
+        usuario.setSegundoFactorTotpHabilitado(activo);
+        usuarioRepository.save(usuario);
+        return obtenerConfiguracionSeguridad(idUsuario);
+    }
+
+    /**
+     * Qué: Conmuta de forma independiente y persistente el estado de 3FA en el documento de MongoDB (sin borrado físico).
+     * Para qué: Habilitar o deshabilitar voluntariamente el tercer factor por correo (HDU 367 / Tarea 372).
+     */
+    public ConfiguracionSeguridadDto conmutarTercerFactor(String idUsuario, boolean activo) {
+        Usuario usuario = buscarUsuario(idUsuario);
+        usuario.setTercerFactorCorreoHabilitado(activo);
+        usuarioRepository.save(usuario);
+        return obtenerConfiguracionSeguridad(idUsuario);
+    }
+
+    /**
+     * Qué: Actualiza la configuración de seguridad del cliente autenticado en MongoDB.
+     * Para qué: Permitir actualizar uno o ambos factores de forma flexible (HDU 367 / Tarea 372).
+     */
+    public ConfiguracionSeguridadDto actualizarConfiguracionSeguridad(String idUsuario, ActualizarSeguridadDto peticion) {
+        Usuario usuario = buscarUsuario(idUsuario);
+        if (peticion != null) {
+            if (peticion.segundoFactorHabilitado() != null) {
+                usuario.setSegundoFactorTotpHabilitado(peticion.segundoFactorHabilitado());
+            }
+            if (peticion.tercerFactorHabilitado() != null) {
+                usuario.setTercerFactorCorreoHabilitado(peticion.tercerFactorHabilitado());
+            }
+            usuarioRepository.save(usuario);
+        }
+        return obtenerConfiguracionSeguridad(idUsuario);
     }
 }
