@@ -64,7 +64,9 @@
               <p>Consulta la información general y el estado de cada cuenta.</p>
             </div>
             <div class="acciones-usuarios">
-              <span class="result-count">{{ usuariosFiltrados.length }} usuarios</span>
+              @if (!cargando && !errorCarga) {
+                <span class="result-count" aria-live="polite">{{ totalUsuarios }} usuarios</span>
+              }
               <button class="primary-button" type="button" (click)="abrirCrearAdmin()">
                 Crear admin
               </button>
@@ -79,6 +81,15 @@
           }
 
           <div class="filters" aria-label="Filtros y ordenación de usuarios">
+            <label class="filter-field">
+              <span>Buscar por nombre o correo</span>
+              <input
+                type="search"
+                placeholder="Escribe para buscar"
+                [(ngModel)]="busqueda"
+                (ngModelChange)="actualizarBusqueda()"
+              />
+            </label>
             <label class="filter-field">
               <span>Filtrar por rol</span>
               <select [(ngModel)]="filtroRol" (ngModelChange)="actualizarListado()">
@@ -190,7 +201,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (usuario of usuariosFiltrados; track usuario.id) {
+                  @for (usuario of usuarios; track usuario.id) {
                     <tr>
                       <td>
                         <span class="role-badge" [class]="obtenerClaseRol(usuario.rol)">{{
@@ -267,6 +278,29 @@
                 </tbody>
               </table>
             </div>
+            @if (totalPaginas > 1) {
+              <nav class="table-pagination" aria-label="Paginación de usuarios">
+                <button
+                  class="secondary-button pagination-nav"
+                  type="button"
+                  [disabled]="cargando || paginaActual === 0"
+                  (click)="irAPagina(paginaActual - 1)"
+                >
+                  Anterior
+                </button>
+                <span class="pagination-summary" aria-live="polite">
+                  Página {{ paginaActual + 1 }} de {{ totalPaginas }}
+                </span>
+                <button
+                  class="secondary-button pagination-nav"
+                  type="button"
+                  [disabled]="cargando || paginaActual >= totalPaginas - 1"
+                  (click)="irAPagina(paginaActual + 1)"
+                >
+                  Siguiente
+                </button>
+              </nav>
+            }
           }
         </section>
       } @else if (pestanaActiva === 'categorias') {

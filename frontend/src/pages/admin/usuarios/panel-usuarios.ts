@@ -1,4 +1,4 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { CategoriasComponent } from '../categorias/categorias.component';
@@ -7,7 +7,10 @@ import { CrearAdministradorComponent } from './crear-administrador/crear-adminis
 import { EditarUsuarioComponent } from './editar-usuario/editar-usuario.component';
 import { DialogoConfirmacionComponent } from '../../../components/dialogo-confirmacion/dialogo-confirmacion.component';
 import { SesionService } from '../../../services/identidad/sesion.service';
-import { UsuarioService } from '../../../services/identidad/usuario.service';
+import {
+  TAMANO_PAGINA_USUARIOS,
+  UsuarioService,
+} from '../../../services/identidad/usuario.service';
 import { EstadoUsuario, RolUsuario, Usuario } from '../../../types/usuario';
 
 type OrdenUsuarios = 'NOMBRE' | 'ROL' | 'ESTADO';
@@ -27,13 +30,17 @@ type PestanaPanel = 'usuarios' | 'categorias' | 'productos';
   templateUrl: './panel-usuarios.html',
   styleUrl: './panel-usuarios.scss',
 })
-export class PanelUsuarios implements OnInit {
+export class PanelUsuarios implements OnDestroy, OnInit {
   usuarios: Usuario[] = [];
-  usuariosFiltrados: Usuario[] = [];
-  filtroRol = 'TODOS';
-  filtroEstado = 'TODOS';
+  filtroRol: RolUsuario | 'TODOS' = 'TODOS';
+  filtroEstado: EstadoUsuario | 'TODOS' = 'TODOS';
+  busqueda = '';
   ordenUsuarios: OrdenUsuarios = 'NOMBRE';
   direccionOrden: DireccionOrden = 'ASC';
+  paginaActual = 0;
+  readonly tamanoPagina = TAMANO_PAGINA_USUARIOS;
+  totalUsuarios = 0;
+  totalPaginas = 0;
   pestanaActiva: PestanaPanel = 'usuarios';
   cargando = true;
   errorCarga = false;
@@ -50,6 +57,8 @@ export class PanelUsuarios implements OnInit {
   bajaEnCurso = false;
   avisoExito = '';
   errorBaja = '';
+  private contadorCarga = 0;
+  private temporizadorBusqueda: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly usuarioService: UsuarioService,
@@ -71,22 +80,52 @@ export class PanelUsuarios implements OnInit {
     this.cargarUsuarios();
   }
 
+  ngOnDestroy(): void {
+    this.cancelarBusquedaPendiente();
+  }
+
   cargarUsuarios(): void {
-    // Los tres estados permiten distinguir una carga en curso de un error recuperable.
+    const cargaActual = ++this.contadorCarga;
     this.cargando = true;
     this.errorCarga = false;
 
-    this.usuarioService.obtenerUsuarios().subscribe({
-      next: (usuarios) => {
-        this.usuarios = usuarios;
-        this.actualizarListado();
-        this.cargando = false;
-      },
-      error: () => {
-        this.errorCarga = true;
-        this.cargando = false;
-      },
-    });
+    this.usuarioService
+      .obtenerUsuarios(
+        {
+          rol: this.filtroRol === 'TODOS' ? undefined : this.filtroRol,
+          estado: this.filtroEstado === 'TODOS' ? undefined : this.filtroEstado,
+          busqueda: this.busqueda,
+        },
+        this.paginaActual,
+        this.tamanoPagina,
+        `${this.ordenUsuarios.toLowerCase()},${this.direccionOrden.toLowerCase()}`,
+      )
+      .subscribe({
+        next: (pagina) => {
+          if (cargaActual !== this.contadorCarga) {
+            return;
+          }
+
+          if (pagina.totalPages > 0 && this.paginaActual >= pagina.totalPages) {
+            this.paginaActual = pagina.totalPages - 1;
+            this.cargarUsuarios();
+            return;
+          }
+
+          this.paginaActual = pagina.totalPages === 0 ? 0 : this.paginaActual;
+          this.usuarios = pagina.content;
+          this.totalUsuarios = pagina.totalElements;
+          this.totalPaginas = pagina.totalPages;
+          this.cargando = false;
+        },
+        error: () => {
+          if (cargaActual !== this.contadorCarga) {
+            return;
+          }
+          this.errorCarga = true;
+          this.cargando = false;
+        },
+      });
   }
 
   /**
@@ -117,7 +156,7 @@ export class PanelUsuarios implements OnInit {
   adminCreado(): void {
     this.creandoAdmin = false;
     this.avisoExito = 'Administrador creado correctamente.';
-    this.cargarUsuarios();
+    this.actualizarListado();
   }
 
   /**
@@ -209,10 +248,9 @@ export class PanelUsuarios implements OnInit {
     this.bajaEnCurso = true;
     this.usuarioService.darDeBajaAdministrador(usuario.id).subscribe({
       next: () => {
-        this.usuarios = this.usuarios.filter((existente) => existente.id !== usuario.id);
-        this.actualizarListado();
         this.cancelarBaja();
         this.avisoExito = `El administrador ${usuario.nombre} se ha dado de baja correctamente.`;
+        this.cargarUsuarios();
       },
       error: (error) => {
         this.cancelarBaja();
@@ -255,10 +293,11 @@ export class PanelUsuarios implements OnInit {
           );
 
           if (indiceUsuario >= 0) {
-            this.usuarios[indiceUsuario] = usuarioActualizado;
+            this.usuarios = this.usuarios.map((usuario, indice) =>
+              indice === indiceUsuario ? usuarioActualizado : usuario,
+            );
           }
 
-          this.actualizarListado();
           this.operacionEnCurso = false;
           this.cancelarCambioEstado();
         },
@@ -271,12 +310,20 @@ export class PanelUsuarios implements OnInit {
   }
 
   actualizarListado(): void {
-    // El endpoint devuelve todos los usuarios; filtros y ordenación se aplican solo en la vista.
-    this.usuariosFiltrados = this.usuarios
-      .filter((usuario) => this.coincideConFiltros(usuario))
-      .sort((primerUsuario, segundoUsuario) =>
-        this.compararUsuarios(primerUsuario, segundoUsuario),
-      );
+    this.cancelarBusquedaPendiente();
+    this.paginaActual = 0;
+    this.cargarUsuarios();
+  }
+
+  actualizarBusqueda(): void {
+    this.contadorCarga += 1;
+    this.cargando = true;
+    this.errorCarga = false;
+    this.cancelarBusquedaPendiente();
+    this.temporizadorBusqueda = setTimeout(() => {
+      this.temporizadorBusqueda = null;
+      this.actualizarListado();
+    }, 250);
   }
 
   ordenarPor(campo: OrdenUsuarios): void {
@@ -288,6 +335,22 @@ export class PanelUsuarios implements OnInit {
     }
 
     this.actualizarListado();
+  }
+
+  irAPagina(pagina: number): void {
+    if (this.temporizadorBusqueda !== null) {
+      this.cancelarBusquedaPendiente();
+      this.paginaActual = 0;
+      this.cargarUsuarios();
+      return;
+    }
+
+    if (pagina < 0 || pagina >= this.totalPaginas || pagina === this.paginaActual) {
+      return;
+    }
+
+    this.paginaActual = pagina;
+    this.cargarUsuarios();
   }
 
   obtenerOrdenAria(campo: OrdenUsuarios): 'ascending' | 'descending' | 'none' {
@@ -343,30 +406,10 @@ export class PanelUsuarios implements OnInit {
     return 'status-inactive';
   }
 
-  private coincideConFiltros(usuario: Usuario): boolean {
-    const coincideRol = this.filtroRol === 'TODOS' || usuario.rol === this.filtroRol;
-    const coincideEstado = this.filtroEstado === 'TODOS' || usuario.estado === this.filtroEstado;
-
-    return coincideRol && coincideEstado;
-  }
-
-  private compararUsuarios(primerUsuario: Usuario, segundoUsuario: Usuario): number {
-    let resultado: number;
-
-    if (this.ordenUsuarios === 'ROL') {
-      resultado = this.obtenerEtiquetaRol(primerUsuario.rol).localeCompare(
-        this.obtenerEtiquetaRol(segundoUsuario.rol),
-        'es',
-      );
-    } else if (this.ordenUsuarios === 'ESTADO') {
-      resultado = this.obtenerEtiquetaEstado(primerUsuario.estado).localeCompare(
-        this.obtenerEtiquetaEstado(segundoUsuario.estado),
-        'es',
-      );
-    } else {
-      resultado = primerUsuario.nombre.localeCompare(segundoUsuario.nombre, 'es');
+  private cancelarBusquedaPendiente(): void {
+    if (this.temporizadorBusqueda !== null) {
+      clearTimeout(this.temporizadorBusqueda);
+      this.temporizadorBusqueda = null;
     }
-
-    return this.direccionOrden === 'ASC' ? resultado : resultado * -1;
   }
 }

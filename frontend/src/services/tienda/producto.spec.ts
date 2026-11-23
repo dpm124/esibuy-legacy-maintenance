@@ -1,7 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { PaginaRespuesta, ProductoCatalogo, ProductoService, TAMANO_PAGINA_CATALOGO } from './producto';
+import {
+  PaginaRespuesta,
+  ProductoCatalogo,
+  ProductoResumen,
+  ProductoService,
+  TAMANO_PAGINA_CATALOGO,
+} from './producto';
 
 describe('ProductoService', () => {
   let service: ProductoService;
@@ -18,6 +24,19 @@ describe('ProductoService', () => {
 
     backend.expectOne('http://localhost:8081/api/productos/mis-productos');
     backend.verify();
+  });
+
+  it('marca como no disponibles los productos agotados o desactivados', () => {
+    let productos: ProductoResumen[] = [];
+    service.obtenerMisProductos().subscribe((respuesta) => (productos = respuesta));
+
+    backend.expectOne('http://localhost:8081/api/productos/mis-productos').flush([
+      { id: 'agotado', nombre: 'Agotado', precio: 10, stock: 0, disponible: true, imagen: null },
+      { id: 'desactivado', nombre: 'Desactivado', precio: 10, stock: 5, disponible: false, imagen: null },
+      { id: 'disponible', nombre: 'Disponible', precio: 10, stock: 5, disponible: true, imagen: null },
+    ]);
+
+    expect(productos.map((producto) => producto.disponible)).toEqual([false, false, true]);
   });
 
   it('envía al backend el nuevo estado de disponibilidad', () => {
@@ -92,6 +111,25 @@ describe('ProductoService', () => {
       number: 2,
       size: 24,
       first: false,
+      last: true,
+    });
+    backend.verify();
+  });
+
+  it('usa la primera página si el índice solicitado no es un número finito', () => {
+    service.buscarEnCatalogo({}, Number.NaN).subscribe();
+
+    const peticion = backend.expectOne(
+      (req) => req.url === 'http://localhost:8081/api/productos/catalogo/buscar',
+    );
+    expect(peticion.request.params.get('page')).toBe('0');
+    peticion.flush({
+      content: [],
+      totalElements: 0,
+      totalPages: 0,
+      number: 0,
+      size: TAMANO_PAGINA_CATALOGO,
+      first: true,
       last: true,
     });
     backend.verify();

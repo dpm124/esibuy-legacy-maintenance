@@ -5,6 +5,8 @@ import { Observable, map, tap } from 'rxjs';
 import { CestaService } from './cesta.service';
 import { URL_API } from '../comunes/api.config';
 
+export const CLAVE_EVENTO_PAGO_PEDIDO = 'esibuy.pedido.pago-completado';
+
 export interface OpcionPedido {
   id: string;
   descripcion: string;
@@ -70,6 +72,25 @@ export class PedidoService {
     return this.http.post<PedidoRespuesta>(`${this.URL_PEDIDOS}/${idPedido}/pago`, {}).pipe(
       tap(() => this.cestaService.actualizarContador())
     );
+  }
+
+  notificarPagoCompletado(idPedido: string): boolean {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+
+    try {
+      window.localStorage.setItem(
+        CLAVE_EVENTO_PAGO_PEDIDO,
+        `${idPedido}|${Date.now()}`,
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof DOMException) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   listarPedidos(): Observable<PedidoRespuesta[]> {

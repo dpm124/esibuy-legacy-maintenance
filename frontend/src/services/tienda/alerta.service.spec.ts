@@ -99,6 +99,59 @@ describe('AlertaService (HDU 292)', () => {
     expect(servicio.noLeidas()).toBe(1);
   });
 
+  it('eliminarAlerta envía DELETE a /api/alertas/{id} y retira la alerta de la lista al confirmarlo el servidor', () => {
+    servicio.obtenerAlertas().subscribe();
+    http.expectOne(URL_ALERTAS).flush(ALERTAS);
+
+    servicio.eliminarAlerta('a1').subscribe();
+
+    const peticion = http.expectOne(`${URL_ALERTAS}/a1`);
+    expect(peticion.request.method).toBe('DELETE');
+    peticion.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(servicio.alertas().length).toBe(1);
+    expect(servicio.alertas().find((a) => a.id === 'a1')).toBeUndefined();
+    expect(servicio.noLeidas()).toBe(0);
+  });
+
+  it('si el servidor rechaza eliminar la alerta, no se retira de la lista', () => {
+    servicio.obtenerAlertas().subscribe();
+    http.expectOne(URL_ALERTAS).flush(ALERTAS);
+    let fallo = false;
+
+    servicio.eliminarAlerta('a1').subscribe({ error: () => (fallo = true) });
+    http.expectOne(`${URL_ALERTAS}/a1`).flush('error', { status: 404, statusText: 'Not Found' });
+
+    expect(fallo).toBe(true);
+    expect(servicio.alertas().length).toBe(2);
+  });
+
+  it('eliminarTodas envía DELETE a /api/alertas y vacía toda la lista al confirmarlo el servidor', () => {
+    servicio.obtenerAlertas().subscribe();
+    http.expectOne(URL_ALERTAS).flush(ALERTAS);
+
+    servicio.eliminarTodas().subscribe();
+
+    const peticion = http.expectOne(URL_ALERTAS);
+    expect(peticion.request.method).toBe('DELETE');
+    peticion.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(servicio.alertas()).toEqual([]);
+    expect(servicio.noLeidas()).toBe(0);
+  });
+
+  it('si el servidor rechaza eliminar todas, se mantienen las alertas', () => {
+    servicio.obtenerAlertas().subscribe();
+    http.expectOne(URL_ALERTAS).flush(ALERTAS);
+    let fallo = false;
+
+    servicio.eliminarTodas().subscribe({ error: () => (fallo = true) });
+    http.expectOne(URL_ALERTAS).flush('error', { status: 500, statusText: 'Server Error' });
+
+    expect(fallo).toBe(true);
+    expect(servicio.alertas()).toEqual(ALERTAS);
+  });
+
   it('limpiar vacía las alertas guardadas', () => {
     servicio.obtenerAlertas().subscribe();
     http.expectOne(URL_ALERTAS).flush(ALERTAS);

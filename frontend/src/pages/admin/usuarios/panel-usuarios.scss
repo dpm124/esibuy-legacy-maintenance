@@ -11,18 +11,24 @@
   padding-bottom: var(--space-8);
 }
 
+.filter-field input,
 .filter-field select {
   box-sizing: border-box;
   width: 100%;
   height: 40px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: 6px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+}
+
+.filter-field select {
   cursor: pointer;
 }
 
+.filter-field input:focus,
 .filter-field select:focus,
 button:focus-visible,
 a:focus-visible {
@@ -179,6 +185,30 @@ h2 {
 .table-wrapper {
   max-height: 420px;
   overflow: auto;
+}
+
+.table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.pagination-summary {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pagination-nav:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .users-table {

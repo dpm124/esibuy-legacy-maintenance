@@ -3,6 +3,7 @@ package esibuy.tienda.controller;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -69,6 +70,8 @@ class AlertaProductoNuevoSeguridadTest {
     void debeRechazarPeticionesSinSesion() throws Exception {
         mvc.perform(get(RUTA)).andExpect(status().isUnauthorized());
         mvc.perform(put(RUTA + "/a1/leida")).andExpect(status().isUnauthorized());
+        mvc.perform(delete(RUTA + "/a1")).andExpect(status().isUnauthorized());
+        mvc.perform(delete(RUTA)).andExpect(status().isUnauthorized());
 
         verifyNoInteractions(alertaService);
     }
@@ -81,6 +84,10 @@ class AlertaProductoNuevoSeguridadTest {
             mvc.perform(get(RUTA).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
                     .andExpect(status().isForbidden());
             mvc.perform(put(RUTA + "/a1/leida").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                    .andExpect(status().isForbidden());
+            mvc.perform(delete(RUTA + "/a1").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                    .andExpect(status().isForbidden());
+            mvc.perform(delete(RUTA).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
                     .andExpect(status().isForbidden());
         }
 
@@ -106,6 +113,26 @@ class AlertaProductoNuevoSeguridadTest {
                 .andExpect(status().isNoContent());
 
         verify(alertaService).marcarLeida(USUARIO_ID, "a1");
+    }
+
+    @Test
+    void debePermitirAlClienteEliminarUnaAlerta() throws Exception {
+        prepararSesion(RolUsuario.CLIENTE);
+
+        mvc.perform(delete(RUTA + "/a1").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                .andExpect(status().isNoContent());
+
+        verify(alertaService).eliminarAlerta(USUARIO_ID, "a1");
+    }
+
+    @Test
+    void debePermitirAlClienteEliminarTodasLasAlertas() throws Exception {
+        prepararSesion(RolUsuario.CLIENTE);
+
+        mvc.perform(delete(RUTA).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+                .andExpect(status().isNoContent());
+
+        verify(alertaService).eliminarTodasAlertas(USUARIO_ID);
     }
 
     @TestConfiguration(proxyBeanMethods = false)

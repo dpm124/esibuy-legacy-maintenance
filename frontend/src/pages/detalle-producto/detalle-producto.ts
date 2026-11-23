@@ -7,7 +7,7 @@ import { catchError, combineLatest, map, Observable, of, startWith, Subject, swi
 import { URL_BACKEND } from '../../services/comunes/api.config';
 import { mensajeErrorCesta } from '../../utils/error-cesta';
 import { ValoracionProductoComponent } from '../valoracion-producto/valoracion-producto.component';
-import { ProductoService } from '../../services/tienda/producto';
+import { estaDisponibleParaVenta, ProductoService } from '../../services/tienda/producto';
 import { CestaService } from '../../services/tienda/cesta.service';
 import { FavoritosService } from '../../services/tienda/favoritos.service';
 import { NotificacionService } from '../../services/comunes/notificacion.service';
@@ -153,6 +153,10 @@ export class DetalleProducto implements OnInit {
     this.mostrarSelectorLista.set(true);
   }
 
+  protected productoDisponible(producto: ProductoDetalleVista): boolean {
+    return estaDisponibleParaVenta(producto);
+  }
+
   protected cerrarSelectorLista(): void {
     this.mostrarSelectorLista.set(false);
     this.recargarFavoritos();
@@ -244,7 +248,7 @@ export class DetalleProducto implements OnInit {
    *     el motivo del fallo, y bloquea el botón mientras dura la petición.
    */
   protected anadirACesta(producto: ProductoDetalleVista): void {
-    if (this.anadiendoACesta()) {
+    if (this.anadiendoACesta() || !this.productoDisponible(producto)) {
       return;
     }
 
@@ -258,6 +262,11 @@ export class DetalleProducto implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.avisoCesta.set({ tipo: 'error', texto: mensajeErrorCesta(error, producto.nombre) });
+        if (error.status === 409) {
+          this.producto.update((actual) =>
+            actual ? { ...actual, stock: 0, disponible: false } : actual
+          );
+        }
         this.anadiendoACesta.set(false);
       },
     });

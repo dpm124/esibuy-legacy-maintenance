@@ -38,6 +38,36 @@ public class PedidoEstadoRepository {
     }
 
     /**
+     * Reclama el pago de un pedido solo si continúa pendiente y pertenece al cliente autenticado.
+     * La comprobación y el cambio a PAGADO ocurren en una única operación atómica.
+     */
+    public Optional<Pedido> marcarComoPagadoSiEstaEnProceso(ObjectId pedidoId, ObjectId clienteId) {
+        Query consulta = Query.query(Criteria.where(CAMPO_ID).is(pedidoId)
+                .and(CAMPO_CLIENTE_ID).is(clienteId)
+                .and(CAMPO_ESTADO).is(EstadoPedido.EN_PROCESO.name()));
+        Update cambio = new Update()
+                .set(CAMPO_ESTADO, EstadoPedido.PAGADO.name())
+                .set("fechaPago", Instant.now());
+
+        return Optional.ofNullable(mongoTemplate.findAndModify(
+                consulta, cambio, FindAndModifyOptions.options().returnNew(true), Pedido.class));
+    }
+
+    /**
+     * Libera la reclamación del pago cuando no se pudo reservar todo el inventario.
+     */
+    public boolean devolverAProcesoSiSiguePagado(ObjectId pedidoId, ObjectId clienteId) {
+        Query consulta = Query.query(Criteria.where(CAMPO_ID).is(pedidoId)
+                .and(CAMPO_CLIENTE_ID).is(clienteId)
+                .and(CAMPO_ESTADO).is(EstadoPedido.PAGADO.name()));
+        Update cambio = new Update()
+                .set(CAMPO_ESTADO, EstadoPedido.EN_PROCESO.name())
+                .unset("fechaPago");
+
+        return mongoTemplate.updateFirst(consulta, cambio, Pedido.class).getModifiedCount() > 0;
+    }
+
+    /**
      * Qué: Cancela el pedido de un cliente si está PAGADO.
      * Para qué: Que una cancelación y una tramitación simultáneas no se pisen (HU-44).
      * Cómo: Un findAndModify atómico que filtra por pedido, cliente y estado y devuelve el pedido tal

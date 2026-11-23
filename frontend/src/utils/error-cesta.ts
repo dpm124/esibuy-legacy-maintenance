@@ -8,7 +8,7 @@ export function mensajeErrorCesta(error: HttpErrorResponse, nombre: string): str
     return `«${nombre}» es exclusivo para clientes Premium.`;
   }
   if (error.status === 409) {
-    return `No hay stock suficiente de «${nombre}» para añadir más unidades.`;
+    return `No hay stock suficiente de «${nombre}»; puede haberse agotado. Revisa tu cesta.`;
   }
   return 'No se pudo añadir el producto a la cesta. Inténtalo de nuevo.';
 }

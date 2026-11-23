@@ -3,6 +3,7 @@ package esibuy.tienda.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -14,6 +15,7 @@ import esibuy.tienda.mapper.PedidoMapper;
 import esibuy.tienda.model.EstadoPedido;
 import esibuy.tienda.model.LineaPedido;
 import esibuy.tienda.model.Pedido;
+import esibuy.tienda.repository.PedidoEstadoRepository;
 import esibuy.tienda.repository.PedidoRepository;
 import esibuy.tienda.repository.ProductoStockRepository;
 
@@ -27,36 +29,51 @@ public class PagoPedidoService {
 
     private static final String MENSAJE_PEDIDO_NO_ENCONTRADO = "El pedido no existe";
     private static final String MENSAJE_PEDIDO_NO_PAGABLE = "El pedido ya no admite pago";
+    private static final String MENSAJE_PEDIDO_YA_PAGADO = "El pedido ya está abonado";
+    private static final String MENSAJE_SIN_PERMISO = "No tienes permiso para pagar este pedido";
     private static final String MENSAJE_PEDIDO_SIN_PRODUCTOS = "El pedido no tiene productos";
     private static final String MENSAJE_SIN_DATOS_ENTREGA = "Confirma antes la dirección y el método de pago";
     private static final String MENSAJE_STOCK_INSUFICIENTE = "Ya no queda stock suficiente de: ";
 
     private final PedidoRepository pedidoRepository;
+    private final PedidoEstadoRepository pedidoEstadoRepository;
     private final ProductoStockRepository productoStockRepository;
 
     /**
      * Qué: Paga un pedido del cliente.
      * Para qué: Completar la compra y dejar el pedido pendiente de tramitar por el vendedor (HU-41).
-     * Cómo: Valida que se puede pagar, reserva el stock, lo marca como PAGADO y lo guarda. El pago es
-     *     simulado y siempre se aprueba, así que solo falla si ya no queda stock.
+     * Cómo: Valida el pedido, lo reclama atómicamente como PAGADO y descuenta el stock una sola vez.
+     *     Si no se puede reservar todo el inventario, revierte las reservas y libera el pedido.
      */
-    public PagoPedidoService(PedidoRepository pedidoRepository, ProductoStockRepository productoStockRepository) {
+    public PagoPedidoService(
+            PedidoRepository pedidoRepository,
+            PedidoEstadoRepository pedidoEstadoRepository,
+            ProductoStockRepository productoStockRepository) {
         this.pedidoRepository = pedidoRepository;
+        this.pedidoEstadoRepository = pedidoEstadoRepository;
         this.productoStockRepository = productoStockRepository;
     }
 
     /**
      * Qué: Busca el pedido del cliente y comprueba que se puede pagar.
      * Para qué: No pagar pedidos ajenos, inexistentes o en un estado que no lo permite.
-     * Cómo: Lo busca por id y cliente y delega la comprobación del estado en validarPagable.
+     * Cómo: Lo busca por id y cliente, y delega la comprobación del estado en validarPagable.
      */
     public PedidoRespuestaDto pagarPedido(String idCliente, String idPedido) {
-        Pedido pedido = buscarPedidoPagable(idCliente, idPedido);
+        buscarPedidoPagable(idCliente, idPedido);
+        ObjectId pedidoId = ConversorObjectId.aObjectId(idPedido);
+        ObjectId clienteId = ConversorObjectId.aObjectId(idCliente);
+        Pedido pedido = pedidoEstadoRepository.marcarComoPagadoSiEstaEnProceso(pedidoId, clienteId)
+                .orElseThrow(() -> conflictoTrasReclamarPago(idPedido, idCliente));
 
-        reservarStock(pedido.getLineas());
-        pedido.marcarComoPagado();
+        try {
+            reservarStock(pedido.getLineas());
+        } catch (ResponseStatusException excepcion) {
+            pedidoEstadoRepository.devolverAProcesoSiSiguePagado(pedidoId, clienteId);
+            throw excepcion;
+        }
 
-        return PedidoMapper.aRespuesta(pedidoRepository.save(pedido));
+        return PedidoMapper.aRespuesta(pedido);
     }
 
     /**
@@ -65,13 +82,26 @@ public class PagoPedidoService {
      * Cómo: Lanza un conflicto 409 si no está EN_PROCESO, si no tiene líneas o si faltan los datos de entrega.
      */
     private Pedido buscarPedidoPagable(String idCliente, String idPedido) {
-        Pedido pedido = pedidoRepository
-                .findByIdAndClienteId(ConversorObjectId.aObjectId(idPedido), ConversorObjectId.aObjectId(idCliente))
-                .orElseThrow(() -> new RecursoNoEncontradoException(MENSAJE_PEDIDO_NO_ENCONTRADO));
+        ObjectId pedidoObjectId = ConversorObjectId.aObjectId(idPedido);
+        ObjectId clienteObjectId = ConversorObjectId.aObjectId(idCliente);
+        Pedido pedido = pedidoRepository.findByIdAndClienteId(pedidoObjectId, clienteObjectId)
+                .orElseThrow(() -> pedidoRepository.existsById(pedidoObjectId)
+                        ? new ResponseStatusException(HttpStatus.FORBIDDEN, MENSAJE_SIN_PERMISO)
+                        : new RecursoNoEncontradoException(MENSAJE_PEDIDO_NO_ENCONTRADO));
 
         validarPagable(pedido);
 
         return pedido;
+    }
+
+    private ResponseStatusException conflictoTrasReclamarPago(String idPedido, String idCliente) {
+        Pedido pedidoActual = pedidoRepository.findByIdAndClienteId(
+                ConversorObjectId.aObjectId(idPedido), ConversorObjectId.aObjectId(idCliente))
+                .orElseThrow(() -> new RecursoNoEncontradoException(MENSAJE_PEDIDO_NO_ENCONTRADO));
+        if (pedidoActual.getEstado() == EstadoPedido.PAGADO) {
+            return crearConflicto(MENSAJE_PEDIDO_YA_PAGADO);
+        }
+        return crearConflicto(MENSAJE_PEDIDO_NO_PAGABLE);
     }
 
     /**
@@ -82,7 +112,9 @@ public class PagoPedidoService {
      */
     private void validarPagable(Pedido pedido) {
         if (pedido.getEstado() != EstadoPedido.EN_PROCESO) {
-            throw crearConflicto(MENSAJE_PEDIDO_NO_PAGABLE);
+            throw crearConflicto(pedido.getEstado() == EstadoPedido.PAGADO
+                    ? MENSAJE_PEDIDO_YA_PAGADO
+                    : MENSAJE_PEDIDO_NO_PAGABLE);
         }
 
         if (pedido.getLineas().isEmpty()) {
@@ -115,10 +147,11 @@ public class PagoPedidoService {
     /**
      * Qué: Devuelve al stock las unidades que ya se habían reservado.
      * Para qué: Deshacer una reserva parcial cuando falta stock de otro producto del pedido.
-     * Cómo: Repone la cantidad de cada línea con ProductoStockRepository.
+     * Cómo: Revierte stock y disponibilidad de cada línea con ProductoStockRepository.
      */
     private void reponerStock(List<LineaPedido> lineas) {
-        lineas.forEach(linea -> productoStockRepository.reponer(linea.getProductoId(), linea.getCantidad()));
+        lineas.forEach(linea ->
+                productoStockRepository.revertirDescuento(linea.getProductoId(), linea.getCantidad()));
     }
 
     /**
