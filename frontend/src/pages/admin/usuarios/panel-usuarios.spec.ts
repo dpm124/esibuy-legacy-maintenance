@@ -6,6 +6,7 @@ import { PaginaRespuesta } from '../../../types/pagina-respuesta';
 import { Usuario } from '../../../types/usuario';
 import { URL_API } from '../../../services/comunes/api.config';
 import { TAMANO_PAGINA_USUARIOS } from '../../../services/identidad/usuario.service';
+import { URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL } from '../../../services/tienda/estadistica-admin.service';
 import { PanelUsuarios } from './panel-usuarios';
 
 const URL_USUARIOS = `${URL_API}/usuarios`;
@@ -86,6 +87,22 @@ describe('PanelUsuarios', () => {
     expect(pagina.querySelectorAll('.users-table tbody tr')).toHaveLength(2);
     expect(pagina.querySelector('.users-table')?.textContent).not.toContain('usuario-1');
     expect(pagina.querySelector('.table-pagination')?.textContent).toContain('Página 1 de 3');
+  });
+
+  it('abre la pestaña protegida de estadísticas globales desde la navegación del panel', () => {
+    const { fixture, pagina: elemento } = crearPanel();
+    const pestana = elemento.querySelector<HTMLButtonElement>('#estadisticas-tab');
+    expect(pestana).not.toBeNull();
+
+    pestana?.click();
+    fixture.detectChanges();
+    http.expectOne(URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL).flush([]);
+    fixture.detectChanges();
+
+    expect(pestana?.getAttribute('aria-selected')).toBe('true');
+    expect(elemento.querySelector('#estadisticas-panel')).not.toBeNull();
+    expect(elemento.querySelector('#estadisticas-panel')?.textContent)
+      .toContain('Aún no hay ventas registradas.');
   });
 
   it('avanza de página y reinicia a la primera al cambiar un filtro', () => {

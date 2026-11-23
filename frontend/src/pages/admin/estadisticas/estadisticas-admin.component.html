@@ -1,0 +1,53 @@
+<section class="panel-section admin-statistics" [attr.aria-busy]="cargando()">
+  <header class="section-heading">
+    <div>
+      <h2>Productos más vendidos</h2>
+      <p>Top 10 global por unidades vendidas en pedidos confirmados.</p>
+    </div>
+    @if (!cargando() && !mensajeError() && productos().length > 0) {
+      <span class="result-count" aria-live="polite">{{ productos().length }} productos</span>
+    }
+  </header>
+
+  @if (cargando()) {
+    <output class="statistics-message" aria-label="Cargando las estadísticas">
+      Cargando estadísticas globales...
+    </output>
+  } @else if (mensajeError(); as mensaje) {
+    <div class="statistics-message statistics-error" role="alert">
+      <p>{{ mensaje }}</p>
+      <button class="secondary-button" type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else if (productos().length === 0) {
+    <p class="statistics-message">Aún no hay ventas registradas.</p>
+  } @else {
+    <div class="statistics-table-wrapper">
+      <table class="statistics-table">
+        <caption class="visually-hidden">Top 10 global de productos más vendidos</caption>
+        <thead>
+          <tr>
+            <th scope="col">Posición</th>
+            <th scope="col">Artículo</th>
+            <th scope="col">Unidades vendidas</th>
+            <th scope="col">Importe total</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (producto of productos(); track producto.productoId; let posicion = $index) {
+            <tr>
+              <td class="numeric-cell">{{ posicion + 1 }}</td>
+              <td class="product-cell">
+                <strong>{{ producto.nombre }}</strong>
+                <small>Ref. {{ producto.productoId }}</small>
+              </td>
+              <td class="numeric-cell">{{ producto.unidadesVendidas }}</td>
+              <td class="numeric-cell">
+                {{ producto.importeTotalCentimos / 100 | currency: 'EUR' : 'symbol' : '1.2-2' : 'es' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

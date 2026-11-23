@@ -2,6 +2,8 @@ package esibuy.security.acceso;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
+import java.util.LinkedHashMap;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,9 +12,13 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import esibuy.identidad.repository.UsuarioRepository;
 import esibuy.identidad.service.SesionService;
@@ -48,6 +54,13 @@ public class ConfiguracionSeguridad {
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    SesionService sesionService,
                                                    UsuarioRepository usuarioRepository){
+        LinkedHashMap<RequestMatcher, AuthenticationEntryPoint> puntosEntrada = new LinkedHashMap<>();
+        puntosEntrada.put(
+                PathPatternRequestMatcher.withDefaults().matcher("/api/admin/estadisticas/**"),
+                new HttpStatusEntryPoint(HttpStatus.FORBIDDEN));
+        DelegatingAuthenticationEntryPoint puntoEntrada = new DelegatingAuthenticationEntryPoint(puntosEntrada);
+        puntoEntrada.setDefaultEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED));
+
         http
             .cors(withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
@@ -157,8 +170,8 @@ public class ConfiguracionSeguridad {
                 // Cualquier otra ruta queda prohibida.
                 .anyRequest().denyAll())
             .exceptionHandling(errores -> errores
-                // Sin sesión válida: 401 (el frontend vuelve a pedir el inicio de sesión)
-                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                // HDU 45.1 requiere 403 en el ranking anónimo; el resto de rutas conserva el 401.
+                .authenticationEntryPoint(puntoEntrada))
             .addFilterBefore(new FiltroAutenticacionSesion(sesionService, usuarioRepository),
                     UsernamePasswordAuthenticationFilter.class);
 

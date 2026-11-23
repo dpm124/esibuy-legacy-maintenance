@@ -5,7 +5,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.bson.Document;
 import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.stereotype.Service;
 
 import esibuy.tienda.dto.EstadisticaProductoDto;
@@ -19,6 +23,11 @@ import esibuy.tienda.repository.ProductoRepository;
 @Service
 public class EstadisticasService {
 
+    private static final String COLECCION_PEDIDOS = "pedidos";
+    private static final String CAMPO_UNIDADES_VENDIDAS = "unidadesVendidas";
+    private static final String CAMPO_IMPORTE_TOTAL_CENTIMOS = "importeTotalCentimos";
+    private static final String CAMPO_NOMBRE = "nombre";
+    private static final String CAMPO_IMAGEN = "imagen";
     private static final int LIMITE_PRODUCTOS = 10;
     private static final Comparator<ResumenProducto> ORDEN_NOMBRE = Comparator
             .comparing(ResumenProducto::getNombre, String.CASE_INSENSITIVE_ORDER)
@@ -33,10 +42,51 @@ public class EstadisticasService {
 
     private final PedidoRepository pedidoRepository;
     private final ProductoRepository productoRepository;
+    private final MongoTemplate mongoTemplate;
 
-    public EstadisticasService(PedidoRepository pedidoRepository, ProductoRepository productoRepository) {
+    public EstadisticasService(
+            PedidoRepository pedidoRepository,
+            ProductoRepository productoRepository,
+            MongoTemplate mongoTemplate) {
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
+        this.mongoTemplate = mongoTemplate;
+    }
+
+    /**
+     * Qué: Obtiene los diez productos con más unidades vendidas en toda la plataforma.
+     * Para qué: Mostrar el ranking global a los administradores (HDU 45.1).
+     * Cómo: Agrega las líneas de pedidos pagados, tramitados y finalizados en MongoDB.
+     */
+    public List<EstadisticaProductoDto> obtenerMasVendidosGlobales() {
+        Aggregation agregacion = Aggregation.newAggregation(
+                stage("$match", new Document("estado", new Document("$in",
+                        List.of("PAGADO", "TRAMITADO", "FINALIZADO")))),
+                stage("$unwind", "$lineas"),
+                stage("$group", new Document("_id", "$lineas.productoId")
+                        .append(CAMPO_UNIDADES_VENDIDAS, new Document("$sum", "$lineas.cantidad"))
+                        .append(CAMPO_IMPORTE_TOTAL_CENTIMOS, new Document("$sum", subtotalEnCentimos()))
+                        .append(CAMPO_NOMBRE, new Document("$first", "$lineas.nombre"))
+                        .append(CAMPO_IMAGEN, new Document("$first", "$lineas.imagen"))),
+                stage("$sort", new Document(CAMPO_UNIDADES_VENDIDAS, -1)),
+                stage("$limit", LIMITE_PRODUCTOS),
+                stage("$lookup", new Document("from", "productos")
+                        .append("localField", "_id")
+                        .append("foreignField", "_id")
+                        .append("as", "producto")),
+                stage("$unwind", new Document("path", "$producto")
+                        .append("preserveNullAndEmptyArrays", true)),
+                stage("$project", new Document("_id", 0)
+                        .append("productoId", new Document("$toString", "$_id"))
+                        .append(CAMPO_NOMBRE, new Document("$ifNull", List.of("$producto.nombre", "$nombre")))
+                        .append(CAMPO_IMAGEN, new Document("$ifNull", List.of("$producto.imagen", "$imagen")))
+                        .append(CAMPO_UNIDADES_VENDIDAS, 1)
+                        .append(CAMPO_IMPORTE_TOTAL_CENTIMOS, 1)));
+
+        return mongoTemplate.aggregate(agregacion, COLECCION_PEDIDOS, Document.class)
+                .getMappedResults().stream()
+                .map(EstadisticasService::aEstadisticaProducto)
+                .toList();
     }
 
     /**
@@ -80,6 +130,32 @@ public class EstadisticasService {
                 .limit(LIMITE_PRODUCTOS)
                 .map(ResumenProducto::aDto)
                 .toList();
+    }
+
+    private static Object subtotalEnCentimos() {
+        Object factorDescuento = new Document("$divide", List.of(
+                new Document("$subtract", List.of(100, "$lineas.descuentoAplicado")), 100));
+        Object subtotalCentimos = new Document("$multiply", List.of(
+                "$lineas.precioUnitario",
+                factorDescuento,
+                "$lineas.cantidad",
+                100));
+        return new Document("$round", List.of(subtotalCentimos, 0));
+    }
+
+    private static EstadisticaProductoDto aEstadisticaProducto(Document resultado) {
+        Number unidadesVendidas = resultado.get(CAMPO_UNIDADES_VENDIDAS, Number.class);
+        Number importeTotalCentimos = resultado.get(CAMPO_IMPORTE_TOTAL_CENTIMOS, Number.class);
+        return new EstadisticaProductoDto(
+                resultado.getString("productoId"),
+                resultado.getString(CAMPO_NOMBRE),
+                resultado.getString(CAMPO_IMAGEN),
+                Math.toIntExact(unidadesVendidas.longValue()),
+                importeTotalCentimos.longValue());
+    }
+
+    private static AggregationOperation stage(String name, Object value) {
+        return context -> new Document(name, value);
     }
 
     private static final class ResumenProducto {
