@@ -106,13 +106,35 @@ class EstadisticasServiceTest {
         assertEquals(productoPropio.getId().toHexString(), ranking.get(0).productoId());
         assertEquals(2000L, ranking.get(0).importeTotalCentimos());
         verify(productoRepository).findByVendedorId(ID_VENDEDOR);
-        verify(pedidoRepository).findByVendedorIdAndEstado(ID_VENDEDOR, EstadoPedido.FINALIZADO);
+        verify(pedidoRepository).findByVendedorIdAndEstadoIn(ID_VENDEDOR,
+                List.of(EstadoPedido.PAGADO, EstadoPedido.TRAMITADO, EstadoPedido.FINALIZADO));
+    }
+
+    @Test
+    void ventasDePedidosPagadosTramitadosYFinalizadosSeAgreganAlRanking() {
+        Producto producto = crearProducto("Producto", new ObjectId());
+        List<Pedido> pedidos = List.of(
+                crearPedido(List.of(crearLinea(producto, 1, new BigDecimal("10.00"), BigDecimal.ZERO))),
+                crearPedido(List.of(crearLinea(producto, 2, new BigDecimal("10.00"), BigDecimal.ZERO))),
+                crearPedido(List.of(crearLinea(producto, 3, new BigDecimal("10.00"), BigDecimal.ZERO))));
+        when(productoRepository.findByVendedorId(ID_VENDEDOR)).thenReturn(List.of(producto));
+        when(pedidoRepository.findByVendedorIdAndEstadoIn(ID_VENDEDOR,
+                List.of(EstadoPedido.PAGADO, EstadoPedido.TRAMITADO, EstadoPedido.FINALIZADO)))
+                .thenReturn(pedidos);
+
+        EstadisticaProductoDto estadistica = estadisticasService
+                .obtenerMasVendidos(ID_VENDEDOR_TEXTO)
+                .get(0);
+
+        assertEquals(6, estadistica.unidadesVendidas());
+        assertEquals(6000L, estadistica.importeTotalCentimos());
     }
 
     private void prepararDatos(List<Producto> productos, List<LineaPedido> lineas) {
         Pedido pedido = crearPedido(lineas);
         when(productoRepository.findByVendedorId(ID_VENDEDOR)).thenReturn(productos);
-        when(pedidoRepository.findByVendedorIdAndEstado(ID_VENDEDOR, EstadoPedido.FINALIZADO))
+        when(pedidoRepository.findByVendedorIdAndEstadoIn(ID_VENDEDOR,
+                List.of(EstadoPedido.PAGADO, EstadoPedido.TRAMITADO, EstadoPedido.FINALIZADO)))
                 .thenReturn(List.of(pedido));
     }
 
