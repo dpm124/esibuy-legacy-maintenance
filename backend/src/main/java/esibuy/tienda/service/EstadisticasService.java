@@ -24,6 +24,10 @@ import esibuy.tienda.repository.ProductoRepository;
 public class EstadisticasService {
 
     private static final String COLECCION_PEDIDOS = "pedidos";
+    private static final String CAMPO_UNIDADES_VENDIDAS = "unidadesVendidas";
+    private static final String CAMPO_IMPORTE_TOTAL_CENTIMOS = "importeTotalCentimos";
+    private static final String CAMPO_NOMBRE = "nombre";
+    private static final String CAMPO_IMAGEN = "imagen";
     private static final int LIMITE_PRODUCTOS = 10;
     private static final Comparator<ResumenProducto> ORDEN_NOMBRE = Comparator
             .comparing(ResumenProducto::getNombre, String.CASE_INSENSITIVE_ORDER)
@@ -60,11 +64,11 @@ public class EstadisticasService {
                         List.of("PAGADO", "TRAMITADO", "FINALIZADO")))),
                 stage("$unwind", "$lineas"),
                 stage("$group", new Document("_id", "$lineas.productoId")
-                        .append("unidadesVendidas", new Document("$sum", "$lineas.cantidad"))
-                        .append("importeTotalCentimos", new Document("$sum", subtotalEnCentimos()))
-                        .append("nombre", new Document("$first", "$lineas.nombre"))
-                        .append("imagen", new Document("$first", "$lineas.imagen"))),
-                stage("$sort", new Document("unidadesVendidas", -1)),
+                        .append(CAMPO_UNIDADES_VENDIDAS, new Document("$sum", "$lineas.cantidad"))
+                        .append(CAMPO_IMPORTE_TOTAL_CENTIMOS, new Document("$sum", subtotalEnCentimos()))
+                        .append(CAMPO_NOMBRE, new Document("$first", "$lineas.nombre"))
+                        .append(CAMPO_IMAGEN, new Document("$first", "$lineas.imagen"))),
+                stage("$sort", new Document(CAMPO_UNIDADES_VENDIDAS, -1)),
                 stage("$limit", LIMITE_PRODUCTOS),
                 stage("$lookup", new Document("from", "productos")
                         .append("localField", "_id")
@@ -74,10 +78,10 @@ public class EstadisticasService {
                         .append("preserveNullAndEmptyArrays", true)),
                 stage("$project", new Document("_id", 0)
                         .append("productoId", new Document("$toString", "$_id"))
-                        .append("nombre", new Document("$ifNull", List.of("$producto.nombre", "$nombre")))
-                        .append("imagen", new Document("$ifNull", List.of("$producto.imagen", "$imagen")))
-                        .append("unidadesVendidas", 1)
-                        .append("importeTotalCentimos", 1)));
+                        .append(CAMPO_NOMBRE, new Document("$ifNull", List.of("$producto.nombre", "$nombre")))
+                        .append(CAMPO_IMAGEN, new Document("$ifNull", List.of("$producto.imagen", "$imagen")))
+                        .append(CAMPO_UNIDADES_VENDIDAS, 1)
+                        .append(CAMPO_IMPORTE_TOTAL_CENTIMOS, 1)));
 
         return mongoTemplate.aggregate(agregacion, COLECCION_PEDIDOS, Document.class)
                 .getMappedResults().stream()
@@ -140,12 +144,12 @@ public class EstadisticasService {
     }
 
     private static EstadisticaProductoDto aEstadisticaProducto(Document resultado) {
-        Number unidadesVendidas = resultado.get("unidadesVendidas", Number.class);
-        Number importeTotalCentimos = resultado.get("importeTotalCentimos", Number.class);
+        Number unidadesVendidas = resultado.get(CAMPO_UNIDADES_VENDIDAS, Number.class);
+        Number importeTotalCentimos = resultado.get(CAMPO_IMPORTE_TOTAL_CENTIMOS, Number.class);
         return new EstadisticaProductoDto(
                 resultado.getString("productoId"),
-                resultado.getString("nombre"),
-                resultado.getString("imagen"),
+                resultado.getString(CAMPO_NOMBRE),
+                resultado.getString(CAMPO_IMAGEN),
                 Math.toIntExact(unidadesVendidas.longValue()),
                 importeTotalCentimos.longValue());
     }
