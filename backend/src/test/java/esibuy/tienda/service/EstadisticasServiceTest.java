@@ -227,6 +227,8 @@ class EstadisticasServiceTest {
         assertEquals("productos", etapas.get(0).get("$lookup", Document.class).get("from"));
         assertEquals("vendedores", etapas.get(3).get("$lookup", Document.class).get("from"));
         assertEquals("usuarios", etapas.get(5).get("$lookup", Document.class).get("from"));
+        assertEquals("producto.vendedorId", etapas.get(5).get("$lookup", Document.class).get("localField"));
+        assertEquals("_id", etapas.get(5).get("$lookup", Document.class).get("foreignField"));
         assertEquals(new Document("usuario.rol", "VENDEDOR")
                         .append("usuario.estado", "ACTIVO"),
                 etapas.get(7).get("$match"));

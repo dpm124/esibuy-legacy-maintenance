@@ -194,7 +194,7 @@ public class EstadisticasService {
                         .append(CAMPO_AS, CAMPO_VENDEDOR)),
                 stage(OPERADOR_UNWIND, "$" + CAMPO_VENDEDOR),
                 stage(OPERADOR_LOOKUP, new Document(CAMPO_FROM, COLECCION_USUARIOS)
-                        .append(CAMPO_LOCAL_FIELD, CAMPO_VENDEDOR_ID_TEXTO)
+                        .append(CAMPO_LOCAL_FIELD, CAMPO_PRODUCTO + "." + CAMPO_VENDEDOR_ID)
                         .append(CAMPO_FOREIGN_FIELD, CAMPO_ID)
                         .append(CAMPO_AS, CAMPO_USUARIO)),
                 stage(OPERADOR_UNWIND, "$" + CAMPO_USUARIO),
