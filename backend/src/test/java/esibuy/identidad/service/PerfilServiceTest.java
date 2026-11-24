@@ -293,10 +293,26 @@ class PerfilServiceTest {
     }
 
     @Test
-    @DisplayName("HDU 367 / Tarea 372: Conmutar 3FA persiste el cambio en MongoDB sin borrado físico")
-    void conmutarTercerFactor_persisteEnUsuarioSinBorradoFisico() {
+    @DisplayName("HDU 367 / Tarea 372: Conmutar 3FA cuando 2FA está inactivo lanza Bad Request")
+    void conmutarTercerFactor_cuandoSegundoFactorInactivo_lanzaExcepcion() {
         Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
                 EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(false);
+        u.setTercerFactorCorreoHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        assertThatThrownBy(() -> servicio.conmutarTercerFactor(ID, true))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST))
+                .hasMessageContaining("segundo factor");
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Conmutar 3FA cuando 2FA está activo persiste el cambio sin borrado físico")
+    void conmutarTercerFactor_cuandoSegundoFactorActivo_persisteEnUsuarioSinBorradoFisico() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(true);
         u.setTercerFactorCorreoHabilitado(false);
         when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
 
@@ -308,7 +324,42 @@ class PerfilServiceTest {
     }
 
     @Test
-    @DisplayName("HDU 367 / Tarea 372: Actualizar configuración de seguridad de ambos factores")
+    @DisplayName("HDU 367 / Tarea 372: Desactivar 2FA desactiva en cascada el 3FA para no violar la jerarquía de factores")
+    void conmutarSegundoFactor_alDesactivarSegundoFactor_desactivaTambienTercerFactor() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(true);
+        u.setTercerFactorCorreoHabilitado(true);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        ConfiguracionSeguridadDto dto = servicio.conmutarSegundoFactor(ID, false);
+
+        assertThat(u.isSegundoFactorTotpHabilitado()).isFalse();
+        assertThat(u.isTercerFactorCorreoHabilitado()).isFalse();
+        verify(usuarioRepository).save(u);
+        assertThat(dto.segundoFactorHabilitado()).isFalse();
+        assertThat(dto.tercerFactorHabilitado()).isFalse();
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Actualizar configuración intentando activar 3FA sin 2FA lanza Bad Request")
+    void actualizarConfiguracionSeguridad_cuandoTercerFactorActivoYSegundoInactivo_lanzaExcepcion() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(false);
+        u.setTercerFactorCorreoHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        ActualizarSeguridadDto peticion = new ActualizarSeguridadDto(false, true);
+
+        assertThatThrownBy(() -> servicio.actualizarConfiguracionSeguridad(ID, peticion))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST))
+                .hasMessageContaining("segundo factor");
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Actualizar configuración de seguridad de ambos factores con 2FA activo")
     void actualizarConfiguracionSeguridad_actualizaAmbosFactores() {
         Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
                 EstadoUsuario.ACTIVO, Instant.now());

@@ -5,7 +5,9 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import esibuy.exception.RecursoNoEncontradoException;
 import esibuy.exception.UsuarioNoEncontradoException;
@@ -234,10 +236,14 @@ public class PerfilService {
     /**
      * Qué: Conmuta de forma independiente y persistente el estado de 2FA en el documento de MongoDB (sin borrado físico).
      * Para qué: Habilitar o deshabilitar voluntariamente el segundo factor (HDU 367 / Tarea 372).
+     * Nota: Si se desactiva 2FA, se desactiva en cascada el 3FA para preservar la jerarquía de factores.
      */
     public ConfiguracionSeguridadDto conmutarSegundoFactor(String idUsuario, boolean activo) {
         Usuario usuario = buscarUsuario(idUsuario);
         usuario.setSegundoFactorTotpHabilitado(activo);
+        if (!activo) {
+            usuario.setTercerFactorCorreoHabilitado(false);
+        }
         usuarioRepository.save(usuario);
         return obtenerConfiguracionSeguridad(idUsuario);
     }
@@ -245,9 +251,15 @@ public class PerfilService {
     /**
      * Qué: Conmuta de forma independiente y persistente el estado de 3FA en el documento de MongoDB (sin borrado físico).
      * Para qué: Habilitar o deshabilitar voluntariamente el tercer factor por correo (HDU 367 / Tarea 372).
+     * Regla de negocio: No se puede activar el tercer factor sin tener activo el segundo factor.
      */
     public ConfiguracionSeguridadDto conmutarTercerFactor(String idUsuario, boolean activo) {
         Usuario usuario = buscarUsuario(idUsuario);
+        if (activo && !usuario.isSegundoFactorTotpHabilitado()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "No se puede activar el tercer factor sin tener activo el segundo factor");
+        }
         usuario.setTercerFactorCorreoHabilitado(activo);
         usuarioRepository.save(usuario);
         return obtenerConfiguracionSeguridad(idUsuario);
@@ -256,16 +268,26 @@ public class PerfilService {
     /**
      * Qué: Actualiza la configuración de seguridad del cliente autenticado en MongoDB.
      * Para qué: Permitir actualizar uno o ambos factores de forma flexible (HDU 367 / Tarea 372).
+     * Regla de negocio: No se puede activar el tercer factor sin tener activo el segundo factor.
      */
     public ConfiguracionSeguridadDto actualizarConfiguracionSeguridad(String idUsuario, ActualizarSeguridadDto peticion) {
         Usuario usuario = buscarUsuario(idUsuario);
         if (peticion != null) {
-            if (peticion.segundoFactorHabilitado() != null) {
-                usuario.setSegundoFactorTotpHabilitado(peticion.segundoFactorHabilitado());
+            boolean nuevoSegundo = peticion.segundoFactorHabilitado() != null
+                    ? peticion.segundoFactorHabilitado()
+                    : usuario.isSegundoFactorTotpHabilitado();
+            boolean nuevoTercero = peticion.tercerFactorHabilitado() != null
+                    ? peticion.tercerFactorHabilitado()
+                    : usuario.isTercerFactorCorreoHabilitado();
+
+            if (nuevoTercero && !nuevoSegundo) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "No se puede activar el tercer factor sin tener activo el segundo factor");
             }
-            if (peticion.tercerFactorHabilitado() != null) {
-                usuario.setTercerFactorCorreoHabilitado(peticion.tercerFactorHabilitado());
-            }
+
+            usuario.setSegundoFactorTotpHabilitado(nuevoSegundo);
+            usuario.setTercerFactorCorreoHabilitado(nuevoSegundo && nuevoTercero);
             usuarioRepository.save(usuario);
         }
         return obtenerConfiguracionSeguridad(idUsuario);
