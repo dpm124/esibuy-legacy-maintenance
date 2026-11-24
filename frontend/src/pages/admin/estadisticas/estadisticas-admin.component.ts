@@ -5,6 +5,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { EstadisticaAdminService } from '../../../services/tienda/estadistica-admin.service';
 import { EstadisticaProducto } from '../../../types/estadistica-producto';
 import { ProductoValorado } from '../../../types/valoracion-vendedor';
+import { VendedorValorado } from '../../../types/vendedor-valorado';
 
 @Component({
   selector: 'app-estadisticas-admin',
@@ -21,10 +22,14 @@ export class EstadisticasAdminComponent implements OnInit {
   protected readonly productosMejorValorados = signal<ProductoValorado[]>([]);
   protected readonly cargandoMejorValorados = signal(true);
   protected readonly mensajeErrorMejorValorados = signal<string | null>(null);
+  protected readonly vendedoresMejorValorados = signal<VendedorValorado[]>([]);
+  protected readonly cargandoVendedoresMejorValorados = signal(true);
+  protected readonly mensajeErrorVendedoresMejorValorados = signal<string | null>(null);
 
   ngOnInit(): void {
     this.cargar();
     this.cargarMejorValorados();
+    this.cargarVendedoresMejorValorados();
   }
 
   cargar(): void {
@@ -59,6 +64,25 @@ export class EstadisticasAdminComponent implements OnInit {
           'No se pudieron cargar los productos mejor valorados. Inténtalo de nuevo.',
         );
         this.cargandoMejorValorados.set(false);
+      },
+    });
+  }
+
+  cargarVendedoresMejorValorados(): void {
+    this.cargandoVendedoresMejorValorados.set(true);
+    this.mensajeErrorVendedoresMejorValorados.set(null);
+    this.vendedoresMejorValorados.set([]);
+
+    this.estadisticaAdminService.obtenerVendedoresMejorValoradosGlobales().subscribe({
+      next: (vendedores) => {
+        this.vendedoresMejorValorados.set(vendedores);
+        this.cargandoVendedoresMejorValorados.set(false);
+      },
+      error: (_error: HttpErrorResponse) => {
+        this.mensajeErrorVendedoresMejorValorados.set(
+          'No se pudo cargar el ranking de vendedores mejor valorados. Inténtalo de nuevo.',
+        );
+        this.cargandoVendedoresMejorValorados.set(false);
       },
     });
   }

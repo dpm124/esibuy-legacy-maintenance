@@ -103,3 +103,63 @@
     </div>
   }
 </section>
+
+<section
+  class="panel-section admin-statistics seller-rating-statistics"
+  [attr.aria-busy]="cargandoVendedoresMejorValorados()"
+>
+  <header class="section-heading">
+    <div>
+      <h2>Vendedores mejor valorados</h2>
+      <p>Top 10 global por nota media de las valoraciones de sus productos.</p>
+    </div>
+    @if (
+      !cargandoVendedoresMejorValorados() &&
+      !mensajeErrorVendedoresMejorValorados() &&
+      vendedoresMejorValorados().length > 0
+    ) {
+      <span class="result-count" aria-live="polite">
+        {{ vendedoresMejorValorados().length }} vendedores
+      </span>
+    }
+  </header>
+
+  @if (cargandoVendedoresMejorValorados()) {
+    <output class="statistics-message" aria-label="Cargando vendedores mejor valorados">
+      Cargando vendedores mejor valorados...
+    </output>
+  } @else if (mensajeErrorVendedoresMejorValorados(); as mensaje) {
+    <div class="statistics-message statistics-error" role="alert">
+      <p>{{ mensaje }}</p>
+      <button class="secondary-button" type="button" (click)="cargarVendedoresMejorValorados()">
+        Reintentar
+      </button>
+    </div>
+  } @else if (vendedoresMejorValorados().length === 0) {
+    <p class="statistics-message">Aún no hay vendedores con valoraciones registradas.</p>
+  } @else {
+    <div class="statistics-table-wrapper">
+      <table class="statistics-table seller-rating-table">
+        <caption class="visually-hidden">Top 10 de vendedores mejor valorados</caption>
+        <thead>
+          <tr>
+            <th scope="col">Posición</th>
+            <th scope="col">Comercio</th>
+            <th scope="col">Nota media</th>
+            <th scope="col">Número de valoraciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (vendedor of vendedoresMejorValorados(); track vendedor.id; let posicion = $index) {
+            <tr>
+              <td class="numeric-cell">{{ posicion + 1 }}</td>
+              <td class="product-cell"><strong>{{ vendedor.nombreComercial }}</strong></td>
+              <td class="numeric-cell">{{ vendedor.media | number: '1.1-1' : 'es' }} / 5</td>
+              <td class="numeric-cell">{{ vendedor.total }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
