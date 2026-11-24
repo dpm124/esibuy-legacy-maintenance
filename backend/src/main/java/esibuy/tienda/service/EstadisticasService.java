@@ -12,6 +12,8 @@ import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.stereotype.Service;
 
+import esibuy.identidad.model.EstadoUsuario;
+import esibuy.identidad.model.RolUsuario;
 import esibuy.tienda.dto.EstadisticaProductoDto;
 import esibuy.tienda.dto.ProductoValoradoDto;
 import esibuy.tienda.dto.VendedorValoradoDto;
@@ -30,13 +32,57 @@ public class EstadisticasService {
     private static final String COLECCION_PRODUCTOS = "productos";
     private static final String COLECCION_VENDEDORES = "vendedores";
     private static final String COLECCION_USUARIOS = "usuarios";
+    private static final String CAMPO_ID = "_id";
+    private static final String CAMPO_ESTADO = "estado";
+    private static final String CAMPO_ROL = "rol";
+    private static final String CAMPO_LINEAS = "lineas";
+    private static final String CAMPO_PRODUCTO_ID = "productoId";
+    private static final String CAMPO_PRODUCTO = "producto";
+    private static final String CAMPO_VENDEDOR_ID = "vendedorId";
+    private static final String CAMPO_VENDEDOR_ID_TEXTO = "vendedorIdTexto";
+    private static final String CAMPO_VENDEDOR = "vendedor";
+    private static final String CAMPO_USUARIO = "usuario";
+    private static final String CAMPO_NOMBRE_COMERCIAL = "nombreComercial";
+    private static final String CAMPO_PUNTUACION = "puntuacion";
+    private static final String CAMPO_CANTIDAD = "cantidad";
+    private static final String CAMPO_PRECIO_UNITARIO = "precioUnitario";
+    private static final String CAMPO_DESCUENTO_APLICADO = "descuentoAplicado";
+    private static final String CAMPO_FROM = "from";
+    private static final String CAMPO_LOCAL_FIELD = "localField";
+    private static final String CAMPO_FOREIGN_FIELD = "foreignField";
+    private static final String CAMPO_AS = "as";
+    private static final String CAMPO_PATH = "path";
+    private static final String CAMPO_PRESERVE_NULL_AND_EMPTY_ARRAYS = "preserveNullAndEmptyArrays";
     private static final String CAMPO_UNIDADES_VENDIDAS = "unidadesVendidas";
     private static final String CAMPO_IMPORTE_TOTAL_CENTIMOS = "importeTotalCentimos";
     private static final String CAMPO_NOMBRE = "nombre";
     private static final String CAMPO_IMAGEN = "imagen";
     private static final String CAMPO_MEDIA = "media";
     private static final String CAMPO_TOTAL_VALORACIONES = "total";
-    private static final int LIMITE_PRODUCTOS = 10;
+    private static final String CAMPO_ID_RESULTADO = "id";
+    private static final String OPERADOR_MATCH = "$match";
+    private static final String OPERADOR_GROUP = "$group";
+    private static final String OPERADOR_LOOKUP = "$lookup";
+    private static final String OPERADOR_UNWIND = "$unwind";
+    private static final String OPERADOR_SORT = "$sort";
+    private static final String OPERADOR_LIMIT = "$limit";
+    private static final String OPERADOR_PROJECT = "$project";
+    private static final String OPERADOR_ADD_FIELDS = "$addFields";
+    private static final String OPERADOR_AVG = "$avg";
+    private static final String OPERADOR_SUM = "$sum";
+    private static final String OPERADOR_FIRST = "$first";
+    private static final String OPERADOR_ROUND = "$round";
+    private static final String OPERADOR_DIVIDE = "$divide";
+    private static final String OPERADOR_SUBTRACT = "$subtract";
+    private static final String OPERADOR_MULTIPLY = "$multiply";
+    private static final String OPERADOR_IF_NULL = "$ifNull";
+    private static final String OPERADOR_TO_STRING = "$toString";
+    private static final String RUTA_MEDIA = "$media";
+    private static final int LIMITE_RANKING = 10;
+    private static final int DECIMALES_MEDIA = 1;
+    private static final int ORDEN_DESCENDENTE = -1;
+    private static final List<EstadoPedido> ESTADOS_PEDIDO_CONFIRMADOS = List.of(
+            EstadoPedido.PAGADO, EstadoPedido.TRAMITADO, EstadoPedido.FINALIZADO);
     private static final Comparator<ResumenProducto> ORDEN_NOMBRE = Comparator
             .comparing(ResumenProducto::getNombre, String.CASE_INSENSITIVE_ORDER)
             .thenComparing(ResumenProducto::getNombre);
@@ -68,26 +114,29 @@ public class EstadisticasService {
      */
     public List<EstadisticaProductoDto> obtenerMasVendidosGlobales() {
         Aggregation agregacion = Aggregation.newAggregation(
-                stage("$match", new Document("estado", new Document("$in",
-                        List.of("PAGADO", "TRAMITADO", "FINALIZADO")))),
-                stage("$unwind", "$lineas"),
-                stage("$group", new Document("_id", "$lineas.productoId")
-                        .append(CAMPO_UNIDADES_VENDIDAS, new Document("$sum", "$lineas.cantidad"))
-                        .append(CAMPO_IMPORTE_TOTAL_CENTIMOS, new Document("$sum", subtotalEnCentimos()))
-                        .append(CAMPO_NOMBRE, new Document("$first", "$lineas.nombre"))
-                        .append(CAMPO_IMAGEN, new Document("$first", "$lineas.imagen"))),
-                stage("$sort", new Document(CAMPO_UNIDADES_VENDIDAS, -1)),
-                stage("$limit", LIMITE_PRODUCTOS),
-                stage("$lookup", new Document("from", "productos")
-                        .append("localField", "_id")
-                        .append("foreignField", "_id")
-                        .append("as", "producto")),
-                stage("$unwind", new Document("path", "$producto")
-                        .append("preserveNullAndEmptyArrays", true)),
-                stage("$project", new Document("_id", 0)
-                        .append("productoId", new Document("$toString", "$_id"))
-                        .append(CAMPO_NOMBRE, new Document("$ifNull", List.of("$producto.nombre", "$nombre")))
-                        .append(CAMPO_IMAGEN, new Document("$ifNull", List.of("$producto.imagen", "$imagen")))
+                stage(OPERADOR_MATCH, new Document(CAMPO_ESTADO, new Document("$in",
+                        ESTADOS_PEDIDO_CONFIRMADOS.stream().map(Enum::name).toList()))),
+                stage(OPERADOR_UNWIND, "$" + CAMPO_LINEAS),
+                stage(OPERADOR_GROUP, new Document(CAMPO_ID, "$" + CAMPO_LINEAS + "." + CAMPO_PRODUCTO_ID)
+                        .append(CAMPO_UNIDADES_VENDIDAS,
+                                new Document(OPERADOR_SUM, "$" + CAMPO_LINEAS + "." + CAMPO_CANTIDAD))
+                        .append(CAMPO_IMPORTE_TOTAL_CENTIMOS, new Document(OPERADOR_SUM, subtotalEnCentimos()))
+                        .append(CAMPO_NOMBRE, new Document(OPERADOR_FIRST, "$" + CAMPO_LINEAS + "." + CAMPO_NOMBRE))
+                        .append(CAMPO_IMAGEN, new Document(OPERADOR_FIRST, "$" + CAMPO_LINEAS + "." + CAMPO_IMAGEN))),
+                stage(OPERADOR_SORT, new Document(CAMPO_UNIDADES_VENDIDAS, ORDEN_DESCENDENTE)),
+                stage(OPERADOR_LIMIT, LIMITE_RANKING),
+                stage(OPERADOR_LOOKUP, new Document(CAMPO_FROM, COLECCION_PRODUCTOS)
+                        .append(CAMPO_LOCAL_FIELD, CAMPO_ID)
+                        .append(CAMPO_FOREIGN_FIELD, CAMPO_ID)
+                        .append(CAMPO_AS, CAMPO_PRODUCTO)),
+                stage(OPERADOR_UNWIND, new Document(CAMPO_PATH, "$" + CAMPO_PRODUCTO)
+                        .append(CAMPO_PRESERVE_NULL_AND_EMPTY_ARRAYS, true)),
+                stage(OPERADOR_PROJECT, new Document(CAMPO_ID, 0)
+                        .append(CAMPO_PRODUCTO_ID, new Document(OPERADOR_TO_STRING, "$" + CAMPO_ID))
+                        .append(CAMPO_NOMBRE, new Document(OPERADOR_IF_NULL,
+                                List.of("$" + CAMPO_PRODUCTO + "." + CAMPO_NOMBRE, "$" + CAMPO_NOMBRE)))
+                        .append(CAMPO_IMAGEN, new Document(OPERADOR_IF_NULL,
+                                List.of("$" + CAMPO_PRODUCTO + "." + CAMPO_IMAGEN, "$" + CAMPO_IMAGEN)))
                         .append(CAMPO_UNIDADES_VENDIDAS, 1)
                         .append(CAMPO_IMPORTE_TOTAL_CENTIMOS, 1)));
 
@@ -105,22 +154,18 @@ public class EstadisticasService {
      */
     public List<ProductoValoradoDto> obtenerMejorValoradosGlobales() {
         Aggregation agregacion = Aggregation.newAggregation(
-                stage("$group", new Document("_id", "$productoId")
-                        .append(CAMPO_MEDIA, new Document("$avg", "$puntuacion"))
-                        .append(CAMPO_TOTAL_VALORACIONES, new Document("$sum", 1))),
-                stage("$lookup", new Document("from", "productos")
-                        .append("localField", "_id")
-                        .append("foreignField", "_id")
-                        .append("as", "producto")),
-                stage("$unwind", "$producto"),
-                stage("$sort", new Document(CAMPO_MEDIA, -1)),
-                stage("$limit", LIMITE_PRODUCTOS),
-                stage("$project", new Document("_id", 0)
-                        .append("id", new Document("$toString", "$_id"))
-                        .append(CAMPO_NOMBRE, "$producto.nombre")
-                        .append(CAMPO_IMAGEN, "$producto.imagen")
-                        .append(CAMPO_MEDIA, new Document("$round", List.of("$" + CAMPO_MEDIA, 1)))
-                        .append(CAMPO_TOTAL_VALORACIONES, 1)));
+                stage(OPERADOR_GROUP, agruparValoraciones("$" + CAMPO_PRODUCTO_ID)),
+                stage(OPERADOR_LOOKUP, new Document(CAMPO_FROM, COLECCION_PRODUCTOS)
+                        .append(CAMPO_LOCAL_FIELD, CAMPO_ID)
+                        .append(CAMPO_FOREIGN_FIELD, CAMPO_ID)
+                        .append(CAMPO_AS, CAMPO_PRODUCTO)),
+                stage(OPERADOR_UNWIND, "$" + CAMPO_PRODUCTO),
+                stage(OPERADOR_SORT, new Document(CAMPO_MEDIA, ORDEN_DESCENDENTE)),
+                stage(OPERADOR_LIMIT, LIMITE_RANKING),
+                stage(OPERADOR_PROJECT, proyeccionValoracion(new Document(CAMPO_ID, 0)
+                        .append(CAMPO_ID_RESULTADO, new Document(OPERADOR_TO_STRING, "$" + CAMPO_ID))
+                        .append(CAMPO_NOMBRE, "$" + CAMPO_PRODUCTO + "." + CAMPO_NOMBRE)
+                        .append(CAMPO_IMAGEN, "$" + CAMPO_PRODUCTO + "." + CAMPO_IMAGEN))));
 
         return mongoTemplate.aggregate(agregacion, COLECCION_VALORACIONES, Document.class)
                 .getMappedResults().stream()
@@ -136,36 +181,35 @@ public class EstadisticasService {
      */
     public List<VendedorValoradoDto> obtenerVendedoresMejorValoradosGlobales() {
         Aggregation agregacion = Aggregation.newAggregation(
-                stage("$lookup", new Document("from", COLECCION_PRODUCTOS)
-                        .append("localField", "productoId")
-                        .append("foreignField", "_id")
-                        .append("as", "producto")),
-                stage("$unwind", "$producto"),
-                stage("$addFields", new Document("vendedorIdTexto",
-                        new Document("$toString", "$producto.vendedorId"))),
-                stage("$lookup", new Document("from", COLECCION_VENDEDORES)
-                        .append("localField", "vendedorIdTexto")
-                        .append("foreignField", "usuarioId")
-                        .append("as", "vendedor")),
-                stage("$unwind", "$vendedor"),
-                stage("$lookup", new Document("from", COLECCION_USUARIOS)
-                        .append("localField", "vendedorIdTexto")
-                        .append("foreignField", "_id")
-                        .append("as", "usuario")),
-                stage("$unwind", "$usuario"),
-                stage("$match", new Document("usuario.rol", "VENDEDOR")
-                        .append("usuario.estado", "ACTIVO")),
-                stage("$group", new Document("_id", "$producto.vendedorId")
-                        .append(CAMPO_MEDIA, new Document("$avg", "$puntuacion"))
-                        .append(CAMPO_TOTAL_VALORACIONES, new Document("$sum", 1))
-                        .append("nombreComercial", new Document("$first", "$vendedor.nombreComercial"))),
-                stage("$sort", new Document(CAMPO_MEDIA, -1)),
-                stage("$limit", LIMITE_PRODUCTOS),
-                stage("$project", new Document("_id", 0)
-                        .append("id", new Document("$toString", "$_id"))
-                        .append("nombreComercial", 1)
-                        .append(CAMPO_MEDIA, new Document("$round", List.of("$" + CAMPO_MEDIA, 1)))
-                        .append(CAMPO_TOTAL_VALORACIONES, 1)));
+                stage(OPERADOR_LOOKUP, new Document(CAMPO_FROM, COLECCION_PRODUCTOS)
+                        .append(CAMPO_LOCAL_FIELD, CAMPO_PRODUCTO_ID)
+                        .append(CAMPO_FOREIGN_FIELD, CAMPO_ID)
+                        .append(CAMPO_AS, CAMPO_PRODUCTO)),
+                stage(OPERADOR_UNWIND, "$" + CAMPO_PRODUCTO),
+                stage(OPERADOR_ADD_FIELDS, new Document(CAMPO_VENDEDOR_ID_TEXTO,
+                        new Document(OPERADOR_TO_STRING, "$" + CAMPO_PRODUCTO + "." + CAMPO_VENDEDOR_ID))),
+                stage(OPERADOR_LOOKUP, new Document(CAMPO_FROM, COLECCION_VENDEDORES)
+                        .append(CAMPO_LOCAL_FIELD, CAMPO_VENDEDOR_ID_TEXTO)
+                        .append(CAMPO_FOREIGN_FIELD, "usuarioId")
+                        .append(CAMPO_AS, CAMPO_VENDEDOR)),
+                stage(OPERADOR_UNWIND, "$" + CAMPO_VENDEDOR),
+                stage(OPERADOR_LOOKUP, new Document(CAMPO_FROM, COLECCION_USUARIOS)
+                        .append(CAMPO_LOCAL_FIELD, CAMPO_VENDEDOR_ID_TEXTO)
+                        .append(CAMPO_FOREIGN_FIELD, CAMPO_ID)
+                        .append(CAMPO_AS, CAMPO_USUARIO)),
+                stage(OPERADOR_UNWIND, "$" + CAMPO_USUARIO),
+                stage(OPERADOR_MATCH, new Document(CAMPO_USUARIO + "." + CAMPO_ROL,
+                        RolUsuario.VENDEDOR.name())
+                        .append(CAMPO_USUARIO + "." + CAMPO_ESTADO, EstadoUsuario.ACTIVO.name())),
+                stage(OPERADOR_GROUP, agruparValoraciones("$" + CAMPO_PRODUCTO + "." + CAMPO_VENDEDOR_ID)
+                        .append(CAMPO_NOMBRE_COMERCIAL,
+                                new Document(OPERADOR_FIRST,
+                                        "$" + CAMPO_VENDEDOR + "." + CAMPO_NOMBRE_COMERCIAL))),
+                stage(OPERADOR_SORT, new Document(CAMPO_MEDIA, ORDEN_DESCENDENTE)),
+                stage(OPERADOR_LIMIT, LIMITE_RANKING),
+                stage(OPERADOR_PROJECT, proyeccionValoracion(new Document(CAMPO_ID, 0)
+                        .append(CAMPO_ID_RESULTADO, new Document(OPERADOR_TO_STRING, "$" + CAMPO_ID))
+                        .append(CAMPO_NOMBRE_COMERCIAL, 1))));
 
         return mongoTemplate.aggregate(agregacion, COLECCION_VALORACIONES, Document.class)
                 .getMappedResults().stream()
@@ -200,8 +244,7 @@ public class EstadisticasService {
         productoRepository.findByVendedorId(vendedorId).forEach(producto ->
                 resumenPorProducto.put(producto.getId(), new ResumenProducto(producto)));
 
-        pedidoRepository.findByVendedorIdAndEstadoIn(vendedorId,
-                List.of(EstadoPedido.PAGADO, EstadoPedido.TRAMITADO, EstadoPedido.FINALIZADO))
+        pedidoRepository.findByVendedorIdAndEstadoIn(vendedorId, ESTADOS_PEDIDO_CONFIRMADOS)
                 .forEach(pedido -> pedido.getLineas().forEach(linea -> {
                     ResumenProducto resumen = resumenPorProducto.get(linea.getProductoId());
                     if (resumen != null) {
@@ -211,27 +254,29 @@ public class EstadisticasService {
 
         return resumenPorProducto.values().stream()
                 .sorted(criterioOrden)
-                .limit(LIMITE_PRODUCTOS)
+                .limit(LIMITE_RANKING)
                 .map(ResumenProducto::aDto)
                 .toList();
     }
 
     private static Object subtotalEnCentimos() {
-        Object factorDescuento = new Document("$divide", List.of(
-                new Document("$subtract", List.of(100, "$lineas.descuentoAplicado")), 100));
-        Object subtotalCentimos = new Document("$multiply", List.of(
-                "$lineas.precioUnitario",
-                factorDescuento,
-                "$lineas.cantidad",
+        Object factorDescuento = new Document(OPERADOR_DIVIDE, List.of(
+                new Document(OPERADOR_SUBTRACT,
+                        List.of(100, "$" + CAMPO_LINEAS + "." + CAMPO_DESCUENTO_APLICADO)),
                 100));
-        return new Document("$round", List.of(subtotalCentimos, 0));
+        Object subtotalCentimos = new Document(OPERADOR_MULTIPLY, List.of(
+                "$" + CAMPO_LINEAS + "." + CAMPO_PRECIO_UNITARIO,
+                factorDescuento,
+                "$" + CAMPO_LINEAS + "." + CAMPO_CANTIDAD,
+                100));
+        return new Document(OPERADOR_ROUND, List.of(subtotalCentimos, 0));
     }
 
     private static EstadisticaProductoDto aEstadisticaProducto(Document resultado) {
         Number unidadesVendidas = resultado.get(CAMPO_UNIDADES_VENDIDAS, Number.class);
         Number importeTotalCentimos = resultado.get(CAMPO_IMPORTE_TOTAL_CENTIMOS, Number.class);
         return new EstadisticaProductoDto(
-                resultado.getString("productoId"),
+                resultado.getString(CAMPO_PRODUCTO_ID),
                 resultado.getString(CAMPO_NOMBRE),
                 resultado.getString(CAMPO_IMAGEN),
                 Math.toIntExact(unidadesVendidas.longValue()),
@@ -239,24 +284,40 @@ public class EstadisticasService {
     }
 
     private static ProductoValoradoDto aProductoValorado(Document resultado) {
-        Number media = resultado.get(CAMPO_MEDIA, Number.class);
-        Number total = resultado.get(CAMPO_TOTAL_VALORACIONES, Number.class);
         return new ProductoValoradoDto(
-                resultado.getString("id"),
+                resultado.getString(CAMPO_ID_RESULTADO),
                 resultado.getString(CAMPO_NOMBRE),
                 resultado.getString(CAMPO_IMAGEN),
-                media.doubleValue(),
-                total.longValue());
+                leerMedia(resultado),
+                leerTotalValoraciones(resultado));
     }
 
     private static VendedorValoradoDto aVendedorValorado(Document resultado) {
-        Number media = resultado.get(CAMPO_MEDIA, Number.class);
-        Number total = resultado.get(CAMPO_TOTAL_VALORACIONES, Number.class);
         return new VendedorValoradoDto(
-                resultado.getString("id"),
-                resultado.getString("nombreComercial"),
-                media.doubleValue(),
-                total.longValue());
+                resultado.getString(CAMPO_ID_RESULTADO),
+                resultado.getString(CAMPO_NOMBRE_COMERCIAL),
+                leerMedia(resultado),
+                leerTotalValoraciones(resultado));
+    }
+
+    private static double leerMedia(Document resultado) {
+        return resultado.get(CAMPO_MEDIA, Number.class).doubleValue();
+    }
+
+    private static long leerTotalValoraciones(Document resultado) {
+        return resultado.get(CAMPO_TOTAL_VALORACIONES, Number.class).longValue();
+    }
+
+    private static Document agruparValoraciones(String clave) {
+        return new Document(CAMPO_ID, clave)
+                .append(CAMPO_MEDIA, new Document(OPERADOR_AVG, "$" + CAMPO_PUNTUACION))
+                .append(CAMPO_TOTAL_VALORACIONES, new Document(OPERADOR_SUM, 1));
+    }
+
+    private static Document proyeccionValoracion(Document campos) {
+        return campos
+                .append(CAMPO_MEDIA, new Document(OPERADOR_ROUND, List.of(RUTA_MEDIA, DECIMALES_MEDIA)))
+                .append(CAMPO_TOTAL_VALORACIONES, 1);
     }
 
     private static AggregationOperation stage(String name, Object value) {
