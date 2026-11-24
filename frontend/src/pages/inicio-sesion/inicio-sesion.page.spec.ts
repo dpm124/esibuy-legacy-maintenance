@@ -166,4 +166,87 @@ describe('InicioSesionPage', () => {
     expect(pagina.mostrarCodigosRespaldo).toBe(false);
     expect(pagina.codigosCopiados).toBe(false);
   });
+
+  it('HDU 367 / Tarea 373: inicia sesión directamente cuando los factores adicionales están desactivados', () => {
+    const guardarSesion = vi.fn();
+    const iniciarMfa = vi.fn().mockReturnValue(of({
+      tokenAcceso: 'jwt-directo-123',
+      rol: 'CLIENTE',
+      email: 'cliente@esibuy.com',
+      nombre: 'Laura',
+      imagen: null,
+    }));
+
+    TestBed.configureTestingModule({
+      imports: [InicioSesionPage],
+      providers: [
+        provideRouter([]),
+        { provide: AutenticacionService, useValue: { iniciarMfa } },
+        { provide: SesionService, useValue: { guardarSesion } },
+      ],
+    });
+
+    const pagina = TestBed.createComponent(InicioSesionPage).componentInstance;
+    pagina.correo = 'cliente@esibuy.com';
+    pagina.contrasena = 'Password123!';
+
+    const formMock = {
+      invalid: false,
+      control: { markAllAsTouched: vi.fn() },
+      controls: { contrasena: { invalid: false, touched: false } },
+    } as any;
+
+    pagina.iniciarSesion(formMock);
+
+    expect(iniciarMfa).toHaveBeenCalledWith({
+      correo: 'cliente@esibuy.com',
+      contrasena: 'Password123!',
+    });
+    expect(guardarSesion).toHaveBeenCalledWith({
+      email: 'cliente@esibuy.com',
+      nombre: 'Laura',
+      rol: 'CLIENTE',
+      token: 'jwt-directo-123',
+      imagen: null,
+    });
+    expect(pagina.procesoMfa).toBeNull();
+  });
+
+  it('HDU 367 / Tarea 373: establece el proceso MFA cuando el usuario tiene factores activos', () => {
+    const guardarSesion = vi.fn();
+    const iniciarMfa = vi.fn().mockReturnValue(of({
+      tokenProceso: 'token-proceso-456',
+      estado: 'SEGUNDO_FACTOR_PENDIENTE',
+      fechaExpiracion: '2030-01-01T00:00:00Z',
+    }));
+
+    TestBed.configureTestingModule({
+      imports: [InicioSesionPage],
+      providers: [
+        provideRouter([]),
+        { provide: AutenticacionService, useValue: { iniciarMfa } },
+        { provide: SesionService, useValue: { guardarSesion } },
+      ],
+    });
+
+    const pagina = TestBed.createComponent(InicioSesionPage).componentInstance;
+    pagina.correo = 'cliente@esibuy.com';
+    pagina.contrasena = 'Password123!';
+
+    const formMock = {
+      invalid: false,
+      control: { markAllAsTouched: vi.fn() },
+      controls: { contrasena: { invalid: false, touched: false } },
+    } as any;
+
+    pagina.iniciarSesion(formMock);
+
+    expect(iniciarMfa).toHaveBeenCalled();
+    expect(guardarSesion).not.toHaveBeenCalled();
+    expect(pagina.procesoMfa).toEqual({
+      tokenProceso: 'token-proceso-456',
+      estado: 'SEGUNDO_FACTOR_PENDIENTE',
+      fechaExpiracion: '2030-01-01T00:00:00Z',
+    });
+  });
 });
