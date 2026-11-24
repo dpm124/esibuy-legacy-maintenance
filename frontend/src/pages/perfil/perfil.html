@@ -368,6 +368,124 @@
         </div>
       </section>
 
+      <!-- HDU 367 / Tarea 373: Configuración voluntaria de seguridad (2FA y 3FA) -->
+      @if (!editando()) {
+        <section class="perfil-seccion perfil-seguridad" aria-labelledby="titulo-seguridad">
+          <div class="perfil-seccion-cabecera">
+            <div>
+              <h3 id="titulo-seguridad">Seguridad de la cuenta (2FA y 3FA)</h3>
+              <p class="perfil-seccion-descripcion">
+                Gestiona con flexibilidad la activación voluntaria del segundo y tercer factor de autenticación.
+              </p>
+            </div>
+            <span class="material-symbols-outlined icono-seguridad-cabecera" aria-hidden="true">security</span>
+          </div>
+
+          @if (mensajeExitoSeguridad()) {
+            <output class="aviso aviso-exito aviso-cerrable">
+              <span>{{ mensajeExitoSeguridad() }}</span>
+              <button
+                type="button"
+                class="cerrar-aviso"
+                aria-label="Ocultar aviso"
+                (click)="ocultarMensajeExitoSeguridad()"
+              >
+                ✕
+              </button>
+            </output>
+          }
+          @if (errorSeguridad()) {
+            <p class="aviso aviso-error" role="alert">{{ errorSeguridad() }}</p>
+          }
+
+          <div class="factores-seguridad-lista">
+            <!-- Segundo factor (TOTP) -->
+            <article class="factor-seguridad-item">
+              <div class="factor-info">
+                <div class="factor-titulo-fila">
+                  <span class="material-symbols-outlined factor-icono" aria-hidden="true">phonelink_lock</span>
+                  <h4 id="label-2fa">Segundo factor (2FA - App de autenticación)</h4>
+                </div>
+                <p class="factor-descripcion">
+                  Exige un código temporal de 6 dígitos desde una aplicación autenticadora (como Google Authenticator) al iniciar sesión.
+                </p>
+                @if (configuracionSeguridad()?.segundoFactorHabilitado) {
+                  <span class="insignia-estado estado-activo">
+                    <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                    Activado
+                  </span>
+                } @else {
+                  <span class="insignia-estado estado-inactivo">
+                    <span class="material-symbols-outlined" aria-hidden="true">cancel</span>
+                    Desactivado
+                  </span>
+                }
+              </div>
+
+              <div class="factor-control">
+                <label class="switch" for="switch-2fa">
+                  <input
+                    id="switch-2fa"
+                    type="checkbox"
+                    [checked]="configuracionSeguridad()?.segundoFactorHabilitado ?? false"
+                    [disabled]="guardandoSeguridad()"
+                    (change)="alternarSegundoFactor($event)"
+                    aria-labelledby="label-2fa"
+                  />
+                  <span class="slider round"></span>
+                </label>
+              </div>
+            </article>
+
+            <!-- Tercer factor (Correo) -->
+            <article
+              class="factor-seguridad-item"
+              [class.factor-deshabilitado]="!configuracionSeguridad()?.segundoFactorHabilitado"
+            >
+              <div class="factor-info">
+                <div class="factor-titulo-fila">
+                  <span class="material-symbols-outlined factor-icono" aria-hidden="true">mark_email_read</span>
+                  <h4 id="label-3fa">Tercer factor (3FA - Código por correo)</h4>
+                </div>
+                <p class="factor-descripcion">
+                  Envía un código de 6 dígitos a tu correo electrónico tras validar el segundo factor.
+                </p>
+                @if (!configuracionSeguridad()?.segundoFactorHabilitado) {
+                  <p class="factor-advertencia">
+                    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                    Debes activar el segundo factor (2FA) para poder habilitar el tercer factor.
+                  </p>
+                } @else if (configuracionSeguridad()?.tercerFactorHabilitado) {
+                  <span class="insignia-estado estado-activo">
+                    <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                    Activado
+                  </span>
+                } @else {
+                  <span class="insignia-estado estado-inactivo">
+                    <span class="material-symbols-outlined" aria-hidden="true">cancel</span>
+                    Desactivado
+                  </span>
+                }
+              </div>
+
+              <div class="factor-control">
+                <label class="switch" for="switch-3fa">
+                  <input
+                    id="switch-3fa"
+                    type="checkbox"
+                    [checked]="configuracionSeguridad()?.tercerFactorHabilitado ?? false"
+                    [disabled]="guardandoSeguridad() || !configuracionSeguridad()?.segundoFactorHabilitado"
+                    (change)="alternarTercerFactor($event)"
+                    aria-labelledby="label-3fa"
+                  />
+                  <span class="slider round"></span>
+                </label>
+              </div>
+            </article>
+          </div>
+        </section>
+      }
+
       <!-- HU-36: baja de la cuenta. Oculta mientras se editan los datos, para no mezclar las dos acciones -->
       @if (!editando()) {
         @if (errorBaja()) {

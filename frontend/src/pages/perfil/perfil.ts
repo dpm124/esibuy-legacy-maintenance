@@ -11,7 +11,7 @@ import { SesionService } from '../../services/identidad/sesion.service';
 import { AlertaService } from '../../services/tienda/alerta.service';
 import { CategoriaService } from '../../services/tienda/categoria.service';
 import { CategoriaOpcion } from '../../types/categoria';
-import { DatosPerfil, PerfilCliente } from '../../types/perfil';
+import { ConfiguracionSeguridad, DatosPerfil, PerfilCliente } from '../../types/perfil';
 import { TipoCliente } from '../../types/usuario';
 import { PATRON_APELLIDOS, PATRON_NOMBRE, mayorDeEdad } from '../../utils/usuario.validators';
 import { EnlaceVolverComponent } from '../../components/enlace-volver/enlace-volver.component';
@@ -79,6 +79,12 @@ export class Perfil implements OnInit {
   protected readonly eliminandoCuenta = signal(false);
   protected readonly errorBaja = signal('');
 
+  /** HDU 367 / Tarea 373: Configuración de factores de seguridad 2FA y 3FA. */
+  protected readonly configuracionSeguridad = signal<ConfiguracionSeguridad | null>(null);
+  protected readonly guardandoSeguridad = signal(false);
+  protected readonly mensajeExitoSeguridad = signal('');
+  protected readonly errorSeguridad = signal('');
+
   protected readonly formulario = this.fb.nonNullable.group({
     nombre: [
       '',
@@ -111,6 +117,7 @@ export class Perfil implements OnInit {
   ngOnInit(): void {
     this.cargarPerfil();
     this.cargarCategoriasDisponibles();
+    this.cargarConfiguracionSeguridad();
   }
 
   /**
@@ -455,6 +462,94 @@ export class Perfil implements OnInit {
    */
   protected ocultarMensajeExitoCategorias(): void {
     this.mensajeExitoCategorias.set('');
+  }
+
+  /**
+   * Qué: Carga la configuración de factores 2FA y 3FA del cliente (HDU 367 / Tarea 373).
+   * Para qué: Mostrar el estado de activación en el panel de seguridad.
+   */
+  protected cargarConfiguracionSeguridad(): void {
+    this.perfilService.obtenerConfiguracionSeguridad().subscribe({
+      next: (config) => this.configuracionSeguridad.set(config),
+      error: () => this.errorSeguridad.set('No se pudo cargar la configuración de seguridad.'),
+    });
+  }
+
+  /**
+   * Qué: Activa o desactiva voluntariamente el segundo factor de autenticación (HDU 367 / Tarea 373).
+   */
+  protected alternarSegundoFactor(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    const check = input.checked;
+    this.guardandoSeguridad.set(true);
+    this.errorSeguridad.set('');
+    this.mensajeExitoSeguridad.set('');
+
+    this.perfilService.conmutarSegundoFactor(check).subscribe({
+      next: (nuevaConfig) => {
+        this.configuracionSeguridad.set(nuevaConfig);
+        this.guardandoSeguridad.set(false);
+        const mensaje = check
+          ? 'Segundo factor (2FA) activado correctamente.'
+          : 'Segundo factor (2FA) desactivado. Se ha desactivado también el tercer factor.';
+        this.mensajeExitoSeguridad.set(mensaje);
+        this.notificacionService.mostrar(mensaje, 'exito');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.guardandoSeguridad.set(false);
+        input.checked = !check;
+        const msg = obtenerMensajeError(error, 'No se pudo actualizar el segundo factor.');
+        this.errorSeguridad.set(msg);
+        this.notificacionService.mostrar(msg, 'error');
+      },
+    });
+  }
+
+  /**
+   * Qué: Activa o desactiva voluntariamente el tercer factor de autenticación (HDU 367 / Tarea 373).
+   */
+  protected alternarTercerFactor(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    const check = input.checked;
+    const configActual = this.configuracionSeguridad();
+
+    if (check && !configActual?.segundoFactorHabilitado) {
+      input.checked = false;
+      const aviso = 'No se puede activar el tercer factor sin tener activo el segundo factor.';
+      this.errorSeguridad.set(aviso);
+      this.notificacionService.mostrar(aviso, 'error');
+      return;
+    }
+
+    this.guardandoSeguridad.set(true);
+    this.errorSeguridad.set('');
+    this.mensajeExitoSeguridad.set('');
+
+    this.perfilService.conmutarTercerFactor(check).subscribe({
+      next: (nuevaConfig) => {
+        this.configuracionSeguridad.set(nuevaConfig);
+        this.guardandoSeguridad.set(false);
+        const mensaje = check
+          ? 'Tercer factor (3FA) por correo electrónico activado correctamente.'
+          : 'Tercer factor (3FA) por correo electrónico desactivado.';
+        this.mensajeExitoSeguridad.set(mensaje);
+        this.notificacionService.mostrar(mensaje, 'exito');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.guardandoSeguridad.set(false);
+        input.checked = !check;
+        const msg = obtenerMensajeError(error, 'No se pudo actualizar el tercer factor.');
+        this.errorSeguridad.set(msg);
+        this.notificacionService.mostrar(msg, 'error');
+      },
+    });
+  }
+
+  /**
+   * Qué: Oculta el aviso de éxito de seguridad.
+   */
+  protected ocultarMensajeExitoSeguridad(): void {
+    this.mensajeExitoSeguridad.set('');
   }
 
   /**
