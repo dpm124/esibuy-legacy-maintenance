@@ -25,3 +25,10 @@ export interface DatosPerfil {
   fechaNacimiento: string;
   tipoCliente?: TipoCliente;
 }
+
+/** Configuración de factores de autenticación adicionales (HDU 367 / Tarea 373). */
+export interface ConfiguracionSeguridad {
+  segundoFactorHabilitado: boolean;
+  tercerFactorHabilitado: boolean;
+  totpConfigurado: boolean;
+}
