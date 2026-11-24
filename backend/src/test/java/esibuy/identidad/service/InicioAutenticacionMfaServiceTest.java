@@ -19,7 +19,6 @@ import esibuy.identidad.model.EstadoAutenticacion;
 import esibuy.identidad.model.RolUsuario;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ConfiguracionTotpRepository;
-import esibuy.security.correo.FinalidadCodigoCorreo;
 
 @ExtendWith(MockitoExtension.class)
 class InicioAutenticacionMfaServiceTest {
@@ -42,12 +41,6 @@ class InicioAutenticacionMfaServiceTest {
     private SesionService sesionService;
 
     @Mock
-    private PoliticaTercerFactorService politica;
-
-    @Mock
-    private EnvioCodigoCorreoService envios;
-
-    @Mock
     private Usuario usuario;
 
     @Mock
@@ -61,9 +54,7 @@ class InicioAutenticacionMfaServiceTest {
                 loginService,
                 configuracionesTotp,
                 procesos,
-                sesionService,
-                politica,
-                envios);
+                sesionService);
     }
 
     @Test
@@ -114,7 +105,6 @@ class InicioAutenticacionMfaServiceTest {
     void debeExpedirTokenDirectoSiClienteTieneFactoresInactivos() {
         prepararUsuario(RolUsuario.CLIENTE);
         when(usuario.isSegundoFactorTotpHabilitado()).thenReturn(false);
-        when(politica.requiereTercerFactor(usuario)).thenReturn(false);
         when(usuario.getNombre()).thenReturn("Cliente Prueba");
         when(usuario.getEmail()).thenReturn(CORREO);
         when(usuario.getImagen()).thenReturn("/imagen.png");
@@ -139,7 +129,6 @@ class InicioAutenticacionMfaServiceTest {
     void debeSolicitarSegundoFactorSiClienteTiene2FaActivo() {
         prepararUsuario(RolUsuario.CLIENTE);
         when(usuario.isSegundoFactorTotpHabilitado()).thenReturn(true);
-        when(politica.requiereTercerFactor(usuario)).thenReturn(false);
 
         when(configuracionesTotp.findByUsuarioId(USUARIO_ID))
                 .thenReturn(Optional.of(configuracionTotp));
@@ -156,25 +145,6 @@ class InicioAutenticacionMfaServiceTest {
         assertNotNull(resultado.tokenProceso());
         assertNull(resultado.tokenAcceso());
         verify(procesos).iniciarProceso(USUARIO_ID, estado);
-    }
-
-    @Test
-    void debeSolicitarTercerFactorSiClienteTiene2FaInactivoY3FaActivo() {
-        prepararUsuario(RolUsuario.CLIENTE);
-        when(usuario.isSegundoFactorTotpHabilitado()).thenReturn(false);
-        when(politica.requiereTercerFactor(usuario)).thenReturn(true);
-
-        EstadoAutenticacion estado = EstadoAutenticacion.TERCER_FACTOR_PENDIENTE;
-        ProcesoAutenticacionCreado respuestaProceso = crearRespuesta(estado);
-        when(procesos.iniciarProceso(USUARIO_ID, estado))
-                .thenReturn(respuestaProceso);
-
-        ProcesoAutenticacionCreado resultado =
-                servicio.iniciarAutenticacion(CORREO, CONTRASENA, IP_PRUEBA);
-
-        assertEquals(estado, resultado.estado());
-        verify(procesos).iniciarProceso(USUARIO_ID, estado);
-        verify(envios).enviarCodigo(respuestaProceso.tokenProceso(), FinalidadCodigoCorreo.TERCER_FACTOR);
     }
 
     @Test

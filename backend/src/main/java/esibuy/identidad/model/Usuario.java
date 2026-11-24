@@ -97,14 +97,6 @@ public class Usuario {
         this.segundoFactorTotpHabilitado = segundoFactorTotpHabilitado;
     }
 
-    public boolean isSegundoFactorHabilitado() {
-        return isSegundoFactorTotpHabilitado();
-    }
-
-    public void setSegundoFactorHabilitado(boolean habilitado) {
-        setSegundoFactorTotpHabilitado(habilitado);
-    }
-
     public boolean isTercerFactorCorreoHabilitado() {
         return tercerFactorCorreoHabilitado;
     }
@@ -113,13 +105,5 @@ public class Usuario {
             boolean tercerFactorCorreoHabilitado) {
         this.tercerFactorCorreoHabilitado =
                 tercerFactorCorreoHabilitado;
-    }
-
-    public boolean isTercerFactorHabilitado() {
-        return isTercerFactorCorreoHabilitado();
-    }
-
-    public void setTercerFactorHabilitado(boolean habilitado) {
-        setTercerFactorCorreoHabilitado(habilitado);
     }
 }

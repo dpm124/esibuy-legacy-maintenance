@@ -20,8 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import esibuy.exception.RecursoNoEncontradoException;
-import esibuy.identidad.dto.ActualizarFactorDto;
-import esibuy.identidad.dto.ActualizarSeguridadDto;
 import esibuy.identidad.dto.ConfiguracionSeguridadDto;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
 import esibuy.identidad.dto.PerfilClienteDto;
@@ -339,41 +337,5 @@ class PerfilServiceTest {
         verify(usuarioRepository).save(u);
         assertThat(dto.segundoFactorHabilitado()).isFalse();
         assertThat(dto.tercerFactorHabilitado()).isFalse();
-    }
-
-    @Test
-    @DisplayName("HDU 367 / Tarea 372: Actualizar configuración intentando activar 3FA sin 2FA lanza Bad Request")
-    void actualizarConfiguracionSeguridad_cuandoTercerFactorActivoYSegundoInactivo_lanzaExcepcion() {
-        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
-                EstadoUsuario.ACTIVO, Instant.now());
-        u.setSegundoFactorTotpHabilitado(false);
-        u.setTercerFactorCorreoHabilitado(false);
-        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
-
-        ActualizarSeguridadDto peticion = new ActualizarSeguridadDto(false, true);
-
-        assertThatThrownBy(() -> servicio.actualizarConfiguracionSeguridad(ID, peticion))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST))
-                .hasMessageContaining("segundo factor");
-    }
-
-    @Test
-    @DisplayName("HDU 367 / Tarea 372: Actualizar configuración de seguridad de ambos factores con 2FA activo")
-    void actualizarConfiguracionSeguridad_actualizaAmbosFactores() {
-        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
-                EstadoUsuario.ACTIVO, Instant.now());
-        u.setSegundoFactorTotpHabilitado(false);
-        u.setTercerFactorCorreoHabilitado(false);
-        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
-
-        ActualizarSeguridadDto peticion = new ActualizarSeguridadDto(true, true);
-        ConfiguracionSeguridadDto dto = servicio.actualizarConfiguracionSeguridad(ID, peticion);
-
-        assertThat(u.isSegundoFactorTotpHabilitado()).isTrue();
-        assertThat(u.isTercerFactorCorreoHabilitado()).isTrue();
-        verify(usuarioRepository).save(u);
-        assertThat(dto.segundoFactorHabilitado()).isTrue();
-        assertThat(dto.tercerFactorHabilitado()).isTrue();
     }
 }

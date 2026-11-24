@@ -9,7 +9,6 @@ import esibuy.identidad.model.EstadoAutenticacion;
 import esibuy.identidad.model.RolUsuario;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ConfiguracionTotpRepository;
-import esibuy.security.correo.FinalidadCodigoCorreo;
 
 /**
  * Coordina el comienzo de un proceso de autenticación MFA o expedición directa de JWT.
@@ -24,23 +23,17 @@ public class InicioAutenticacionMfaService {
     private final ConfiguracionTotpRepository configuracionesTotp;
     private final AutenticacionPendienteService procesos;
     private final SesionService sesionService;
-    private final PoliticaTercerFactorService politica;
-    private final EnvioCodigoCorreoService envios;
 
     public InicioAutenticacionMfaService(
             LoginService loginService,
             ConfiguracionTotpRepository configuracionesTotp,
             AutenticacionPendienteService procesos,
-            SesionService sesionService,
-            PoliticaTercerFactorService politica,
-            EnvioCodigoCorreoService envios) {
+            SesionService sesionService) {
 
         this.loginService = loginService;
         this.configuracionesTotp = configuracionesTotp;
         this.procesos = procesos;
         this.sesionService = sesionService;
-        this.politica = politica;
-        this.envios = envios;
     }
 
     /**
@@ -59,11 +52,8 @@ public class InicioAutenticacionMfaService {
 
         // Los usuarios con rol CLIENTE eligen voluntariamente si activan 2FA y 3FA
         if (usuario.getRol() == RolUsuario.CLIENTE) {
-            boolean segundoFactorActivo = usuario.isSegundoFactorTotpHabilitado();
-            boolean tercerFactorActivo = politica.requiereTercerFactor(usuario);
-
-            // Si ambos factores están inactivos, expedir el token JWT directamente
-            if (!segundoFactorActivo && !tercerFactorActivo) {
+            // Si el cliente tiene 2FA desactivado, no tiene factores adicionales (3FA requiere 2FA)
+            if (!usuario.isSegundoFactorTotpHabilitado()) {
                 SesionCreada sesion = sesionService.iniciarSesion(usuario.getId());
                 String nombre = (usuario.getNombre() != null && !usuario.getNombre().isBlank())
                         ? usuario.getNombre()
@@ -78,32 +68,19 @@ public class InicioAutenticacionMfaService {
             }
 
             // Si el segundo factor está activo, solicitar TOTP (o configuración si no lo ha configurado)
-            if (segundoFactorActivo) {
-                boolean totpActivo = configuracionesTotp
-                        .findByUsuarioId(usuario.getId())
-                        .filter(ConfiguracionTotp::estaActiva)
-                        .isPresent();
+            boolean totpActivo = configuracionesTotp
+                    .findByUsuarioId(usuario.getId())
+                    .filter(ConfiguracionTotp::estaActiva)
+                    .isPresent();
 
-                EstadoAutenticacion estadoInicial = totpActivo
-                        ? EstadoAutenticacion.SEGUNDO_FACTOR_PENDIENTE
-                        : EstadoAutenticacion
-                                .CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE;
+            EstadoAutenticacion estadoInicial = totpActivo
+                    ? EstadoAutenticacion.SEGUNDO_FACTOR_PENDIENTE
+                    : EstadoAutenticacion
+                            .CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE;
 
-                return procesos.iniciarProceso(
-                        usuario.getId(),
-                        estadoInicial);
-            }
-
-            // Si 2FA está inactivo pero 3FA está activo, pasar directamente al tercer factor
-            ProcesoAutenticacionCreado proceso = procesos.iniciarProceso(
+            return procesos.iniciarProceso(
                     usuario.getId(),
-                    EstadoAutenticacion.TERCER_FACTOR_PENDIENTE);
-
-            envios.enviarCodigo(
-                    proceso.tokenProceso(),
-                    FinalidadCodigoCorreo.TERCER_FACTOR);
-
-            return proceso;
+                    estadoInicial);
         }
 
         // Para administradores y otros roles con MFA obligatorio:

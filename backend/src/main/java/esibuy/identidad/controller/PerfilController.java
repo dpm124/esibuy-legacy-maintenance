@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import esibuy.identidad.dto.ActualizarFactorDto;
-import esibuy.identidad.dto.ActualizarSeguridadDto;
 import esibuy.identidad.dto.CategoriasFavoritasPeticionDTO;
 import esibuy.identidad.dto.ConfiguracionSeguridadDto;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
@@ -163,19 +162,6 @@ public class PerfilController {
     }
 
     /**
-     * Qué: Endpoint PUT /api/perfil/seguridad/2fa: conmuta el estado de 2FA del cliente.
-     * Para qué: Compatibilidad con PUT para activación/desactivación de 2FA.
-     * Cómo: Exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')") y actualiza en MongoDB.
-     */
-    @PutMapping("/seguridad/2fa")
-    @PreAuthorize("hasRole('CLIENTE')")
-    public ConfiguracionSeguridadDto conmutarSegundoFactorPut(
-            @RequestBody ActualizarFactorDto peticion,
-            Principal cliente) {
-        return perfilService.conmutarSegundoFactor(cliente.getName(), peticion.activo());
-    }
-
-    /**
      * Qué: Endpoint PATCH /api/perfil/seguridad/3fa: conmuta el estado de 3FA del cliente.
      * Para qué: Permitir activar o desactivar voluntariamente el tercer factor sin borrado físico.
      * Cómo: Exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')") y actualiza en MongoDB.
@@ -186,44 +172,5 @@ public class PerfilController {
             @RequestBody ActualizarFactorDto peticion,
             Principal cliente) {
         return perfilService.conmutarTercerFactor(cliente.getName(), peticion.activo());
-    }
-
-    /**
-     * Qué: Endpoint PUT /api/perfil/seguridad/3fa: conmuta el estado de 3FA del cliente.
-     * Para qué: Compatibilidad con PUT para activación/desactivación de 3FA.
-     * Cómo: Exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')") y actualiza en MongoDB.
-     */
-    @PutMapping("/seguridad/3fa")
-    @PreAuthorize("hasRole('CLIENTE')")
-    public ConfiguracionSeguridadDto conmutarTercerFactorPut(
-            @RequestBody ActualizarFactorDto peticion,
-            Principal cliente) {
-        return perfilService.conmutarTercerFactor(cliente.getName(), peticion.activo());
-    }
-
-    /**
-     * Qué: Endpoint PATCH /api/perfil/seguridad: actualiza la configuración de seguridad.
-     * Para qué: Modificar de forma independiente uno o ambos factores (2FA y 3FA).
-     * Cómo: Exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')") y actualiza en MongoDB.
-     */
-    @PatchMapping("/seguridad")
-    @PreAuthorize("hasRole('CLIENTE')")
-    public ConfiguracionSeguridadDto actualizarConfiguracionSeguridad(
-            @RequestBody ActualizarSeguridadDto peticion,
-            Principal cliente) {
-        return perfilService.actualizarConfiguracionSeguridad(cliente.getName(), peticion);
-    }
-
-    /**
-     * Qué: Endpoint PUT /api/perfil/seguridad: actualiza la configuración de seguridad.
-     * Para qué: Modificar de forma independiente uno o ambos factores (2FA y 3FA).
-     * Cómo: Exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')") y actualiza en MongoDB.
-     */
-    @PutMapping("/seguridad")
-    @PreAuthorize("hasRole('CLIENTE')")
-    public ConfiguracionSeguridadDto actualizarConfiguracionSeguridadPut(
-            @RequestBody ActualizarSeguridadDto peticion,
-            Principal cliente) {
-        return perfilService.actualizarConfiguracionSeguridad(cliente.getName(), peticion);
     }
 }

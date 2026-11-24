@@ -11,8 +11,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import esibuy.exception.RecursoNoEncontradoException;
 import esibuy.exception.UsuarioNoEncontradoException;
-import esibuy.identidad.dto.ActualizarFactorDto;
-import esibuy.identidad.dto.ActualizarSeguridadDto;
 import esibuy.identidad.dto.ConfiguracionSeguridadDto;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
 import esibuy.identidad.dto.PerfilClienteDto;
@@ -262,34 +260,6 @@ public class PerfilService {
         }
         usuario.setTercerFactorCorreoHabilitado(activo);
         usuarioRepository.save(usuario);
-        return obtenerConfiguracionSeguridad(idUsuario);
-    }
-
-    /**
-     * Qué: Actualiza la configuración de seguridad del cliente autenticado en MongoDB.
-     * Para qué: Permitir actualizar uno o ambos factores de forma flexible (HDU 367 / Tarea 372).
-     * Regla de negocio: No se puede activar el tercer factor sin tener activo el segundo factor.
-     */
-    public ConfiguracionSeguridadDto actualizarConfiguracionSeguridad(String idUsuario, ActualizarSeguridadDto peticion) {
-        Usuario usuario = buscarUsuario(idUsuario);
-        if (peticion != null) {
-            boolean nuevoSegundo = peticion.segundoFactorHabilitado() != null
-                    ? peticion.segundoFactorHabilitado()
-                    : usuario.isSegundoFactorTotpHabilitado();
-            boolean nuevoTercero = peticion.tercerFactorHabilitado() != null
-                    ? peticion.tercerFactorHabilitado()
-                    : usuario.isTercerFactorCorreoHabilitado();
-
-            if (nuevoTercero && !nuevoSegundo) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "No se puede activar el tercer factor sin tener activo el segundo factor");
-            }
-
-            usuario.setSegundoFactorTotpHabilitado(nuevoSegundo);
-            usuario.setTercerFactorCorreoHabilitado(nuevoSegundo && nuevoTercero);
-            usuarioRepository.save(usuario);
-        }
         return obtenerConfiguracionSeguridad(idUsuario);
     }
 }
