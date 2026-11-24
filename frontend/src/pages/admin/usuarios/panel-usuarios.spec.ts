@@ -6,7 +6,11 @@ import { PaginaRespuesta } from '../../../types/pagina-respuesta';
 import { Usuario } from '../../../types/usuario';
 import { URL_API } from '../../../services/comunes/api.config';
 import { TAMANO_PAGINA_USUARIOS } from '../../../services/identidad/usuario.service';
-import { URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL } from '../../../services/tienda/estadistica-admin.service';
+import {
+  URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL,
+  URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL,
+  URL_VENDEDORES_MEJOR_VALORADOS_GLOBAL,
+} from '../../../services/tienda/estadistica-admin.service';
 import { PanelUsuarios } from './panel-usuarios';
 
 const URL_USUARIOS = `${URL_API}/usuarios`;
@@ -97,12 +101,16 @@ describe('PanelUsuarios', () => {
     pestana?.click();
     fixture.detectChanges();
     http.expectOne(URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL).flush([]);
+    http.expectOne(URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL).flush([]);
+    http.expectOne(URL_VENDEDORES_MEJOR_VALORADOS_GLOBAL).flush([]);
     fixture.detectChanges();
 
     expect(pestana?.getAttribute('aria-selected')).toBe('true');
     expect(elemento.querySelector('#estadisticas-panel')).not.toBeNull();
     expect(elemento.querySelector('#estadisticas-panel')?.textContent)
       .toContain('Aún no hay ventas registradas.');
+    expect(elemento.querySelector('#estadisticas-panel')?.textContent)
+      .toContain('Aún no hay vendedores con valoraciones registradas.');
   });
 
   it('avanza de página y reinicia a la primera al cambiar un filtro', () => {
