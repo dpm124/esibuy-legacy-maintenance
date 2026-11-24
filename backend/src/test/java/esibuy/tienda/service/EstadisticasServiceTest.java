@@ -26,6 +26,7 @@ import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 
 import esibuy.tienda.dto.EstadisticaProductoDto;
 import esibuy.tienda.dto.ProductoValoradoDto;
+import esibuy.tienda.dto.VendedorValoradoDto;
 import esibuy.tienda.model.EstadoPedido;
 import esibuy.tienda.model.LineaPedido;
 import esibuy.tienda.model.Pedido;
@@ -201,6 +202,50 @@ class EstadisticasServiceTest {
         assertEquals(10, etapas.get(4).get("$limit"));
         assertEquals(new Document("$round", List.of("$media", 1)),
                 etapas.get(5).get("$project", Document.class).get("media"));
+    }
+
+    @Test
+    void rankingGlobalVendedoresAgregaValoracionesOriginalesExcluyeCuentasInactivasYLimitaADiez() {
+        Document resultado = new Document("id", ID_VENDEDOR_TEXTO)
+                .append("nombreComercial", "Tienda")
+                .append("media", 4.5)
+                .append("total", 4L);
+        when(mongoTemplate.aggregate(any(Aggregation.class), eq("valoraciones"), eq(Document.class)))
+                .thenReturn(new AggregationResults<>(List.of(resultado), new Document()));
+
+        List<VendedorValoradoDto> ranking = estadisticasService.obtenerVendedoresMejorValoradosGlobales();
+
+        assertEquals(1, ranking.size());
+        assertEquals(ID_VENDEDOR_TEXTO, ranking.get(0).id());
+        assertEquals("Tienda", ranking.get(0).nombreComercial());
+        assertEquals(4.5, ranking.get(0).media());
+        assertEquals(4L, ranking.get(0).total());
+
+        ArgumentCaptor<Aggregation> agregacionCaptor = ArgumentCaptor.forClass(Aggregation.class);
+        verify(mongoTemplate).aggregate(agregacionCaptor.capture(), eq("valoraciones"), eq(Document.class));
+        List<Document> etapas = agregacionCaptor.getValue().toPipeline(Aggregation.DEFAULT_CONTEXT);
+        assertEquals("productos", etapas.get(0).get("$lookup", Document.class).get("from"));
+        assertEquals("vendedores", etapas.get(3).get("$lookup", Document.class).get("from"));
+        assertEquals("usuarios", etapas.get(5).get("$lookup", Document.class).get("from"));
+        assertEquals(new Document("usuario.rol", "VENDEDOR")
+                        .append("usuario.estado", "ACTIVO"),
+                etapas.get(7).get("$match"));
+        Document grupo = etapas.get(8).get("$group", Document.class);
+        assertEquals("$producto.vendedorId", grupo.get("_id"));
+        assertEquals(new Document("$avg", "$puntuacion"), grupo.get("media"));
+        assertEquals(new Document("$sum", 1), grupo.get("total"));
+        assertEquals(new Document("media", -1), etapas.get(9).get("$sort"));
+        assertEquals(10, etapas.get(10).get("$limit"));
+        assertEquals(new Document("$round", List.of("$media", 1)),
+                etapas.get(11).get("$project", Document.class).get("media"));
+    }
+
+    @Test
+    void rankingGlobalVendedoresSinValoracionesDevuelveListaVacia() {
+        when(mongoTemplate.aggregate(any(Aggregation.class), eq("valoraciones"), eq(Document.class)))
+                .thenReturn(new AggregationResults<>(List.of(), new Document()));
+
+        assertEquals(List.of(), estadisticasService.obtenerVendedoresMejorValoradosGlobales());
     }
 
     private void prepararDatos(List<Producto> productos, List<LineaPedido> lineas) {

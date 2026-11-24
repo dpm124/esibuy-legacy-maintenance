@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import esibuy.tienda.dto.EstadisticaProductoDto;
 import esibuy.tienda.dto.ProductoValoradoDto;
+import esibuy.tienda.dto.VendedorValoradoDto;
 import esibuy.tienda.mapper.ConversorObjectId;
 import esibuy.tienda.model.EstadoPedido;
 import esibuy.tienda.model.LineaPedido;
@@ -26,6 +27,9 @@ public class EstadisticasService {
 
     private static final String COLECCION_PEDIDOS = "pedidos";
     private static final String COLECCION_VALORACIONES = "valoraciones";
+    private static final String COLECCION_PRODUCTOS = "productos";
+    private static final String COLECCION_VENDEDORES = "vendedores";
+    private static final String COLECCION_USUARIOS = "usuarios";
     private static final String CAMPO_UNIDADES_VENDIDAS = "unidadesVendidas";
     private static final String CAMPO_IMPORTE_TOTAL_CENTIMOS = "importeTotalCentimos";
     private static final String CAMPO_NOMBRE = "nombre";
@@ -125,6 +129,51 @@ public class EstadisticasService {
     }
 
     /**
+     * Qué: Obtiene los diez vendedores con mayor nota media global.
+     * Para qué: Mostrar el ranking de calidad de comercios a administración (HU 45.3).
+     * Cómo: Relaciona valoraciones con productos y vendedores activos, agrupa las puntuaciones
+     *     originales por vendedor y limita el resultado a diez.
+     */
+    public List<VendedorValoradoDto> obtenerVendedoresMejorValoradosGlobales() {
+        Aggregation agregacion = Aggregation.newAggregation(
+                stage("$lookup", new Document("from", COLECCION_PRODUCTOS)
+                        .append("localField", "productoId")
+                        .append("foreignField", "_id")
+                        .append("as", "producto")),
+                stage("$unwind", "$producto"),
+                stage("$addFields", new Document("vendedorIdTexto",
+                        new Document("$toString", "$producto.vendedorId"))),
+                stage("$lookup", new Document("from", COLECCION_VENDEDORES)
+                        .append("localField", "vendedorIdTexto")
+                        .append("foreignField", "usuarioId")
+                        .append("as", "vendedor")),
+                stage("$unwind", "$vendedor"),
+                stage("$lookup", new Document("from", COLECCION_USUARIOS)
+                        .append("localField", "vendedorIdTexto")
+                        .append("foreignField", "_id")
+                        .append("as", "usuario")),
+                stage("$unwind", "$usuario"),
+                stage("$match", new Document("usuario.rol", "VENDEDOR")
+                        .append("usuario.estado", "ACTIVO")),
+                stage("$group", new Document("_id", "$producto.vendedorId")
+                        .append(CAMPO_MEDIA, new Document("$avg", "$puntuacion"))
+                        .append(CAMPO_TOTAL_VALORACIONES, new Document("$sum", 1))
+                        .append("nombreComercial", new Document("$first", "$vendedor.nombreComercial"))),
+                stage("$sort", new Document(CAMPO_MEDIA, -1)),
+                stage("$limit", LIMITE_PRODUCTOS),
+                stage("$project", new Document("_id", 0)
+                        .append("id", new Document("$toString", "$_id"))
+                        .append("nombreComercial", 1)
+                        .append(CAMPO_MEDIA, new Document("$round", List.of("$" + CAMPO_MEDIA, 1)))
+                        .append(CAMPO_TOTAL_VALORACIONES, 1)));
+
+        return mongoTemplate.aggregate(agregacion, COLECCION_VALORACIONES, Document.class)
+                .getMappedResults().stream()
+                .map(EstadisticasService::aVendedorValorado)
+                .toList();
+    }
+
+    /**
      * Qué: Obtiene los diez productos más vendidos del vendedor.
      * Para qué: Mostrar su catálogo ordenado por unidades vendidas (HDU 22.1).
      * Cómo: Agrega las ventas de pedidos pagados, tramitados y finalizados y desempata por nombre.
@@ -196,6 +245,16 @@ public class EstadisticasService {
                 resultado.getString("id"),
                 resultado.getString(CAMPO_NOMBRE),
                 resultado.getString(CAMPO_IMAGEN),
+                media.doubleValue(),
+                total.longValue());
+    }
+
+    private static VendedorValoradoDto aVendedorValorado(Document resultado) {
+        Number media = resultado.get(CAMPO_MEDIA, Number.class);
+        Number total = resultado.get(CAMPO_TOTAL_VALORACIONES, Number.class);
+        return new VendedorValoradoDto(
+                resultado.getString("id"),
+                resultado.getString("nombreComercial"),
                 media.doubleValue(),
                 total.longValue());
     }
