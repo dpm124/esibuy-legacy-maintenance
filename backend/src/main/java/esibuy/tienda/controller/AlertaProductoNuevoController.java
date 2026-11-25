@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,9 +13,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import esibuy.tienda.dto.AlertaProductoNuevoDto;
 import esibuy.tienda.service.AlertaProductoNuevoService;
+import esibuy.tienda.service.AlertaTiempoRealService;
 
 /**
  * Alertas de producto nuevo del cliente (HDU 292).
@@ -27,9 +30,13 @@ import esibuy.tienda.service.AlertaProductoNuevoService;
 public class AlertaProductoNuevoController {
 
     private final AlertaProductoNuevoService alertaService;
+    private final AlertaTiempoRealService alertaTiempoRealService;
 
-    public AlertaProductoNuevoController(AlertaProductoNuevoService alertaService) {
+    public AlertaProductoNuevoController(
+            AlertaProductoNuevoService alertaService,
+            AlertaTiempoRealService alertaTiempoRealService) {
         this.alertaService = alertaService;
+        this.alertaTiempoRealService = alertaTiempoRealService;
     }
 
     /**
@@ -40,6 +47,12 @@ public class AlertaProductoNuevoController {
     @GetMapping
     public List<AlertaProductoNuevoDto> listar(Principal cliente) {
         return alertaService.listarAlertas(cliente.getName());
+    }
+
+    /** Mantiene un canal SSE autenticado para avisar al cliente al insertarse una alerta nueva. */
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter escuchar(Principal cliente) {
+        return alertaTiempoRealService.conectar(cliente.getName());
     }
 
     /**

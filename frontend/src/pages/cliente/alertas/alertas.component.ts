@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -30,7 +30,7 @@ const MENSAJE_NO_ELIMINADAS_TODAS = 'No se han podido eliminar las alertas. Int√
  */
 @Component({
   selector: 'app-alertas',
-  imports: [DatePipe, RouterLink, DialogoConfirmacionComponent],
+  imports: [CurrencyPipe, DatePipe, RouterLink, DialogoConfirmacionComponent],
   templateUrl: './alertas.component.html',
   styleUrl: './alertas.component.scss',
 })

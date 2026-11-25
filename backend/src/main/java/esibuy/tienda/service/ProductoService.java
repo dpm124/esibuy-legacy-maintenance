@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.math.BigDecimal;
 
 import org.bson.types.ObjectId;
 import org.springframework.data.domain.Page;
@@ -50,6 +51,7 @@ import esibuy.tienda.dto.ResumenValoracionDto;
 import esibuy.tienda.mapper.ProductoMapper;
 import esibuy.tienda.model.Categoria;
 import esibuy.tienda.model.Producto;
+import esibuy.tienda.model.TipoAlerta;
 import esibuy.tienda.repository.CategoriaRepository;
 import esibuy.tienda.repository.ProductoRepository;
 import esibuy.tienda.repository.ValoracionResumenRepository;
@@ -347,12 +349,30 @@ public class ProductoService {
     public ProductoVendedorDetalleDto modificarProducto(ProductoModificarDto dto, String idVendedor,
             String idProducto) {
         Producto producto = buscarProductoPropio(idVendedor, idProducto);
+        int stockAnterior = producto.getStock();
+        BigDecimal precioAnterior = producto.getPrecio();
 
         validarDescuentos(dto.descuento(), dto.descuentoPremium());
         Producto actualizado = ProductoMapper.actualizarDocumento(dto, producto);
         actualizado.actualizarDisponibilidadSegunStock();
         actualizado = productoRepository.save(actualizado);
+        if (stockAnterior <= 0 && actualizado.getStock() > 0 && actualizado.isDisponible()) {
+            notificarFavoritos(actualizado, TipoAlerta.FAVORITO_DISPONIBLE, null);
+        }
+        if (precioAnterior != null && actualizado.getPrecio() != null
+                && actualizado.getPrecio().compareTo(precioAnterior) < 0) {
+            notificarFavoritos(actualizado, TipoAlerta.FAVORITO_PRECIO_BAJA, precioAnterior);
+        }
         return ProductoMapper.aDetalleVendedor(actualizado, obtenerNombresCategorias(actualizado));
+    }
+
+    /** Los errores de notificación no deben deshacer una modificación ya guardada. */
+    private void notificarFavoritos(Producto producto, TipoAlerta tipo, BigDecimal precioAnterior) {
+        try {
+            alertaProductoNuevoService.generarAlertasFavorito(producto, tipo, precioAnterior);
+        } catch (RuntimeException excepcion) {
+            LOGGER.warn("No se han podido generar alertas de favorito para el producto {}", producto.getId(), excepcion);
+        }
     }
 
     /**

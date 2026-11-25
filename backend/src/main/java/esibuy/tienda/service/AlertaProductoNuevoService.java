@@ -6,8 +6,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.math.BigDecimal;
 
 import org.bson.types.ObjectId;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import esibuy.exception.RecursoNoEncontradoException;
@@ -17,8 +19,11 @@ import esibuy.tienda.dto.AlertaProductoNuevoDto;
 import esibuy.tienda.model.AlertaProductoNuevo;
 import esibuy.tienda.model.Categoria;
 import esibuy.tienda.model.Producto;
+import esibuy.tienda.model.ListaProductos;
+import esibuy.tienda.model.TipoAlerta;
 import esibuy.tienda.repository.AlertaProductoNuevoRepository;
 import esibuy.tienda.repository.CategoriaRepository;
+import esibuy.tienda.repository.ListaProductosRepository;
 import esibuy.tienda.repository.ProductoRepository;
 
 /**
@@ -35,16 +40,52 @@ public class AlertaProductoNuevoService {
     private final ClienteRepository clienteRepository;
     private final CategoriaRepository categoriaRepository;
     private final ProductoRepository productoRepository;
+    private final ListaProductosRepository listaProductosRepository;
 
+    @Autowired
+    public AlertaProductoNuevoService(
+            AlertaProductoNuevoRepository alertaRepository,
+            ClienteRepository clienteRepository,
+            CategoriaRepository categoriaRepository,
+            ProductoRepository productoRepository,
+            ListaProductosRepository listaProductosRepository) {
+        this.alertaRepository = alertaRepository;
+        this.clienteRepository = clienteRepository;
+        this.categoriaRepository = categoriaRepository;
+        this.productoRepository = productoRepository;
+        this.listaProductosRepository = listaProductosRepository;
+    }
+
+    /** Constructor conservado para los consumidores de pruebas heredadas. */
     public AlertaProductoNuevoService(
             AlertaProductoNuevoRepository alertaRepository,
             ClienteRepository clienteRepository,
             CategoriaRepository categoriaRepository,
             ProductoRepository productoRepository) {
-        this.alertaRepository = alertaRepository;
-        this.clienteRepository = clienteRepository;
-        this.categoriaRepository = categoriaRepository;
-        this.productoRepository = productoRepository;
+        this(alertaRepository, clienteRepository, categoriaRepository, productoRepository, null);
+    }
+
+    /**
+     * Genera alertas para clientes que tienen el producto en Favoritos. Los cambios de precio solo
+     * notifican cuando el precio base baja; la disponibilidad solo cuando el producto vuelve de stock cero.
+     */
+    public void generarAlertasFavorito(Producto producto, TipoAlerta tipo, BigDecimal precioAnterior) {
+        if (listaProductosRepository == null || producto.getId() == null) {
+            return;
+        }
+        List<ListaProductos> listas = listaProductosRepository
+                .findByProductosIdContainingAndEsFavoritosTrue(producto.getId().toHexString());
+        List<AlertaProductoNuevo> alertas = listas.stream()
+                .filter(lista -> lista.getUsuarioId() != null)
+                .map(lista -> tipo == TipoAlerta.FAVORITO_PRECIO_BAJA
+                        ? new AlertaProductoNuevo(lista.getUsuarioId(), producto.getId().toHexString(),
+                                producto.getNombre(), tipo, precioAnterior, producto.getPrecio())
+                        : new AlertaProductoNuevo(lista.getUsuarioId(), producto.getId().toHexString(),
+                                producto.getNombre(), tipo, null, null))
+                .toList();
+        if (!alertas.isEmpty()) {
+            alertaRepository.saveAll(alertas);
+        }
     }
 
     /**
@@ -123,7 +164,8 @@ public class AlertaProductoNuevoService {
 
         Set<String> productosALaVenta = idsProductosALaVenta(alertas);
         return alertas.stream()
-                .filter(alerta -> productosALaVenta.contains(alerta.getProductoId()))
+                .filter(alerta -> alerta.getTipo() != TipoAlerta.PRODUCTO_NUEVO
+                        || productosALaVenta.contains(alerta.getProductoId()))
                 .map(this::aDto)
                 .toList();
     }
@@ -194,6 +236,6 @@ public class AlertaProductoNuevoService {
     private AlertaProductoNuevoDto aDto(AlertaProductoNuevo alerta) {
         return new AlertaProductoNuevoDto(
                 alerta.getId(), alerta.getProductoId(), alerta.getNombreProducto(), alerta.getCategoria(),
-                alerta.getFecha(), alerta.isLeida());
+                alerta.getFecha(), alerta.isLeida(), alerta.getTipo(), alerta.getPrecioAnterior(), alerta.getPrecioNuevo());
     }
 }

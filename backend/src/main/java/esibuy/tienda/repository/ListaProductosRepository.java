@@ -15,6 +15,9 @@ public interface ListaProductosRepository extends MongoRepository<ListaProductos
     
     // Buscar la lista protegida de Favoritos de un cliente específico
     Optional<ListaProductos> findByUsuarioIdAndEsFavoritosTrue(String usuarioId);
+
+    /** Favoritos que contienen el producto indicado. */
+    List<ListaProductos> findByProductosIdContainingAndEsFavoritosTrue(String productoId);
     
     // Comprobar si ya existe una lista con ese nombre para ese usuario 
     boolean existsByUsuarioIdAndNombreIgnoreCase(String usuarioId, String nombre);

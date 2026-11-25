@@ -84,6 +84,7 @@ export class BarraNavegacionComponent {
         this.urlActual.set(evento.urlAfterRedirects);
         this.refrescarAlertasAlNavegar();
       });
+
   }
 
   pedirConfirmacionCierre(): void {
@@ -117,8 +118,8 @@ export class BarraNavegacionComponent {
   }
 
   /**
-   * HDU 292: carga las alertas al iniciar sesión (o recargar la página) como cliente; con otro rol, o sin sesión,
-   * se vacían para que no se vean las de otra persona.
+   * HDU 292: carga las alertas y abre su canal en tiempo real para el cliente; con otro rol o sin sesión,
+   * cierra el canal y limpia el estado para no mostrar alertas de otra persona.
    */
   private sincronizarAlertas(rol: string | undefined): void {
     if (rol !== 'CLIENTE') {
@@ -127,11 +128,11 @@ export class BarraNavegacionComponent {
     }
 
     this.alertaService.actualizarContador();
+    this.alertaService.conectarEnTiempoReal();
   }
 
   /**
-   * HDU 292: mientras el cliente navega, vuelve a leer sus alertas para que la campana avise de los productos
-   * nuevos sin tener que recargar la página.
+   * HDU 292: sincroniza la bandeja al navegar; los avisos en vivo llegan por SSE.
    */
   private refrescarAlertasAlNavegar(): void {
     if (this.sesionService.usuario()?.rol === 'CLIENTE') {
