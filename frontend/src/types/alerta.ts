@@ -12,4 +12,8 @@ export interface AlertaProductoNuevo {
   /** Momento en que se generó, en formato ISO (por ejemplo "2026-11-18T10:00:00Z"). */
   fecha: string;
   leida: boolean;
+  /** Tipo de alerta; ausente en respuestas/fixtures antiguos equivale a PRODUCTO_NUEVO. */
+  tipo?: 'PRODUCTO_NUEVO' | 'FAVORITO_DISPONIBLE' | 'FAVORITO_PRECIO_BAJA';
+  precioAnterior?: number | null;
+  precioNuevo?: number | null;
 }

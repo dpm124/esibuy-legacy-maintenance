@@ -1,5 +1,6 @@
 package esibuy.tienda.model;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 import org.springframework.data.annotation.Id;
@@ -26,6 +27,13 @@ public class AlertaProductoNuevo {
     /** Nombre de la categoría favorita del cliente por la que se le avisa. */
     private String categoria;
 
+    /** Tipo de alerta; los documentos antiguos sin este campo se interpretan como PRODUCTO_NUEVO. */
+    private TipoAlerta tipo = TipoAlerta.PRODUCTO_NUEVO;
+
+    private BigDecimal precioAnterior;
+
+    private BigDecimal precioNuevo;
+
     private Instant fecha;
 
     private boolean leida;
@@ -39,10 +47,23 @@ public class AlertaProductoNuevo {
     }
 
     public AlertaProductoNuevo(String usuarioId, String productoId, String nombreProducto, String categoria) {
+        this(usuarioId, productoId, nombreProducto, TipoAlerta.PRODUCTO_NUEVO, categoria, null, null);
+    }
+
+    public AlertaProductoNuevo(String usuarioId, String productoId, String nombreProducto, TipoAlerta tipo,
+            BigDecimal precioAnterior, BigDecimal precioNuevo) {
+        this(usuarioId, productoId, nombreProducto, tipo, null, precioAnterior, precioNuevo);
+    }
+
+    private AlertaProductoNuevo(String usuarioId, String productoId, String nombreProducto, TipoAlerta tipo,
+            String categoria, BigDecimal precioAnterior, BigDecimal precioNuevo) {
         this.usuarioId = usuarioId;
         this.productoId = productoId;
         this.nombreProducto = nombreProducto;
         this.categoria = categoria;
+        this.tipo = tipo;
+        this.precioAnterior = precioAnterior;
+        this.precioNuevo = precioNuevo;
         this.fecha = Instant.now();
         this.leida = false;
         this.activo = true;
@@ -88,6 +109,18 @@ public class AlertaProductoNuevo {
 
     public String getCategoria() {
         return categoria;
+    }
+
+    public TipoAlerta getTipo() {
+        return tipo == null ? TipoAlerta.PRODUCTO_NUEVO : tipo;
+    }
+
+    public BigDecimal getPrecioAnterior() {
+        return precioAnterior;
+    }
+
+    public BigDecimal getPrecioNuevo() {
+        return precioNuevo;
     }
 
     public Instant getFecha() {

@@ -12,7 +12,7 @@
     <p class="eyebrow">Mi perfil</p>
     <h1>Mis alertas</h1>
     <p class="page-description">
-      Te avisamos aquí cuando se publica un producto nuevo en alguna de tus categorías favoritas.
+      Te avisamos aquí cuando hay novedades en tus categorías favoritas o en los productos que guardas en Favoritos.
     </p>
   </div>
   <!-- El contador y el botón de vaciar solo aparecen cuando ya hay alertas -->
@@ -68,25 +68,29 @@
         <span class="material-symbols-outlined icono-estado" aria-hidden="true">notifications_off</span>
         <h2 id="titulo-vacio">Todavía no tienes alertas</h2>
         <p class="page-description">
-          Cuando se publique un producto nuevo en una de tus categorías favoritas lo verás aquí. Puedes elegir esas
-          categorías en tu perfil.
+          Cuando se publique un producto en tus categorías favoritas, un producto de Favoritos vuelva a tener stock o
+          baje de precio, lo verás aquí.
         </p>
         <a class="secondary-button enlace-categorias" routerLink="/perfil">Elegir mis categorías favoritas</a>
       </section>
     } @else {
       <!-- Lista de alertas: una tarjeta por alerta. Las pendientes llevan la insignia "Nueva" (no solo color) -->
-      <ul class="lista-alertas" aria-label="Alertas de productos nuevos">
+      <ul class="lista-alertas" aria-label="Mis alertas de productos">
         @for (alerta of alertas(); track alerta.id) {
           <li class="tarjeta-alerta" [class.alerta-pendiente]="!alerta.leida">
             <span class="material-symbols-outlined icono-alerta" aria-hidden="true">{{
-              alerta.leida ? 'notifications' : 'notifications_active'
+                alerta.leida ? 'notifications' : 'notifications_active'
             }}</span>
             <div class="datos-alerta">
               <p class="titulo-alerta">
                 @if (!alerta.leida) {
                   <span class="insignia-nueva">Nueva</span>
                 }
-                Producto nuevo en {{ alerta.categoria }}
+                @switch (alerta.tipo ?? 'PRODUCTO_NUEVO') {
+                  @case ('FAVORITO_DISPONIBLE') { Vuelve a estar disponible }
+                  @case ('FAVORITO_PRECIO_BAJA') { Ha bajado de precio }
+                  @default { Producto nuevo en {{ alerta.categoria }} }
+                }
               </p>
               <!-- Abre el detalle del producto en el catálogo y, a la vez, marca la alerta como leída -->
               <a
@@ -95,6 +99,14 @@
                 (click)="abrirProducto(alerta)"
                 >{{ alerta.nombreProducto }}</a
               >
+              @if (alerta.tipo === 'FAVORITO_PRECIO_BAJA' && alerta.precioNuevo != null) {
+                <p class="detalle-precio">
+                  @if (alerta.precioAnterior != null) {
+                    <span class="precio-anterior">{{ alerta.precioAnterior | currency: 'EUR' : 'symbol' : '1.2-2' : 'es-ES' }}</span>
+                  }
+                  <strong>{{ alerta.precioNuevo | currency: 'EUR' : 'symbol' : '1.2-2' : 'es-ES' }}</strong>
+                </p>
+              }
               <time class="fecha-alerta" [attr.datetime]="alerta.fecha">{{
                 alerta.fecha | date: 'dd/MM/yyyy HH:mm'
               }}</time>

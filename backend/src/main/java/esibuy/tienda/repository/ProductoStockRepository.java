@@ -1,6 +1,7 @@
 package esibuy.tienda.repository;
 
 import org.bson.types.ObjectId;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.AggregationUpdate;
 import org.springframework.data.mongodb.core.aggregation.ArithmeticOperators;
@@ -9,8 +10,12 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import esibuy.tienda.model.Producto;
+import esibuy.tienda.model.TipoAlerta;
+import esibuy.tienda.service.AlertaProductoNuevoService;
 
 /*
 Descuenta y repone el stock con operaciones atómicas de MongoDB. Se hace así, y no leyendo el
@@ -21,14 +26,25 @@ Lo usan el pago (HU-41), que descuenta, y la cancelación (HU-44), que repone.
 @Repository
 public class ProductoStockRepository {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(ProductoStockRepository.class);
+
     private static final String CAMPO_ID = "_id";
     private static final String CAMPO_STOCK = "stock";
     private static final String CAMPO_DISPONIBLE = "disponible";
 
     private final MongoTemplate mongoTemplate;
+    private final AlertaProductoNuevoService alertaService;
 
+    @Autowired
+    public ProductoStockRepository(MongoTemplate mongoTemplate, AlertaProductoNuevoService alertaService) {
+        this.mongoTemplate = mongoTemplate;
+        this.alertaService = alertaService;
+    }
+
+    /** Constructor conservado para pruebas directas del repositorio. */
     public ProductoStockRepository(MongoTemplate mongoTemplate) {
         this.mongoTemplate = mongoTemplate;
+        this.alertaService = null;
     }
 
     /**
@@ -71,8 +87,27 @@ public class ProductoStockRepository {
      * Cómo: Un updateFirst que incrementa el stock con $inc.
      */
     public void reponer(ObjectId productoId, int cantidad) {
+        Query sinStock = Query.query(Criteria.where(CAMPO_ID).is(productoId).and(CAMPO_STOCK).lte(0));
+        Producto reactivado = mongoTemplate.findAndModify(sinStock,
+                new Update().inc(CAMPO_STOCK, cantidad).set(CAMPO_DISPONIBLE, true),
+                org.springframework.data.mongodb.core.FindAndModifyOptions.options().returnNew(true), Producto.class);
+        if (reactivado != null) {
+            notificarReposicion(reactivado);
+            return;
+        }
         Query consulta = Query.query(Criteria.where(CAMPO_ID).is(productoId));
-
         mongoTemplate.updateFirst(consulta, new Update().inc(CAMPO_STOCK, cantidad), Producto.class);
+    }
+
+    private void notificarReposicion(Producto producto) {
+        if (alertaService == null) {
+            return;
+        }
+        try {
+            alertaService.generarAlertasFavorito(producto, TipoAlerta.FAVORITO_DISPONIBLE, null);
+        } catch (RuntimeException excepcion) {
+            // La reposición del inventario ya se ha confirmado y no se debe revertir por un aviso fallido.
+            LOGGER.warn("No se han podido generar alertas de reposición para el producto {}", producto.getId(), excepcion);
+        }
     }
 }
