@@ -11,7 +11,11 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
@@ -56,15 +60,26 @@ public class AutenticacionPendienteService {
     private static final int BYTES_TOKEN = 32;
 
     private final AutenticacionPendienteRepository repositorio;
+    private final ControlIntentosAutenticacionService controlIntentos;
     private final SecureRandom generadorAleatorio = new SecureRandom();
 
     public AutenticacionPendienteService(
             MongoTemplate mongoTemplate,
             CodigoCorreoService codigoCorreoService,
             AutenticacionPendienteRepository repositorio) {
+        this(mongoTemplate, codigoCorreoService, repositorio, null);
+    }
+
+    @Autowired
+    public AutenticacionPendienteService(
+            MongoTemplate mongoTemplate,
+            CodigoCorreoService codigoCorreoService,
+            AutenticacionPendienteRepository repositorio,
+            @Autowired(required = false) ControlIntentosAutenticacionService controlIntentos) {
         this.mongoTemplate = mongoTemplate;
         this.codigoCorreoService = codigoCorreoService;
         this.repositorio = repositorio;
+        this.controlIntentos = controlIntentos;
     }
 
     /**
@@ -441,6 +456,34 @@ public class AutenticacionPendienteService {
                 return false;
         }
 
+        if (controlIntentos != null) {
+            if (!controlIntentos.permitirIntento(
+                    ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
+                    proceso.getUsuarioId())) {
+
+                long segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
+                        ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
+                        proceso.getUsuarioId());
+                if (segundosRestantes <= 0) {
+                    segundosRestantes = 30;
+                }
+                final long finalSegundos = segundosRestantes;
+
+                throw new ResponseStatusException(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "Demasiados intentos de verificación. Inténtalo de nuevo en " + finalSegundos + " segundos") {
+                    @Override
+                    public HttpHeaders getHeaders() {
+                        HttpHeaders headers = new HttpHeaders();
+                        headers.set(
+                                HttpHeaders.RETRY_AFTER,
+                                String.valueOf(finalSegundos));
+                        return headers;
+                    }
+                };
+            }
+        }
+
         Instant ahora = Instant.now();
 
         String verificador = null;
@@ -479,7 +522,12 @@ public class AutenticacionPendienteService {
                                 AutenticacionPendiente.class);
 
                 if (consumido != null) {
-                return true;
+                    if (controlIntentos != null) {
+                        controlIntentos.reiniciarIntentos(
+                                ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
+                                proceso.getUsuarioId());
+                    }
+                    return true;
                 }
         }
 
@@ -628,6 +676,34 @@ public class AutenticacionPendienteService {
 
         if (proceso == null) {
                 return false;
+        }
+
+        if (controlIntentos != null) {
+            if (!controlIntentos.permitirIntento(
+                    ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
+                    proceso.getUsuarioId())) {
+
+                long segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
+                        ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
+                        proceso.getUsuarioId());
+                if (segundosRestantes <= 0) {
+                    segundosRestantes = 30;
+                }
+                final long finalSegundos = segundosRestantes;
+
+                throw new ResponseStatusException(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "Demasiados intentos de verificación. Inténtalo de nuevo en " + finalSegundos + " segundos") {
+                    @Override
+                    public HttpHeaders getHeaders() {
+                        HttpHeaders headers = new HttpHeaders();
+                        headers.set(
+                                HttpHeaders.RETRY_AFTER,
+                                String.valueOf(finalSegundos));
+                        return headers;
+                    }
+                };
+            }
         }
 
         Instant ahora = Instant.now();

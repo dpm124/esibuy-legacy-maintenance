@@ -66,19 +66,33 @@ public class LoginService {
 
 
         if (!permitidoCuenta || !permitidoIp) {
-            long segundosRestantes = (long)300 -
-                    Math.floorMod(Instant.now().getEpochSecond(), 300);
+            long segundosRestantes = 0;
+            if (!permitidoCuenta) {
+                segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
+                        ControlIntentosAutenticacionService.Factor.CONTRASENA,
+                        correoNormalizado);
+            }
+            if (!permitidoIp) {
+                long segundosIp = controlIntentos.obtenerSegundosRestantesBloqueo(
+                        ControlIntentosAutenticacionService.Factor.CONTRASENA_IP,
+                        identificadorIp);
+                segundosRestantes = Math.max(segundosRestantes, segundosIp);
+            }
+            if (segundosRestantes <= 0) {
+                segundosRestantes = 30;
+            }
 
+            final long finalSegundos = segundosRestantes;
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS,
-                    "Demasiados intentos. Inténtalo más tarde") {
+                    "Demasiados intentos. Inténtalo de nuevo en " + finalSegundos + " segundos") {
 
                 @Override
                 public HttpHeaders getHeaders() {
                     HttpHeaders headers = new HttpHeaders();
                     headers.set(
                             HttpHeaders.RETRY_AFTER,
-                            String.valueOf(segundosRestantes));
+                            String.valueOf(finalSegundos));
                     return headers;
                 }
             };
