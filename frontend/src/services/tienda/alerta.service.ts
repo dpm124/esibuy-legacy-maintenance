@@ -6,7 +6,7 @@ import { URL_API } from '../comunes/api.config';
 import { NotificacionService } from '../comunes/notificacion.service';
 import { SesionService } from '../identidad/sesion.service';
 
-// Dirección del endpoint del backend (http://localhost:8081/api/alertas). Se exporta para usarla en las pruebas.
+// Dirección del endpoint del backend (https://localhost:8081/api/alertas). Se exporta para usarla en las pruebas.
 export const URL_ALERTAS = `${URL_API}/alertas`;
 export const URL_ALERTAS_STREAM = `${URL_ALERTAS}/stream`;
 

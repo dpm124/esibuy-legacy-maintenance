@@ -155,7 +155,7 @@ describe('MetodosPagoComponent (HU-10)', () => {
     const [visa, bizum] = tarjetas();
 
     expect(visa.querySelector('.logo-metodo img')?.getAttribute('src')).toBe(
-      'http://localhost:8081/imagenes/metodos-pago/visa.svg',
+      'https://localhost:8081/imagenes/metodos-pago/visa.svg',
     );
     expect(texto('.detalle-metodo', visa)).toBe('•••• 4242');
     expect(texto('.titular-metodo', visa)).toBe('Laura García López');

@@ -22,7 +22,7 @@ describe('ProductoService', () => {
   it('pide los productos del vendedor al backend (no al servidor de Angular)', () => {
     service.obtenerMisProductos().subscribe();
 
-    backend.expectOne('http://localhost:8081/api/productos/mis-productos');
+    backend.expectOne('https://localhost:8081/api/productos/mis-productos');
     backend.verify();
   });
 
@@ -30,7 +30,7 @@ describe('ProductoService', () => {
     let productos: ProductoResumen[] = [];
     service.obtenerMisProductos().subscribe((respuesta) => (productos = respuesta));
 
-    backend.expectOne('http://localhost:8081/api/productos/mis-productos').flush([
+    backend.expectOne('https://localhost:8081/api/productos/mis-productos').flush([
       { id: 'agotado', nombre: 'Agotado', precio: 10, stock: 0, disponible: true, imagen: null },
       { id: 'desactivado', nombre: 'Desactivado', precio: 10, stock: 5, disponible: false, imagen: null },
       { id: 'disponible', nombre: 'Disponible', precio: 10, stock: 5, disponible: true, imagen: null },
@@ -43,7 +43,7 @@ describe('ProductoService', () => {
     service.cambiarDisponibilidad('producto/1', false).subscribe();
 
     const peticion = backend.expectOne(
-      'http://localhost:8081/api/productos/mis-productos/producto%2F1/disponibilidad'
+      'https://localhost:8081/api/productos/mis-productos/producto%2F1/disponibilidad'
     );
     expect(peticion.request.method).toBe('PATCH');
     expect(peticion.request.body).toEqual({ disponible: false });
@@ -66,7 +66,7 @@ describe('ProductoService', () => {
     service.obtenerCatalogo().subscribe((r) => (respuesta = r));
 
     const peticion = backend.expectOne(
-      (req) => req.url === 'http://localhost:8081/api/productos/catalogo',
+      (req) => req.url === 'https://localhost:8081/api/productos/catalogo',
     );
     expect(peticion.request.params.get('page')).toBe('0');
     expect(peticion.request.params.get('size')).toBe(String(TAMANO_PAGINA_CATALOGO));
@@ -93,7 +93,7 @@ describe('ProductoService', () => {
       .subscribe();
 
     const peticion = backend.expectOne(
-      (req) => req.url === 'http://localhost:8081/api/productos/catalogo/buscar',
+      (req) => req.url === 'https://localhost:8081/api/productos/catalogo/buscar',
     );
     expect(peticion.request.params.get('page')).toBe('2');
     expect(peticion.request.params.get('size')).toBe('24');
@@ -120,7 +120,7 @@ describe('ProductoService', () => {
     service.buscarEnCatalogo({}, Number.NaN).subscribe();
 
     const peticion = backend.expectOne(
-      (req) => req.url === 'http://localhost:8081/api/productos/catalogo/buscar',
+      (req) => req.url === 'https://localhost:8081/api/productos/catalogo/buscar',
     );
     expect(peticion.request.params.get('page')).toBe('0');
     peticion.flush({

@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { DatosDireccion, Direccion } from '../../types/direccion';
 import { URL_API } from '../comunes/api.config';
 
-// Dirección del endpoint del backend (http://localhost:8081/api/direcciones). Se exporta para usarla en las pruebas.
+// Dirección del endpoint del backend (https://localhost:8081/api/direcciones). Se exporta para usarla en las pruebas.
 export const URL_DIRECCIONES = `${URL_API}/direcciones`;
 
 /**

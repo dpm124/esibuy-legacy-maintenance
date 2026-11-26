@@ -18,7 +18,7 @@ describe('ValoracionService (HU-19)', () => {
   it('consulta las valoraciones del producto en el backend', () => {
     servicio.consultarValoracion('producto-1').subscribe();
 
-    const peticion = backend.expectOne('http://localhost:8081/api/productos/catalogo/producto-1/valoracion');
+    const peticion = backend.expectOne('https://localhost:8081/api/productos/catalogo/producto-1/valoracion');
     expect(peticion.request.method).toBe('GET');
   });
 

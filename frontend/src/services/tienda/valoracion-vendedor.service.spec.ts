@@ -20,9 +20,9 @@ describe('ValoracionVendedorService (PBI 286)', () => {
   it('consulta las valoraciones de la tienda con GET en el endpoint del vendedor', () => {
     servicio.consultarValoraciones().subscribe();
 
-    const peticion = backend.expectOne('http://localhost:8081/api/vendedor/valoraciones');
+    const peticion = backend.expectOne('https://localhost:8081/api/vendedor/valoraciones');
     expect(peticion.request.method).toBe('GET');
-    expect(URL_VALORACIONES_VENDEDOR).toBe('http://localhost:8081/api/vendedor/valoraciones');
+    expect(URL_VALORACIONES_VENDEDOR).toBe('https://localhost:8081/api/vendedor/valoraciones');
   });
 
   it('devuelve la nota media y los rankings que responde el backend', () => {

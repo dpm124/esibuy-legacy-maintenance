@@ -40,7 +40,7 @@ describe('DetalleProducto para vendedor', () => {
     await harness.navigateByUrl('/vendedor/productos/producto-1', DetalleProducto);
 
     TestBed.inject(HttpTestingController)
-      .expectOne('http://localhost:8081/api/productos/mis-productos/producto-1')
+      .expectOne('https://localhost:8081/api/productos/mis-productos/producto-1')
       .flush({
         id: 'producto-1',
         nombre: 'Teclado mecánico',
@@ -78,7 +78,7 @@ describe('DetalleProducto para vendedor', () => {
     await harness.navigateByUrl('/catalogo/detalle-producto/producto-premium', DetalleProducto);
 
     TestBed.inject(HttpTestingController)
-      .expectOne('http://localhost:8081/api/productos/catalogo/producto-premium')
+      .expectOne('https://localhost:8081/api/productos/catalogo/producto-premium')
       .flush({
         id: 'producto-premium',
         nombre: 'Producto exclusivo',
@@ -110,7 +110,7 @@ describe('DetalleProducto para vendedor', () => {
     // HU-19: el detalle del cliente carga también las valoraciones del producto
     expect(pagina.querySelector('app-valoracion-producto')).not.toBeNull();
     TestBed.inject(HttpTestingController)
-      .expectOne('http://localhost:8081/api/productos/catalogo/producto-premium/valoracion')
+      .expectOne('https://localhost:8081/api/productos/catalogo/producto-premium/valoracion')
       .flush({
         media: null,
         numeroValoraciones: 0,

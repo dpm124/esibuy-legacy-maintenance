@@ -27,7 +27,7 @@ describe('EstadisticaVendedorService', () => {
     const peticion = backend.expectOne(URL_PRODUCTOS_MAS_VENDIDOS);
     expect(peticion.request.method).toBe('GET');
     expect(URL_PRODUCTOS_MAS_VENDIDOS).toBe(
-      'http://localhost:8081/api/vendedor/estadisticas/productos/mas-vendidos',
+      'https://localhost:8081/api/vendedor/estadisticas/productos/mas-vendidos',
     );
     peticion.flush([]);
   });
@@ -38,7 +38,7 @@ describe('EstadisticaVendedorService', () => {
     const peticion = backend.expectOne(URL_PRODUCTOS_MENOS_VENDIDOS);
     expect(peticion.request.method).toBe('GET');
     expect(URL_PRODUCTOS_MENOS_VENDIDOS).toBe(
-      'http://localhost:8081/api/vendedor/estadisticas/productos/menos-vendidos',
+      'https://localhost:8081/api/vendedor/estadisticas/productos/menos-vendidos',
     );
     peticion.flush([]);
   });

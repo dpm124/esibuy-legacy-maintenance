@@ -20,9 +20,9 @@ describe('Catálogo de productos Premium para clientes estándar', () => {
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     // HU-16: el catálogo carga categorías y usa el endpoint de búsqueda; también carga los favoritos.
-    http.expectOne('http://localhost:8081/api/categorias/publicas').flush([]);
+    http.expectOne('https://localhost:8081/api/categorias/publicas').flush([]);
     http
-      .expectOne((req) => req.url === 'http://localhost:8081/api/productos/catalogo/buscar')
+      .expectOne((req) => req.url === 'https://localhost:8081/api/productos/catalogo/buscar')
       .flush({
         content: [
           {
@@ -43,7 +43,7 @@ describe('Catálogo de productos Premium para clientes estándar', () => {
         first: true,
         last: true,
       });
-    http.expectOne('http://localhost:8081/api/listas/favoritos').flush({
+    http.expectOne('https://localhost:8081/api/listas/favoritos').flush({
       id: 'lista-favoritos',
       usuarioId: 'usuario-1',
       nombre: 'Favoritos',

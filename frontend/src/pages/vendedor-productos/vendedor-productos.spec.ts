@@ -27,7 +27,7 @@ describe('VendedorProductos', () => {
 
   it('muestra los productos del vendedor que devuelve el backend', () => {
     TestBed.inject(HttpTestingController)
-      .expectOne('http://localhost:8081/api/productos/mis-productos')
+      .expectOne('https://localhost:8081/api/productos/mis-productos')
       .flush([{ id: '1', nombre: 'Teclado mecánico', precio: 74.5, stock: 12, disponible: true, imagen: null }]);
     fixture.detectChanges();
 
@@ -42,7 +42,7 @@ describe('VendedorProductos', () => {
 
   it('muestra sin disponibilidad y bloquea la activación cuando el stock es cero', () => {
     TestBed.inject(HttpTestingController)
-      .expectOne('http://localhost:8081/api/productos/mis-productos')
+      .expectOne('https://localhost:8081/api/productos/mis-productos')
       .flush([{ id: '1', nombre: 'Teclado mecánico', precio: 74.5, stock: 0, disponible: true, imagen: null }]);
     fixture.detectChanges();
 
@@ -56,7 +56,7 @@ describe('VendedorProductos', () => {
   it('acorta los nombres largos en la tabla y conserva el nombre completo accesible', () => {
     const nombreLargo = 'Alfombrilla XL para escritorio'.repeat(3);
     TestBed.inject(HttpTestingController)
-      .expectOne('http://localhost:8081/api/productos/mis-productos')
+      .expectOne('https://localhost:8081/api/productos/mis-productos')
       .flush([{ id: '1', nombre: nombreLargo, precio: 74.5, stock: 12, disponible: true, imagen: null }]);
     fixture.detectChanges();
 
@@ -68,7 +68,7 @@ describe('VendedorProductos', () => {
 
   it('abre el formulario sobre el listado de productos', () => {
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne('http://localhost:8081/api/productos/mis-productos').flush([]);
+    http.expectOne('https://localhost:8081/api/productos/mis-productos').flush([]);
     fixture.detectChanges();
 
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.heading-actions .primary-button')?.click();
@@ -86,7 +86,7 @@ describe('VendedorProductos', () => {
 
   it('ordena los productos por precio en ambos sentidos', () => {
     TestBed.inject(HttpTestingController)
-      .expectOne('http://localhost:8081/api/productos/mis-productos')
+      .expectOne('https://localhost:8081/api/productos/mis-productos')
       .flush([
         { id: '1', nombre: 'Teclado mecánico', precio: 74.5, stock: 12, disponible: true, imagen: null },
         { id: '2', nombre: 'Auriculares', precio: 39.9, stock: 24, disponible: true, imagen: null },
@@ -110,7 +110,7 @@ describe('VendedorProductos', () => {
 
   it('pide confirmación y refleja el nuevo estado al desactivar un producto', () => {
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne('http://localhost:8081/api/productos/mis-productos')
+    http.expectOne('https://localhost:8081/api/productos/mis-productos')
       .flush([{ id: '1', nombre: 'Teclado mecánico', precio: 74.5, stock: 12, disponible: true, imagen: null }]);
     fixture.detectChanges();
 
@@ -123,7 +123,7 @@ describe('VendedorProductos', () => {
 
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.boton-confirmar')?.click();
     const peticion = http.expectOne(
-      'http://localhost:8081/api/productos/mis-productos/1/disponibilidad'
+      'https://localhost:8081/api/productos/mis-productos/1/disponibilidad'
     );
     expect(peticion.request.method).toBe('PATCH');
     expect(peticion.request.body).toEqual({ disponible: false });
@@ -139,7 +139,7 @@ describe('VendedorProductos', () => {
 
   it('muestra el error del backend y mantiene el estado si falla el cambio', () => {
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne('http://localhost:8081/api/productos/mis-productos')
+    http.expectOne('https://localhost:8081/api/productos/mis-productos')
       .flush([{ id: '1', nombre: 'Teclado mecánico', precio: 74.5, stock: 12, disponible: true, imagen: null }]);
     fixture.detectChanges();
 
@@ -148,7 +148,7 @@ describe('VendedorProductos', () => {
       ?.click();
     fixture.detectChanges();
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.boton-confirmar')?.click();
-    http.expectOne('http://localhost:8081/api/productos/mis-productos/1/disponibilidad')
+    http.expectOne('https://localhost:8081/api/productos/mis-productos/1/disponibilidad')
       .flush({ mensaje: 'No se pudo guardar el cambio.' }, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
 
@@ -160,7 +160,7 @@ describe('VendedorProductos', () => {
   });
 
   it('ofrece en el menú lateral el acceso a las valoraciones (PBI 286)', () => {
-    TestBed.inject(HttpTestingController).expectOne('http://localhost:8081/api/productos/mis-productos').flush([]);
+    TestBed.inject(HttpTestingController).expectOne('https://localhost:8081/api/productos/mis-productos').flush([]);
     fixture.detectChanges();
 
     const enlace = (fixture.nativeElement as HTMLElement).querySelector('a.sidebar-link[href="/vendedor/valoraciones"]');

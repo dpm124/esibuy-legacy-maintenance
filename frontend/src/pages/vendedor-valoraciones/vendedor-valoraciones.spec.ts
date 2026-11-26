@@ -103,7 +103,7 @@ describe('VendedorValoraciones (PBI 286)', () => {
     responder(VALORACIONES);
 
     const imagen = elemento().querySelector<HTMLImageElement>('.ranking-mejor .ranking-item img');
-    expect(imagen?.getAttribute('src')).toBe('http://localhost:8081/imagenes/productos/teclado.jpg');
+    expect(imagen?.getAttribute('src')).toBe('https://localhost:8081/imagenes/productos/teclado.jpg');
     expect(elemento().querySelectorAll('.producto-sin-imagen').length).toBe(2);
   });
 

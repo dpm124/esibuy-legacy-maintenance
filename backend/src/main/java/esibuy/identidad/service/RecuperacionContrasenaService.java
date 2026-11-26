@@ -75,7 +75,7 @@ public class RecuperacionContrasenaService {
             PoliticaContrasena politicaContrasena,
             SesionService sesionService,
             AutenticacionPendienteRepository autenticacionPendienteRepository,
-            @Value("${ESIBUY_FRONTEND_URL:http://localhost:4200}")
+            @Value("${ESIBUY_FRONTEND_URL:https://localhost:4200}")
             String urlFrontend) {
 
         this.usuarioRepository = usuarioRepository;

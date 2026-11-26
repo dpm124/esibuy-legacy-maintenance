@@ -1,0 +1,4 @@
+# HDU 399 / Tarea 400: certificados HTTPS locales (los genera cada persona con mkcert; nunca se suben al repositorio)
+/certs/
+*.p12
+*-key.pem
