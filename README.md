@@ -427,6 +427,8 @@ Las versiones concretas se documentarán una vez estabilizado el entorno de desa
 
 Las variables de configuración, credenciales y secretos **no deberán almacenarse directamente en el repositorio**.
 
+El backend necesita `ESIBUY_PASSWORD_PEPPER` para registrar contraseñas nuevas y restablecerlas. Configura fuera del repositorio un secreto aleatorio de al menos 32 bytes y mantenlo estable entre despliegues; no reutilices la clave de cifrado AES ni incluyas el valor real en `.env.example`.
+
 Cuando sea necesario se proporcionará un archivo de ejemplo, por ejemplo:
 
 ```text
