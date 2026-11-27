@@ -30,7 +30,7 @@ describe('EstadisticaAdminService', () => {
     const peticion = backend.expectOne(URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL);
     expect(peticion.request.method).toBe('GET');
     expect(URL_PRODUCTOS_MAS_VENDIDOS_GLOBAL).toBe(
-      'http://localhost:8081/api/admin/estadisticas/productos/mas-vendidos',
+      'https://localhost:8081/api/admin/estadisticas/productos/mas-vendidos',
     );
     peticion.flush([]);
   });
@@ -57,7 +57,7 @@ describe('EstadisticaAdminService', () => {
     const peticion = backend.expectOne(URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL);
     expect(peticion.request.method).toBe('GET');
     expect(URL_PRODUCTOS_MEJOR_VALORADOS_GLOBAL).toBe(
-      'http://localhost:8081/api/admin/estadisticas/productos/mejor-valorados',
+      'https://localhost:8081/api/admin/estadisticas/productos/mejor-valorados',
     );
     peticion.flush([]);
   });
@@ -84,7 +84,7 @@ describe('EstadisticaAdminService', () => {
     const peticion = backend.expectOne(URL_VENDEDORES_MEJOR_VALORADOS_GLOBAL);
     expect(peticion.request.method).toBe('GET');
     expect(URL_VENDEDORES_MEJOR_VALORADOS_GLOBAL).toBe(
-      'http://localhost:8081/api/admin/estadisticas/vendedores/mejor-valorados',
+      'https://localhost:8081/api/admin/estadisticas/vendedores/mejor-valorados',
     );
     peticion.flush([]);
   });

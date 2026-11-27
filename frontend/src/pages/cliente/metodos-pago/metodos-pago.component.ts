@@ -112,7 +112,7 @@ export class MetodosPagoComponent implements OnInit {
    * Dirección completa de la imagen del logo (el backend guarda solo la ruta).
    *
    * @param metodo método de la lista (con logo)
-   * @returns por ejemplo "http://localhost:8081/imagenes/metodos-pago/visa.svg"
+   * @returns por ejemplo "https://localhost:8081/imagenes/metodos-pago/visa.svg"
    */
   protected urlLogo(metodo: MetodoPago): string {
     return urlDelLogo(metodo.logo ?? '');

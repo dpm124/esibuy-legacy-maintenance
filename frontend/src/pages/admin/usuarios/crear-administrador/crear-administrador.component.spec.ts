@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Usuario } from '../../../../types/usuario';
 import { CrearAdministradorComponent } from './crear-administrador.component';
 
-const URL_ADMINISTRADORES = 'http://localhost:8081/api/usuarios/administradores';
+const URL_ADMINISTRADORES = 'https://localhost:8081/api/usuarios/administradores';
 
 describe('CrearAdministradorComponent', () => {
   let fixture: ComponentFixture<CrearAdministradorComponent>;

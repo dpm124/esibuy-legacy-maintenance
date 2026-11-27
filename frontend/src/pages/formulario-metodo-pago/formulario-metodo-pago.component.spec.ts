@@ -159,7 +159,7 @@ describe('FormularioMetodoPagoComponent (HU-11)', () => {
 
     expect(etiquetas()).toEqual(['Titular de la tarjeta', 'Número de la tarjeta', 'Caducidad', 'CVC']);
     expect(elemento.querySelector('.logo-elegido img')?.getAttribute('src')).toBe(
-      'http://localhost:8081/imagenes/metodos-pago/visa.svg',
+      'https://localhost:8081/imagenes/metodos-pago/visa.svg',
     );
     // No se da ninguna pista de qué se guarda de la tarjeta: solo la ayuda del CVC y una nota general
     const ayudas = Array.from(elemento.querySelectorAll('.ayuda-campo')).map((e) => e.textContent?.trim());

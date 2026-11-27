@@ -4,13 +4,13 @@ import { Observable } from 'rxjs';
 import { CategoriaMetodoPago, DatosMetodoPago, MetodoPago, TipoMetodoPago } from '../../types/metodo-pago';
 import { URL_API } from '../comunes/api.config';
 
-// Dirección del endpoint del backend (http://localhost:8081/api/metodos-pago). Se exporta para usarla en las pruebas.
+// Dirección del endpoint del backend (https://localhost:8081/api/metodos-pago). Se exporta para usarla en las pruebas.
 export const URL_METODOS_PAGO = `${URL_API}/metodos-pago`;
 
-/** HU-11: métodos de pago que ofrece la plataforma (http://localhost:8081/api/metodos-pago/tipos). */
+/** HU-11: métodos de pago que ofrece la plataforma (https://localhost:8081/api/metodos-pago/tipos). */
 export const URL_TIPOS_METODO_PAGO = `${URL_METODOS_PAGO}/tipos`;
 
-/** Dirección del servidor sin "/api" (http://localhost:8081): las imágenes cuelgan de /imagenes, no de /api. */
+/** Dirección del servidor sin "/api" (https://localhost:8081): las imágenes cuelgan de /imagenes, no de /api. */
 export const URL_SERVIDOR = URL_API.replace(/\/api$/, '');
 
 /**
@@ -95,7 +95,7 @@ export class MetodoPagoService {
  * Convierte la ruta del logo que guarda la base de datos en una dirección completa para la etiqueta img.
  *
  * @param logo ruta en el backend ("/imagenes/metodos-pago/visa.svg") o dirección completa
- * @returns la dirección de la imagen ("http://localhost:8081/imagenes/metodos-pago/visa.svg")
+ * @returns la dirección de la imagen ("https://localhost:8081/imagenes/metodos-pago/visa.svg")
  */
 export function urlDelLogo(logo: string): string {
   return logo.startsWith('http') ? logo : `${URL_SERVIDOR}${logo}`;

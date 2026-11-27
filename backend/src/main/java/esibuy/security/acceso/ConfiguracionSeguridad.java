@@ -4,6 +4,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 import java.util.LinkedHashMap;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -46,14 +47,23 @@ public class ConfiguracionSeguridad {
     private static final String ROLE_CLIENTE = "CLIENTE";
 
     /**
+     * HDU 399 / Tarea 401: política CSP de la API. Sus respuestas son JSON o imágenes, nunca páginas con scripts,
+     * así que no se permite cargar nada desde ningún origen ni incrustar la API en otra página.
+     */
+    static final String POLITICA_CSP_API =
+            "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+    /**
      * Qué: Configura la cadena de seguridad HTTP.
      * Para qué: Proteger los endpoints según la sesión y el rol requerido.
      * Cómo: Define rutas públicas y reglas de autorización, usa sesiones sin estado e incorpora el filtro de sesión.
+     * HDU 399 / Tarea 401: añade HSTS (solo en respuestas por HTTPS) y la política CSP de la API a todas las respuestas.
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    SesionService sesionService,
-                                                   UsuarioRepository usuarioRepository){
+                                                   UsuarioRepository usuarioRepository,
+                                                   @Value("${esibuy.seguridad.hsts-max-age}") long hstsMaxAge){
         LinkedHashMap<RequestMatcher, AuthenticationEntryPoint> puntosEntrada = new LinkedHashMap<>();
         puntosEntrada.put(
                 PathPatternRequestMatcher.withDefaults().matcher("/api/admin/estadisticas/**"),
@@ -67,6 +77,11 @@ public class ConfiguracionSeguridad {
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
             .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .headers(cabeceras -> cabeceras
+                .httpStrictTransportSecurity(hsts -> hsts
+                    .includeSubDomains(true)
+                    .maxAgeInSeconds(hstsMaxAge))
+                .contentSecurityPolicy(csp -> csp.policyDirectives(POLITICA_CSP_API)))
             .authorizeHttpRequests(auth -> auth
                 // Inicio de sesión antiguo: prohibido.
                 .requestMatchers(HttpMethod.POST, "/api/usuarios/iniciar-sesion").denyAll()

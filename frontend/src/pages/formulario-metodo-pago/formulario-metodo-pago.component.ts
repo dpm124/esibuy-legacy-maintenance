@@ -403,7 +403,7 @@ export class FormularioMetodoPagoComponent implements OnInit {
 
   /**
    * @param tipo tipo de la plataforma
-   * @returns la dirección completa de su logo ("http://localhost:8081/imagenes/metodos-pago/visa.svg")
+   * @returns la dirección completa de su logo ("https://localhost:8081/imagenes/metodos-pago/visa.svg")
    */
   protected urlLogo(tipo: TipoMetodoPago): string {
     return urlDelLogo(tipo.logo);

@@ -101,7 +101,7 @@ async function seleccionarImagen(): Promise<File> {
   (elemento.querySelector('form') as HTMLFormElement)
     .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-  const peticion = peticiones.expectOne('http://localhost:8081/api/productos');
+  const peticion = peticiones.expectOne('https://localhost:8081/api/productos');
 
   expect(peticion.request.method).toBe('POST');
   expect(peticion.request.body).toBeInstanceOf(FormData);
@@ -182,14 +182,14 @@ async function seleccionarImagen(): Promise<File> {
 
   enviar();
 
-  peticiones.expectNone('http://localhost:8081/api/productos');
+  peticiones.expectNone('https://localhost:8081/api/productos');
 
   // 60 % + 40 % = 100 %: sí debe enviarse.
   rellenar('descuentoPremium', '40');
 
   enviar();
 
-  const peticion = peticiones.expectOne('http://localhost:8081/api/productos');
+  const peticion = peticiones.expectOne('https://localhost:8081/api/productos');
 
   expect(peticion.request.method).toBe('POST');
   expect(peticion.request.body).toBeInstanceOf(FormData);
@@ -250,7 +250,7 @@ async function seleccionarImagen(): Promise<File> {
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
 
-    peticiones.expectNone('http://localhost:8081/api/productos');
+    peticiones.expectNone('https://localhost:8081/api/productos');
     expect(elemento.textContent).toContain('Debes seleccionar una imagen del producto.');
   });
 
@@ -270,7 +270,7 @@ async function seleccionarImagen(): Promise<File> {
     (elemento.querySelector('form') as HTMLFormElement)
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-    peticiones.expectOne('http://localhost:8081/api/productos').flush(
+    peticiones.expectOne('https://localhost:8081/api/productos').flush(
       { codigo: 'IMAGEN_INVALIDA', mensaje: 'El archivo no es una imagen JPG o PNG válida' },
       { status: 400, statusText: 'Bad Request' }
     );
@@ -295,7 +295,7 @@ async function seleccionarImagen(): Promise<File> {
     (elemento.querySelector('form') as HTMLFormElement)
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-    peticiones.expectOne('http://localhost:8081/api/productos').flush(
+    peticiones.expectOne('https://localhost:8081/api/productos').flush(
       null,
       { status: 413, statusText: 'Payload Too Large' }
     );

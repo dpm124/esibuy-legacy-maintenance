@@ -29,7 +29,7 @@ describe('EditarProducto', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(`/vendedor/productos/${idProducto}/editar`, EditarProducto);
     TestBed.inject(HttpTestingController)
-      .expectOne(`http://localhost:8081/api/productos/mis-productos/${idProducto}`)
+      .expectOne(`https://localhost:8081/api/productos/mis-productos/${idProducto}`)
       .flush({
         id: idProducto,
         nombre: 'Teclado mecánico',
@@ -70,7 +70,7 @@ describe('EditarProducto', () => {
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
     const peticion = TestBed.inject(HttpTestingController)
-      .expectOne(`http://localhost:8081/api/productos/mis-productos/${idProducto}`);
+      .expectOne(`https://localhost:8081/api/productos/mis-productos/${idProducto}`);
     expect(peticion.request.method).toBe('PUT');
     expect(peticion.request.body).toEqual({
       nombre: 'Teclado actualizado',
@@ -98,7 +98,7 @@ describe('EditarProducto', () => {
       fechaCreacion: '2026-10-22T12:00:00Z',
     });
     TestBed.inject(HttpTestingController).expectNone(
-      `http://localhost:8081/api/productos/mis-productos/${idProducto}/imagen`
+      `https://localhost:8081/api/productos/mis-productos/${idProducto}/imagen`
     );
     harness.detectChanges();
 
@@ -130,14 +130,14 @@ describe('EditarProducto', () => {
     expect(elemento.textContent).toContain('El stock debe ser un entero no negativo.');
     expect(elemento.textContent).toContain('Selecciona al menos una categoría.');
     TestBed.inject(HttpTestingController)
-      .expectNone(`http://localhost:8081/api/productos/mis-productos/${idProducto}`);
+      .expectNone(`https://localhost:8081/api/productos/mis-productos/${idProducto}`);
   });
 
   it('informa cuando el producto no existe o no pertenece al vendedor', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(`/vendedor/productos/${idProducto}/editar`, EditarProducto);
     const http = TestBed.inject(HttpTestingController);
-    const peticionDetalle = http.expectOne(`http://localhost:8081/api/productos/mis-productos/${idProducto}`);
+    const peticionDetalle = http.expectOne(`https://localhost:8081/api/productos/mis-productos/${idProducto}`);
     http.expectOne(`${URL_CATEGORIAS}/publicas`)
       .flush([{ id: idCategoria, nombre: 'Informática' }]);
     peticionDetalle.flush({ mensaje: 'No encontrado' }, { status: 404, statusText: 'Not Found' });
@@ -180,7 +180,7 @@ describe('EditarProducto', () => {
       cancelable: true
     }));
 
-  const url = `http://localhost:8081/api/productos/mis-productos/${idProducto}`;
+  const url = `https://localhost:8081/api/productos/mis-productos/${idProducto}`;
 
   const respuesta = {
     id: idProducto,
@@ -224,7 +224,7 @@ describe('EditarProducto', () => {
     elemento.querySelector<HTMLImageElement>(
       '.imagen-producto-actual img'
     )?.src
-  ).toBe('http://localhost:8081/api/imagenes/productos/nueva.png');
+  ).toBe('https://localhost:8081/api/imagenes/productos/nueva.png');
 });
 it('informa si los datos se guardan pero falla la imagen', async () => {
   const harness = await abrirFormulario();
@@ -258,7 +258,7 @@ it('informa si los datos se guardan pero falla la imagen', async () => {
       cancelable: true
     }));
 
-  const url = `http://localhost:8081/api/productos/mis-productos/${idProducto}`;
+  const url = `https://localhost:8081/api/productos/mis-productos/${idProducto}`;
 
   http.expectOne(url).flush({
     id: idProducto,
@@ -319,7 +319,7 @@ it('informa si los datos se guardan pero falla la imagen', async () => {
     harness.detectChanges();
 
     TestBed.inject(HttpTestingController)
-      .expectNone(`http://localhost:8081/api/productos/mis-productos/${idProducto}`);
+      .expectNone(`https://localhost:8081/api/productos/mis-productos/${idProducto}`);
   });
 
   it('explica el límite de 2 MB cuando el servidor responde 413 al subir la imagen', async () => {
@@ -344,7 +344,7 @@ it('informa si los datos se guardan pero falla la imagen', async () => {
     elemento.querySelector<HTMLFormElement>('form')!
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-    const url = `http://localhost:8081/api/productos/mis-productos/${idProducto}`;
+    const url = `https://localhost:8081/api/productos/mis-productos/${idProducto}`;
 
     http.expectOne(url).flush({
       id: idProducto,

@@ -57,6 +57,14 @@
                   "maximumError": "15kB"
                 }
               ],
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              },
               "outputHashing": "all"
             },
             "development": {
@@ -70,7 +78,13 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "proxyConfig": "proxy.conf.json"
+            "proxyConfig": "proxy.conf.json",
+            "ssl": true,
+            "sslCert": "../certs/localhost.pem",
+            "sslKey": "../certs/localhost-key.pem",
+            "headers": {
+              "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://localhost:8081; connect-src 'self' https://localhost:8081 wss://localhost:4200; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+            }
           },
           "configurations": {
             "production": {
