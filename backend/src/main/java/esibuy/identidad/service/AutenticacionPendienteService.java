@@ -461,26 +461,26 @@ public class AutenticacionPendienteService {
                     ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
                     proceso.getUsuarioId())) {
 
-                long segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
-                        ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
-                        proceso.getUsuarioId());
-                if (segundosRestantes <= 0) {
-                    segundosRestantes = 30;
-                }
-                final long finalSegundos = segundosRestantes;
+            long segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
+                    ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
+                    proceso.getUsuarioId());
+            if (segundosRestantes <= 0) {
+                segundosRestantes = 30;
+            }
+            final long finalSegundos = segundosRestantes;
 
-                throw new ResponseStatusException(
-                        HttpStatus.TOO_MANY_REQUESTS,
-                        "Demasiados intentos de verificación. Inténtalo de nuevo en " + finalSegundos + " segundos") {
-                    @Override
-                    public HttpHeaders getHeaders() {
-                        HttpHeaders headers = new HttpHeaders();
-                        headers.set(
-                                HttpHeaders.RETRY_AFTER,
-                                String.valueOf(finalSegundos));
-                        return headers;
-                    }
-                };
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Demasiados intentos de verificación. Inténtalo de nuevo en " + finalSegundos + " segundos") {
+                @Override
+                public HttpHeaders getHeaders() {
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.set(
+                            HttpHeaders.RETRY_AFTER,
+                            String.valueOf(finalSegundos));
+                    return headers;
+                }
+            };
             }
         }
 
@@ -678,31 +678,30 @@ public class AutenticacionPendienteService {
                 return false;
         }
 
-        if (controlIntentos != null) {
-            if (!controlIntentos.permitirIntento(
+        if (controlIntentos != null && controlIntentos.estaBloqueado(
+                ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
+                proceso.getUsuarioId())) {
+
+            long segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
                     ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
-                    proceso.getUsuarioId())) {
+                    proceso.getUsuarioId());
+            if (segundosRestantes <= 0) {
+                segundosRestantes = 30;
+            }
+            final long finalSegundos = segundosRestantes;
 
-                long segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
-                        ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
-                        proceso.getUsuarioId());
-                if (segundosRestantes <= 0) {
-                    segundosRestantes = 30;
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Demasiados intentos de verificación. Inténtalo de nuevo en " + finalSegundos + " segundos") {
+                @Override
+                public HttpHeaders getHeaders() {
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.set(
+                            HttpHeaders.RETRY_AFTER,
+                            String.valueOf(finalSegundos));
+                    return headers;
                 }
-                final long finalSegundos = segundosRestantes;
-
-                throw new ResponseStatusException(
-                        HttpStatus.TOO_MANY_REQUESTS,
-                        "Demasiados intentos de verificación. Inténtalo de nuevo en " + finalSegundos + " segundos") {
-                    @Override
-                    public HttpHeaders getHeaders() {
-                        HttpHeaders headers = new HttpHeaders();
-                        headers.set(
-                                HttpHeaders.RETRY_AFTER,
-                                String.valueOf(finalSegundos));
-                        return headers;
-                    }
-                };
+            };
             }
         }
 

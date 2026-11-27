@@ -54,39 +54,49 @@ public class LoginService {
         String correoNormalizado = correo.trim().toLowerCase(Locale.ROOT);
 
 
+        // 1. Evaluamos primero la IP: si está bloqueada, no se consume ni penaliza la cuenta
+        boolean permitidoIp = controlIntentos.permitirIntento(
+                ControlIntentosAutenticacionService.Factor.CONTRASENA_IP,
+                direccionIp);
+
+        if (!permitidoIp) {
+            long segundosIp = controlIntentos.obtenerSegundosRestantesBloqueo(
+                    ControlIntentosAutenticacionService.Factor.CONTRASENA_IP,
+                    direccionIp);
+            if (segundosIp <= 0) {
+                segundosIp = 30;
+            }
+            final long finalSegundos = segundosIp;
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Demasiados intentos. Inténtalo de nuevo en " + finalSegundos + " segundos") {
+                @Override
+                public HttpHeaders getHeaders() {
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.set(
+                            HttpHeaders.RETRY_AFTER,
+                            String.valueOf(finalSegundos));
+                    return headers;
+                }
+            };
+        }
+
+        // 2. Evaluamos la cuenta únicamente si la IP no está bloqueada
         boolean permitidoCuenta = controlIntentos.permitirIntento(
                 ControlIntentosAutenticacionService.Factor.CONTRASENA,
                 correoNormalizado);
 
-        String identificadorIp = direccionIp;
-
-        boolean permitidoIp = controlIntentos.permitirIntento(
-            ControlIntentosAutenticacionService.Factor.CONTRASENA_IP,
-            identificadorIp);
-
-
-        if (!permitidoCuenta || !permitidoIp) {
-            long segundosRestantes = 0;
-            if (!permitidoCuenta) {
-                segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
-                        ControlIntentosAutenticacionService.Factor.CONTRASENA,
-                        correoNormalizado);
+        if (!permitidoCuenta) {
+            long segundosCuenta = controlIntentos.obtenerSegundosRestantesBloqueo(
+                    ControlIntentosAutenticacionService.Factor.CONTRASENA,
+                    correoNormalizado);
+            if (segundosCuenta <= 0) {
+                segundosCuenta = 30;
             }
-            if (!permitidoIp) {
-                long segundosIp = controlIntentos.obtenerSegundosRestantesBloqueo(
-                        ControlIntentosAutenticacionService.Factor.CONTRASENA_IP,
-                        identificadorIp);
-                segundosRestantes = Math.max(segundosRestantes, segundosIp);
-            }
-            if (segundosRestantes <= 0) {
-                segundosRestantes = 30;
-            }
-
-            final long finalSegundos = segundosRestantes;
+            final long finalSegundos = segundosCuenta;
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "Demasiados intentos. Inténtalo de nuevo en " + finalSegundos + " segundos") {
-
                 @Override
                 public HttpHeaders getHeaders() {
                     HttpHeaders headers = new HttpHeaders();

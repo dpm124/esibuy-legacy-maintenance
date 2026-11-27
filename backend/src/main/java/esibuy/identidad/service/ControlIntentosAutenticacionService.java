@@ -157,7 +157,20 @@ public class ControlIntentosAutenticacionService {
             return false;
         }
 
-        // 2. Si el bloqueo previo ha expirado: el usuario tiene derecho a 1 intento para ingresar credenciales
+        // 2. Si pasaron más de 10 minutos desde el último intento, se reinicia la ventana y se limpian penalizaciones previas
+        if (contador.getUltimoIntento() != null
+                && Duration.between(contador.getUltimoIntento(), ahora).getSeconds() > SEGUNDOS_VENTANA_CUENTA) {
+            contador.setPrimerIntento(ahora);
+            contador.setIntentos(1);
+            contador.setUltimoIntento(ahora);
+            contador.setNivelBloqueo(0);
+            contador.setBloqueadoHasta(null);
+            contador.setPostBloqueoPendiente(false);
+            mongoTemplate.save(contador);
+            return true;
+        }
+
+        // 3. Si el bloqueo previo ha expirado: el usuario tiene derecho a 1 intento para ingresar credenciales
         if (contador.getBloqueadoHasta() != null && !contador.estaBloqueado(ahora)) {
             // El bloqueo ya expiró. Levantamos el bloqueo temporal para permitir este intento.
             contador.setBloqueadoHasta(null);
@@ -167,7 +180,7 @@ public class ControlIntentosAutenticacionService {
             return true;
         }
 
-        // 3. Si se concedió el intento post-bloqueo y vuelve a llegar un intento sin haberse reiniciado,
+        // 4. Si se concedió el intento post-bloqueo y vuelve a llegar un intento sin haberse reiniciado,
         // significa que el intento previo falló: progresa el bloqueo al siguiente nivel
         if (contador.isPostBloqueoPendiente()) {
             int siguienteNivel = Math.min(contador.getNivelBloqueo() + 1, 4);
@@ -192,7 +205,7 @@ public class ControlIntentosAutenticacionService {
             return false;
         }
 
-        // 4. Si pasaron más de 10 minutos desde el primer intento (y no hay bloqueo activo), reiniciamos la ventana
+        // 5. Si pasaron más de 10 minutos desde el primer intento (sin bloqueo previo activo), reiniciamos la ventana
         if (contador.getPrimerIntento() != null
                 && Duration.between(contador.getPrimerIntento(), ahora).getSeconds() > SEGUNDOS_VENTANA_CUENTA) {
             contador.setPrimerIntento(ahora);
@@ -365,6 +378,21 @@ public class ControlIntentosAutenticacionService {
         mongoTemplate.save(contador);
 
         return nuevosIntentos <= limite;
+    }
+
+    /**
+     * Comprueba si una cuenta o IP está actualmente bloqueada sin registrar ni sumar intentos.
+     */
+    public boolean estaBloqueado(Factor factor, String identificador) {
+        if (factor == null || identificador == null || identificador.isBlank()) {
+            return false;
+        }
+
+        String clave = generarClave(factor, identificador);
+        ContadorIntentosAutenticacion contador =
+                mongoTemplate.findById(clave, ContadorIntentosAutenticacion.class);
+
+        return contador != null && contador.estaBloqueado(Instant.now());
     }
 
     /**

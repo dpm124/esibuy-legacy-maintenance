@@ -303,4 +303,68 @@ class BloqueoProgresivoIntentosTest {
         assertEquals(1, registro.getNivelBloqueo());
         assertEquals("BLOQUEO_CUENTA", registro.getTipoBloqueo());
     }
+
+    @Test
+    @DisplayName("Hallazgo 2: Reiniciar ventana y penalización tras inactividad superior a 10 minutos")
+    void debeReiniciarNivelYPenalizacionTrasInactividadSuperiorADiezMinutos() {
+        String correo = "inactividad@ejemplo.com";
+
+        for (int i = 0; i < 5; i++) {
+            assertTrue(controlIntentos.permitirIntento(Factor.CONTRASENA, correo));
+        }
+        assertFalse(controlIntentos.permitirIntento(Factor.CONTRASENA, correo));
+        assertEquals(1, controlIntentos.obtenerNivelBloqueo(Factor.CONTRASENA, correo));
+
+        // Simulamos que el usuario estuvo inactivo más de 10 minutos (ej. 15 minutos)
+        ContadorIntentosAutenticacion contador = baseDatosEnMemoria.values().iterator().next();
+        contador.setUltimoIntento(Instant.now().minusSeconds(900));
+
+        // Al intentar tras 15 minutos, debe iniciar una ventana limpia desde cero (Nivel 0)
+        assertTrue(controlIntentos.permitirIntento(Factor.CONTRASENA, correo));
+        assertEquals(0, controlIntentos.obtenerNivelBloqueo(Factor.CONTRASENA, correo));
+    }
+
+    @Test
+    @DisplayName("Hallazgo 1: iniciarTercerFactor no debe consumir un intento de la cuenta")
+    void iniciarTercerFactorNoDebeConsumirIntentosSiNoEstaBloqueado() {
+        String tokenProceso = "token-tercer-factor";
+        String usuarioId = "usr-tercer-factor";
+
+        AutenticacionPendiente proceso = mock(AutenticacionPendiente.class);
+        when(proceso.getEstado()).thenReturn(EstadoAutenticacion.SEGUNDO_FACTOR_VERIFICADO);
+        when(proceso.getUsuarioId()).thenReturn(usuarioId);
+        when(proceso.estaVigente(any())).thenReturn(true);
+        when(pendienteRepository.findByHashTokenProceso(anyString())).thenReturn(Optional.of(proceso));
+
+        ControlIntentosAutenticacionService mockControl = mock(ControlIntentosAutenticacionService.class);
+        when(mockControl.estaBloqueado(Factor.CODIGO_CORREO, usuarioId)).thenReturn(false);
+
+        AutenticacionPendienteService servicio = new AutenticacionPendienteService(
+                mongoTemplate, codigoCorreoService, pendienteRepository, mockControl);
+
+        servicio.iniciarTercerFactor(tokenProceso);
+
+        // Verifica que permitirIntento NO se llamó en iniciarTercerFactor
+        verify(mockControl, never()).permitirIntento(eq(Factor.CODIGO_CORREO), anyString());
+    }
+
+    @Test
+    @DisplayName("Observación 1: Comprobar IP primero y no consumir intento de cuenta si la IP está bloqueada")
+    void debeComprobarIpPrimeroYNoSumarIntentoACuentaSiIpBloqueada() {
+        String correo = "inocente@ejemplo.com";
+        String ipBloqueada = "192.168.1.50";
+
+        ControlIntentosAutenticacionService mockControl = mock(ControlIntentosAutenticacionService.class);
+        when(mockControl.permitirIntento(Factor.CONTRASENA_IP, ipBloqueada)).thenReturn(false);
+        when(mockControl.obtenerSegundosRestantesBloqueo(Factor.CONTRASENA_IP, ipBloqueada)).thenReturn(300L);
+
+        LoginService loginService = new LoginService(usuarioRepository, codificadorContrasena, mockControl);
+
+        assertThrows(ResponseStatusException.class,
+                () -> loginService.validarCredenciales(correo, "Password123!", ipBloqueada));
+
+        // Debe comprobar la IP pero NUNCA comprobar ni consumir intentos de la cuenta inocente
+        verify(mockControl).permitirIntento(Factor.CONTRASENA_IP, ipBloqueada);
+        verify(mockControl, never()).permitirIntento(eq(Factor.CONTRASENA), anyString());
+    }
 }
