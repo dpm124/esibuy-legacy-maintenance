@@ -716,3 +716,36 @@
     }
   }
 }
+
+.campo-confirmacion-seguridad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+
+  .etiqueta-contrasena {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text-main);
+  }
+
+  .input-confirmar-contrasena {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    font-size: 1rem;
+
+    &:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+  }
+
+  .error-dialogo-factor {
+    margin: var(--space-1) 0 0;
+    color: var(--color-danger);
+    font-size: 0.875rem;
+  }
+}

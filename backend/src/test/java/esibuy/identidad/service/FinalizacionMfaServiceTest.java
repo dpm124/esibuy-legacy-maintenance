@@ -119,6 +119,36 @@ class FinalizacionMfaServiceTest {
     }
 
     @Test
+    void debeRechazarVendedorSinTercerFactor() {
+        prepararProceso(
+                EstadoAutenticacion.SEGUNDO_FACTOR_VERIFICADO,
+                crearUsuario(RolUsuario.VENDEDOR, false));
+
+        assertThrows(IllegalStateException.class,
+                () -> servicio.finalizar(TOKEN));
+
+        verifyNoInteractions(mongoTemplate, sesiones);
+    }
+
+    @Test
+    void debeCrearSesionDeVendedorConTercerFactor() {
+        prepararProceso(
+                EstadoAutenticacion.TERCER_FACTOR_VERIFICADO,
+                crearUsuario(RolUsuario.VENDEDOR, false));
+
+        prepararConsumoCorrecto();
+        prepararSesionCorrecta();
+
+        LoginRespuestaDTO respuesta = servicio.finalizar(TOKEN);
+
+        assertEquals("VENDEDOR", respuesta.rol());
+        assertEquals("token-sesion", respuesta.tokenAcceso());
+
+        verificarConsumo();
+        verify(sesiones).iniciarSesion(USUARIO_ID);
+    }
+
+    @Test
     void debeRechazarClienteQueRequiereTercerFactor() {
         prepararProceso(
                 EstadoAutenticacion.SEGUNDO_FACTOR_VERIFICADO,

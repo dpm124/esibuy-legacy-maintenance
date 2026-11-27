@@ -89,16 +89,16 @@ export class PerfilService {
    * Para qué: Permitir al cliente activar o desactivar el segundo factor.
    * Cómo: PATCH a /api/perfil/seguridad/2fa con { activo }.
    */
-  conmutarSegundoFactor(activo: boolean): Observable<ConfiguracionSeguridad> {
-    return this.http.patch<ConfiguracionSeguridad>(`${URL_PERFIL}/seguridad/2fa`, { activo });
+  conmutarSegundoFactor(activo: boolean, contrasenaActual?: string): Observable<ConfiguracionSeguridad> {
+    return this.http.patch<ConfiguracionSeguridad>(`${URL_PERFIL}/seguridad/2fa`, { activo, contrasenaActual });
   }
 
   /**
-   * Qué: Conmuta de forma voluntaria el estado del 3FA (HDU 367 / Tarea 373).
+   * Qué: Conmuta de forma voluntaria el estado del 3FA (HDU 367 / Tarea 373 / HM-02).
    * Para qué: Permitir al cliente activar o desactivar el tercer factor.
-   * Cómo: PATCH a /api/perfil/seguridad/3fa con { activo }.
+   * Cómo: PATCH a /api/perfil/seguridad/3fa con { activo, contrasenaActual }.
    */
-  conmutarTercerFactor(activo: boolean): Observable<ConfiguracionSeguridad> {
-    return this.http.patch<ConfiguracionSeguridad>(`${URL_PERFIL}/seguridad/3fa`, { activo });
+  conmutarTercerFactor(activo: boolean, contrasenaActual?: string): Observable<ConfiguracionSeguridad> {
+    return this.http.patch<ConfiguracionSeguridad>(`${URL_PERFIL}/seguridad/3fa`, { activo, contrasenaActual });
   }
 }

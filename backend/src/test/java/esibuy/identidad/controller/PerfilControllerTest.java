@@ -272,7 +272,7 @@ class PerfilControllerTest {
 
     @Test
     void conmutarSegundoFactorPatch_devuelveNuevoEstado() throws Exception {
-        when(perfilService.conmutarSegundoFactor("cliente-1", true))
+        when(perfilService.conmutarSegundoFactor(eq("cliente-1"), any(ActualizarFactorDto.class)))
                 .thenReturn(new ConfiguracionSeguridadDto(true, false, true));
 
         mockMvc.perform(patch("/api/perfil/seguridad/2fa")
@@ -286,8 +286,17 @@ class PerfilControllerTest {
     }
 
     @Test
+    void conmutarSegundoFactorPatch_conPeticionVacia_devuelve400() throws Exception {
+        mockMvc.perform(patch("/api/perfil/seguridad/2fa")
+                .principal(() -> "cliente-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void conmutarTercerFactorPatch_devuelveNuevoEstado() throws Exception {
-        when(perfilService.conmutarTercerFactor("cliente-1", true))
+        when(perfilService.conmutarTercerFactor(eq("cliente-1"), any(ActualizarFactorDto.class)))
                 .thenReturn(new ConfiguracionSeguridadDto(false, true, false));
 
         mockMvc.perform(patch("/api/perfil/seguridad/3fa")
@@ -298,5 +307,14 @@ class PerfilControllerTest {
                         """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tercerFactorHabilitado").value(true));
+    }
+
+    @Test
+    void conmutarTercerFactorPatch_conPeticionVacia_devuelve400() throws Exception {
+        mockMvc.perform(patch("/api/perfil/seguridad/3fa")
+                .principal(() -> "cliente-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+                .andExpect(status().isBadRequest());
     }
 }

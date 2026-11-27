@@ -24,17 +24,18 @@ public class Usuario {
      * Indica si el usuario solicita un segundo factor
      * de autenticación mediante TOTP.
      *
-     * Voluntario para clientes; administradores y otros roles
-     * pueden estar sujetos a políticas estrictas.
+     * Seguro por defecto: activado de serie para todos los clientes (OWASP Top 10 A06).
+     * Voluntario para clientes (pueden desactivarlo con contraseña en Mi Cuenta);
+     * administradores y vendedores están sujetos a políticas estrictas.
      */
-    private boolean segundoFactorTotpHabilitado;
+    private boolean segundoFactorTotpHabilitado = true;
 
     /**
      * Indica si el usuario solicita un tercer factor
      * de autenticación mediante código por correo.
      *
-     * No permite desactivar la obligación de los
-     * administradores.
+     * Desactivado de serie para clientes (HM-02: opcional por correo);
+     * obligatorio para administradores y vendedores.
      */
     private boolean tercerFactorCorreoHabilitado;
 
@@ -45,6 +46,7 @@ public class Usuario {
     private Instant fechaRegistro;
 
     public Usuario() {
+        this.segundoFactorTotpHabilitado = true;
     }
 
     public Usuario(String id, String nombre, String apellidos, String email,
@@ -56,6 +58,7 @@ public class Usuario {
         this.rol = rol;
         this.estado = estado;
         this.fechaRegistro = fechaRegistro;
+        this.segundoFactorTotpHabilitado = true;
     }
 
     public String getId() { return id; }

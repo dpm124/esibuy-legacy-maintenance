@@ -486,6 +486,36 @@
         </section>
       }
 
+      <!-- HDU 367 / HM-02: Diálogo para confirmar contraseña al desactivar un factor de seguridad -->
+      @if (factorADesactivar()) {
+        <app-dialogo-confirmacion
+          [titulo]="'Desactivar ' + (factorADesactivar() === '2fa' ? 'segundo factor (2FA)' : 'tercer factor (3FA)')"
+          mensaje="Para desactivar este factor de seguridad debes confirmar tu identidad introduciendo tu contraseña actual."
+          [textoConfirmar]="guardandoSeguridad() ? 'Comprobando…' : 'Desactivar factor'"
+          [peligroso]="true"
+          [ocupado]="guardandoSeguridad() || !contrasenaConfirmacion().trim()"
+          (confirmar)="confirmarDesactivacionFactor()"
+          (cancelar)="cancelarDesactivacionFactor()"
+        >
+          <div class="campo-confirmacion-seguridad">
+            <label for="input-contrasena-factor" class="etiqueta-contrasena">Contraseña actual</label>
+            <input
+              id="input-contrasena-factor"
+              type="password"
+              class="input-confirmar-contrasena"
+              [value]="contrasenaConfirmacion()"
+              (input)="actualizarContrasenaConfirmacion($event)"
+              placeholder="Introduce tu contraseña"
+              [disabled]="guardandoSeguridad()"
+              autocomplete="current-password"
+            />
+            @if (errorDialogoSeguridad()) {
+              <p class="error-dialogo-factor" role="alert">{{ errorDialogoSeguridad() }}</p>
+            }
+          </div>
+        </app-dialogo-confirmacion>
+      }
+
       <!-- HU-36: baja de la cuenta. Oculta mientras se editan los datos, para no mezclar las dos acciones -->
       @if (!editando()) {
         @if (errorBaja()) {

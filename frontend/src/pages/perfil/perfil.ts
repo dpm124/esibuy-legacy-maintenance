@@ -84,6 +84,9 @@ export class Perfil implements OnInit {
   protected readonly guardandoSeguridad = signal(false);
   protected readonly mensajeExitoSeguridad = signal('');
   protected readonly errorSeguridad = signal('');
+  protected readonly factorADesactivar = signal<'2fa' | '3fa' | null>(null);
+  protected readonly contrasenaConfirmacion = signal('');
+  protected readonly errorDialogoSeguridad = signal('');
 
   protected readonly formulario = this.fb.nonNullable.group({
     nombre: [
@@ -476,29 +479,38 @@ export class Perfil implements OnInit {
   }
 
   /**
-   * Qué: Activa o desactiva voluntariamente el segundo factor de autenticación (HDU 367 / Tarea 373).
+   * Qué: Activa o desactiva voluntariamente el segundo factor de autenticación (HDU 367 / Tarea 373 / HM-02).
+   * Para desactivar exige confirmación por contraseña actual.
    */
   protected alternarSegundoFactor(evento: Event): void {
     const input = evento.target as HTMLInputElement;
     const check = input.checked;
+
+    if (!check) {
+      // Revertir visualmente el switch hasta que se confirme con la contraseña
+      input.checked = true;
+      this.factorADesactivar.set('2fa');
+      this.contrasenaConfirmacion.set('');
+      this.errorDialogoSeguridad.set('');
+      return;
+    }
+
     this.guardandoSeguridad.set(true);
     this.errorSeguridad.set('');
     this.mensajeExitoSeguridad.set('');
 
-    this.perfilService.conmutarSegundoFactor(check).subscribe({
+    this.perfilService.conmutarSegundoFactor(true).subscribe({
       next: (nuevaConfig) => {
         this.configuracionSeguridad.set(nuevaConfig);
         this.guardandoSeguridad.set(false);
-        const mensaje = check
-          ? 'Segundo factor (2FA) activado correctamente.'
-          : 'Segundo factor (2FA) desactivado. Se ha desactivado también el tercer factor.';
+        const mensaje = 'Segundo factor (2FA) activado correctamente.';
         this.mensajeExitoSeguridad.set(mensaje);
         this.notificacionService.mostrar(mensaje, 'exito');
       },
       error: (error: HttpErrorResponse) => {
         this.guardandoSeguridad.set(false);
-        input.checked = !check;
-        const msg = obtenerMensajeError(error, 'No se pudo actualizar el segundo factor.');
+        input.checked = false;
+        const msg = obtenerMensajeError(error, 'No se pudo activar el segundo factor.');
         this.errorSeguridad.set(msg);
         this.notificacionService.mostrar(msg, 'error');
       },
@@ -506,7 +518,8 @@ export class Perfil implements OnInit {
   }
 
   /**
-   * Qué: Activa o desactiva voluntariamente el tercer factor de autenticación (HDU 367 / Tarea 373).
+   * Qué: Activa o desactiva voluntariamente el tercer factor de autenticación (HDU 367 / Tarea 373 / HM-02).
+   * Para desactivar exige confirmación por contraseña actual.
    */
   protected alternarTercerFactor(evento: Event): void {
     const input = evento.target as HTMLInputElement;
@@ -521,25 +534,80 @@ export class Perfil implements OnInit {
       return;
     }
 
+    if (!check) {
+      // Revertir visualmente el switch hasta que se confirme con la contraseña
+      input.checked = true;
+      this.factorADesactivar.set('3fa');
+      this.contrasenaConfirmacion.set('');
+      this.errorDialogoSeguridad.set('');
+      return;
+    }
+
     this.guardandoSeguridad.set(true);
     this.errorSeguridad.set('');
     this.mensajeExitoSeguridad.set('');
 
-    this.perfilService.conmutarTercerFactor(check).subscribe({
+    this.perfilService.conmutarTercerFactor(true).subscribe({
       next: (nuevaConfig) => {
         this.configuracionSeguridad.set(nuevaConfig);
         this.guardandoSeguridad.set(false);
-        const mensaje = check
-          ? 'Tercer factor (3FA) por correo electrónico activado correctamente.'
+        const mensaje = 'Tercer factor (3FA) por correo electrónico activado correctamente.';
+        this.mensajeExitoSeguridad.set(mensaje);
+        this.notificacionService.mostrar(mensaje, 'exito');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.guardandoSeguridad.set(false);
+        input.checked = false;
+        const msg = obtenerMensajeError(error, 'No se pudo activar el tercer factor.');
+        this.errorSeguridad.set(msg);
+        this.notificacionService.mostrar(msg, 'error');
+      },
+    });
+  }
+
+  protected actualizarContrasenaConfirmacion(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    this.contrasenaConfirmacion.set(input.value);
+    this.errorDialogoSeguridad.set('');
+  }
+
+  protected cancelarDesactivacionFactor(): void {
+    this.factorADesactivar.set(null);
+    this.contrasenaConfirmacion.set('');
+    this.errorDialogoSeguridad.set('');
+  }
+
+  protected confirmarDesactivacionFactor(): void {
+    const factor = this.factorADesactivar();
+    const pass = this.contrasenaConfirmacion().trim();
+    if (!factor || !pass) {
+      this.errorDialogoSeguridad.set('Introduce tu contraseña actual.');
+      return;
+    }
+
+    this.guardandoSeguridad.set(true);
+    this.errorDialogoSeguridad.set('');
+
+    const peticion$ = factor === '2fa'
+      ? this.perfilService.conmutarSegundoFactor(false, pass)
+      : this.perfilService.conmutarTercerFactor(false, pass);
+
+    peticion$.subscribe({
+      next: (nuevaConfig) => {
+        this.configuracionSeguridad.set(nuevaConfig);
+        this.guardandoSeguridad.set(false);
+        this.factorADesactivar.set(null);
+        this.contrasenaConfirmacion.set('');
+        const mensaje = factor === '2fa'
+          ? 'Segundo factor (2FA) desactivado. Se ha desactivado también el tercer factor.'
           : 'Tercer factor (3FA) por correo electrónico desactivado.';
         this.mensajeExitoSeguridad.set(mensaje);
         this.notificacionService.mostrar(mensaje, 'exito');
       },
       error: (error: HttpErrorResponse) => {
         this.guardandoSeguridad.set(false);
-        input.checked = !check;
-        const msg = obtenerMensajeError(error, 'No se pudo actualizar el tercer factor.');
-        this.errorSeguridad.set(msg);
+        const msg = obtenerMensajeError(error, 'No se pudo desactivar el factor. Comprueba que tu contraseña actual sea correcta.');
+        this.errorDialogoSeguridad.set(msg);
         this.notificacionService.mostrar(msg, 'error');
       },
     });

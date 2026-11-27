@@ -156,9 +156,9 @@ public class PerfilController {
     @PatchMapping("/seguridad/2fa")
     @PreAuthorize("hasRole('CLIENTE')")
     public ConfiguracionSeguridadDto conmutarSegundoFactor(
-            @RequestBody ActualizarFactorDto peticion,
+            @Valid @RequestBody ActualizarFactorDto peticion,
             Principal cliente) {
-        return perfilService.conmutarSegundoFactor(cliente.getName(), peticion.activo());
+        return perfilService.conmutarSegundoFactor(cliente.getName(), peticion);
     }
 
     /**
@@ -169,8 +169,8 @@ public class PerfilController {
     @PatchMapping("/seguridad/3fa")
     @PreAuthorize("hasRole('CLIENTE')")
     public ConfiguracionSeguridadDto conmutarTercerFactor(
-            @RequestBody ActualizarFactorDto peticion,
+            @Valid @RequestBody ActualizarFactorDto peticion,
             Principal cliente) {
-        return perfilService.conmutarTercerFactor(cliente.getName(), peticion.activo());
+        return perfilService.conmutarTercerFactor(cliente.getName(), peticion);
     }
 }

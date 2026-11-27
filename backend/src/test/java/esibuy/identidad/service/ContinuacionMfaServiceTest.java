@@ -101,15 +101,19 @@ class ContinuacionMfaServiceTest {
     }
 
     @Test
-    void vendedorSinTercerFactorPuedeContinuar() {
+    void vendedorDebeCompletarTercerFactor() {
         prepararProcesoVerificado(
                 crearUsuario(RolUsuario.VENDEDOR, false));
 
+        when(procesos.iniciarTercerFactor(TOKEN))
+                .thenReturn(true);
+
         assertEquals(
-                ResultadoContinuacionMfa.LISTO_PARA_FINALIZAR,
+                ResultadoContinuacionMfa.TERCER_FACTOR_REQUERIDO,
                 servicio.continuar(TOKEN));
 
-        verifyNoInteractions(envios);
+        verify(envios).enviarCodigo(
+                TOKEN, FinalidadCodigoCorreo.TERCER_FACTOR);
     }
 
     @Test

@@ -443,4 +443,55 @@ describe('Perfil (HU-03 y HU-35)', () => {
       'Tercer factor (3FA) por correo electrónico activado correctamente.',
     );
   });
+
+  it('HDU 367 / HM-02: al desactivar 2FA abre diálogo pidiendo contraseña actual para confirmar', () => {
+    const componente = fixture.componentInstance;
+    (componente as any).configuracionSeguridad.set({
+      segundoFactorHabilitado: true,
+      tercerFactorHabilitado: false,
+      totpConfigurado: true,
+    });
+    fixture.detectChanges();
+
+    const switch2fa = elemento.querySelector('#switch-2fa') as HTMLInputElement;
+    expect(switch2fa.checked).toBe(true);
+
+    // Usuario desmarca el switch
+    switch2fa.click();
+    fixture.detectChanges();
+
+    // El switch permanece visualmente activo mientras no se confirme
+    expect(switch2fa.checked).toBe(true);
+    // Aparece el modal de confirmación con el campo de contraseña
+    const inputPass = elemento.querySelector('#input-contrasena-factor') as HTMLInputElement;
+    expect(inputPass).toBeTruthy();
+
+    // Escribir la contraseña
+    inputPass.value = 'MiClave123!';
+    inputPass.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    // Confirmar en el modal
+    const botonConfirmar = elemento.querySelector('.campo-confirmacion-seguridad')
+      ?.closest('app-dialogo-confirmacion')
+      ?.querySelector('.boton-confirmar') as HTMLButtonElement;
+    botonConfirmar.click();
+    fixture.detectChanges();
+
+    const peticion = http.expectOne(`${URL_PERFIL}/seguridad/2fa`);
+    expect(peticion.request.method).toBe('PATCH');
+    expect(peticion.request.body).toEqual({ activo: false, contrasenaActual: 'MiClave123!' });
+
+    peticion.flush({
+      segundoFactorHabilitado: false,
+      tercerFactorHabilitado: false,
+      totpConfigurado: true,
+    });
+    fixture.detectChanges();
+
+    expect(switch2fa.checked).toBe(false);
+    expect(elemento.querySelector('.perfil-seguridad .aviso-exito')?.textContent).toContain(
+      'Segundo factor (2FA) desactivado.',
+    );
+  });
 });

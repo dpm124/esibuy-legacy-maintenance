@@ -364,6 +364,15 @@ class SeguridadUsuariosYPerfilTest {
         }
 
         @Test
+        void peticionVaciaDevuelve400EnSeguridad() throws Exception {
+                mockMvc.perform(patch("/api/perfil/seguridad/2fa")
+                                .header(HttpHeaders.AUTHORIZATION, bearer(TOKEN_CLIENTE))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                        .andExpect(status().isBadRequest());
+        }
+
+        @Test
         void sinSesionDevuelve401EnSeguridad() throws Exception {
                 mockMvc.perform(get("/api/perfil/seguridad"))
                         .andExpect(status().isUnauthorized());
