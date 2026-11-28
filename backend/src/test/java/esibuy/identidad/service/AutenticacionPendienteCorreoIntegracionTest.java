@@ -101,6 +101,19 @@ class AutenticacionPendienteCorreoIntegracionTest {
     }
 
     @Test
+    void codigoNuevoInvalidaElAnterior() {
+        String codigoAnterior = codigo;
+        String codigoNuevo;
+        do {
+            codigoNuevo = servicio.prepararCodigoCorreo(
+                    tokenProceso, FINALIDAD).orElseThrow();
+        } while (codigoNuevo.equals(codigoAnterior));
+
+        assertFalse(verificar(codigoAnterior));
+        assertTrue(verificar(codigoNuevo));
+    }
+
+    @Test
     void debeBloquearTrasCincoIntentosFallidos() {
         String incorrecto = codigo.equals("000000")
                 ? "000001"

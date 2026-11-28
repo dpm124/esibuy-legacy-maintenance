@@ -327,9 +327,8 @@ public class AutenticacionPendienteService {
          * El código se genera criptográficamente, pero en MongoDB
          * únicamente se almacena su verificador HMAC-SHA256.
          *
-         * Solo se permite emitir un código por proceso.
-         * La emisión se registra atómicamente para evitar
-         * solicitudes concurrentes.
+         * Cada emisión sustituye atómicamente el verificador anterior,
+         * por lo que un código nuevo invalida al anterior.
          *
          * Este método es de uso interno. El código devuelto
          * nunca debe enviarse al frontend ni registrarse en logs.
@@ -385,8 +384,6 @@ public class AutenticacionPendienteService {
                         .gt(ahora)
                         .and(CAMPO_INTENTOS_FALLIDOS)
                         .lt(AutenticacionPendiente.MAX_INTENTOS_FALLIDOS)
-                        .and(CAMPO_VERIFICADOR_CODIGO_CORREO)
-                        .is(null)
                         .and(CAMPO_CODIGO_CORREO_CONSUMIDO)
                         .is(false)
         );

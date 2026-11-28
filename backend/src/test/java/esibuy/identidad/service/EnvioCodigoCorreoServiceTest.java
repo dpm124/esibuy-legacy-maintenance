@@ -14,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.MailSendException;
 
 import esibuy.identidad.model.AutenticacionPendiente;
+import esibuy.identidad.model.EstadoAutenticacion;
 import esibuy.identidad.model.EstadoUsuario;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.UsuarioRepository;
@@ -142,6 +143,21 @@ class EnvioCodigoCorreoServiceTest {
     }
 
     @Test
+    void debeContarTambienCadaReenvioPermitido() {
+        prepararProcesoYUsuario();
+
+        when(procesos.prepararCodigoCorreo(TOKEN, FINALIDAD))
+                .thenReturn(Optional.of(CODIGO), Optional.of("654321"));
+
+        servicio.enviarCodigo(TOKEN, FINALIDAD);
+        servicio.enviarCodigo(TOKEN, FINALIDAD);
+
+        verify(limiteEnvios, times(2)).reservarEnvio(USUARIO_ID);
+        verify(correos).enviarCodigoAutenticacion(EMAIL, CODIGO);
+        verify(correos).enviarCodigoAutenticacion(EMAIL, "654321");
+    }
+
+    @Test
     void debePropagarErrorSmtp() {
         prepararProcesoYUsuario();
 
@@ -162,10 +178,7 @@ class EnvioCodigoCorreoServiceTest {
     @Test
     void debeAnularCodigoCuandoSeAlcanzaElLimiteDeEnvios() {
         prepararProcesoYUsuario();
-        when(usuario.getId()).thenReturn(USUARIO_ID);
 
-        when(procesos.prepararCodigoCorreo(TOKEN, FINALIDAD))
-                .thenReturn(Optional.of(CODIGO));
         doThrow(new LimiteEnvioCodigoCorreoException(
                 java.time.Instant.parse("2026-11-28T16:00:00Z")))
                 .when(limiteEnvios).reservarEnvio(USUARIO_ID);
@@ -173,8 +186,7 @@ class EnvioCodigoCorreoServiceTest {
         assertThrows(LimiteEnvioCodigoCorreoException.class,
                 () -> servicio.enviarCodigo(TOKEN, FINALIDAD));
 
-        verify(procesos).anularCodigoCorreoNoEnviado(
-                TOKEN, FINALIDAD, CODIGO);
+        verify(procesos, never()).prepararCodigoCorreo(TOKEN, FINALIDAD);
         verifyNoInteractions(correos);
     }
 
@@ -198,5 +210,10 @@ class EnvioCodigoCorreoServiceTest {
         when(usuario.getEmail())
                 .thenReturn(EMAIL);
 
+        when(usuario.getId())
+                .thenReturn(USUARIO_ID);
+
+        when(proceso.getEstado())
+                .thenReturn(EstadoAutenticacion.TERCER_FACTOR_PENDIENTE);
     }
 }

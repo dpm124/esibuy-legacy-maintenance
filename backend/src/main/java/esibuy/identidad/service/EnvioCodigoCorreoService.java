@@ -4,6 +4,7 @@ package esibuy.identidad.service;
 import org.springframework.stereotype.Service;
 
 import esibuy.identidad.model.AutenticacionPendiente;
+import esibuy.identidad.model.EstadoAutenticacion;
 import esibuy.identidad.model.EstadoUsuario;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.UsuarioRepository;
@@ -39,8 +40,8 @@ public class EnvioCodigoCorreoService {
     /**
      * Qué: Genera y envía un OTP al correo registrado del usuario.
      * Para qué: Verificar por correo una finalidad autorizada del proceso MFA.
-     * Cómo: Comprueba el proceso y el usuario, reserva el límite y un código,
-     * y lo envía; si la operación falla, intenta anular el código antes de propagar
+     * Cómo: Comprueba el proceso y el usuario, reserva el límite, prepara el código
+     * y lo envía; si el envío falla, intenta anular el código antes de propagar
      * el error.
      *
      * @param tokenProceso token temporal del proceso MFA
@@ -76,14 +77,26 @@ public class EnvioCodigoCorreoService {
                     "El usuario no puede recibir códigos OTP");
         }
 
-        String codigo = procesos.prepararCodigoCorreo(
-                tokenProceso, finalidad)
+        EstadoAutenticacion estadoEsperado = switch (finalidad) {
+            case VINCULACION_TOTP ->
+                    EstadoAutenticacion
+                            .CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE;
+            case TERCER_FACTOR ->
+                    EstadoAutenticacion.TERCER_FACTOR_PENDIENTE;
+        };
+        if (proceso.getEstado() != estadoEsperado
+                || proceso.isCodigoCorreoConsumido()) {
+            throw new IllegalStateException(
+                    "No se puede emitir un código para este proceso");
+        }
+
+        limiteEnvios.reservarEnvio(usuario.getId());
+
+        String codigo = procesos.prepararCodigoCorreo(tokenProceso, finalidad)
                 .orElseThrow(() -> new IllegalStateException(
                         "No se puede emitir un código para este proceso"));
 
-        
         try {
-            limiteEnvios.reservarEnvio(usuario.getId());
             correos.enviarCodigoAutenticacion(usuario.getEmail(), codigo);
         } catch (RuntimeException errorEnvio) {
             try {
