@@ -702,7 +702,6 @@ public class AutenticacionPendienteService {
                     return headers;
                 }
             };
-            }
         }
 
         Instant ahora = Instant.now();
