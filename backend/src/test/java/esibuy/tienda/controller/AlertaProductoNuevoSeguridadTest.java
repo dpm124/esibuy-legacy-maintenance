@@ -30,6 +30,7 @@ import esibuy.identidad.repository.UsuarioRepository;
 import esibuy.identidad.service.SesionService;
 import esibuy.security.acceso.ConfiguracionSeguridad;
 import esibuy.tienda.service.AlertaProductoNuevoService;
+import esibuy.tienda.service.AlertaTiempoRealService;
 
 @WebMvcTest(AlertaProductoNuevoController.class)
 @Import({
@@ -47,6 +48,9 @@ class AlertaProductoNuevoSeguridadTest {
 
     @MockitoBean
     private AlertaProductoNuevoService alertaService;
+
+    @MockitoBean
+    private AlertaTiempoRealService alertaTiempoRealService;
 
     @MockitoBean
     private SesionService sesionService;
