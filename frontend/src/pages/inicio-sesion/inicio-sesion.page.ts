@@ -16,6 +16,7 @@ import {
 } from '../../services/identidad/sesion.service';
 
 import { ProcesoAutenticacionMfa } from '../../types/autenticacion-mfa';
+import { RolUsuario } from '../../types/usuario';
 
 @Component({
   selector: 'app-inicio-sesion',
@@ -109,12 +110,30 @@ export class InicioSesionPage {
       })
       .pipe(finalize(() => (this.cargando = false)))
       .subscribe({
-        next: (proceso) => {
-          this.procesoMfa = proceso;
+        next: (respuesta) => {
+          if (respuesta.tokenAcceso && respuesta.rol && respuesta.email) {
+            // HDU 367 / Tarea 373: Acceso directo cuando los factores están desactivados
+            this.contrasena = '';
+            this.mensajeError = '';
+            this.entrar({
+              tokenAcceso: respuesta.tokenAcceso,
+              rol: respuesta.rol as RolUsuario,
+              email: respuesta.email,
+              nombre: respuesta.nombre ?? '',
+              imagen: respuesta.imagen ?? null,
+            });
+            return;
+          }
 
-          // La contraseña ya no es necesaria.
-          this.contrasena = '';
-          this.mensajeError = '';
+          if (respuesta.tokenProceso && respuesta.estado) {
+            this.procesoMfa = {
+              tokenProceso: respuesta.tokenProceso,
+              estado: respuesta.estado,
+              fechaExpiracion: respuesta.fechaExpiracion ?? '',
+            };
+            this.contrasena = '';
+            this.mensajeError = '';
+          }
         },
         error: (error: unknown) =>
           this.gestionarErrorDeAcceso(error)

@@ -136,6 +136,29 @@ public class CorreoService {
     }
 
     /**
+     * HM-02: Notifica por correo cuando se activa o desactiva un factor de seguridad.
+     */
+    public void enviarNotificacionCambioSeguridad(
+            String destinatario,
+            String factor,
+            boolean activado) {
+
+        String estado = activado ? "activado" : "desactivado";
+        String contenido = """
+                Se ha %s el %s en tu cuenta de ESIBuy.
+
+                Si has realizado este cambio, no necesitas hacer nada más.
+
+                Si no reconoces esta operación, entra a tu cuenta y cambia tu contraseña de inmediato.""".formatted(estado, factor);
+
+        enviarMensaje(
+                destinatario,
+                "ESIBuy - Modificación de seguridad en tu cuenta",
+                contenido
+        );
+    }
+
+    /**
      * Centraliza la configuración y el envío SMTP.
      */
     private void enviarMensaje(

@@ -13,8 +13,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import esibuy.identidad.dto.ProcesoAutenticacionCreado;
+import esibuy.identidad.dto.SesionCreada;
 import esibuy.identidad.model.ConfiguracionTotp;
 import esibuy.identidad.model.EstadoAutenticacion;
+import esibuy.identidad.model.RolUsuario;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ConfiguracionTotpRepository;
 
@@ -36,6 +38,9 @@ class InicioAutenticacionMfaServiceTest {
     private AutenticacionPendienteService procesos;
 
     @Mock
+    private SesionService sesionService;
+
+    @Mock
     private Usuario usuario;
 
     @Mock
@@ -48,12 +53,13 @@ class InicioAutenticacionMfaServiceTest {
         servicio = new InicioAutenticacionMfaService(
                 loginService,
                 configuracionesTotp,
-                procesos);
+                procesos,
+                sesionService);
     }
 
     @Test
-    void debeSolicitarTotpSiEstaActivado() {
-        prepararUsuario();
+    void debeSolicitarTotpSiEstaActivadoParaAdmin() {
+        prepararUsuario(RolUsuario.ADMIN);
 
         when(configuracionesTotp.findByUsuarioId(USUARIO_ID))
                 .thenReturn(Optional.of(configuracionTotp));
@@ -75,8 +81,8 @@ class InicioAutenticacionMfaServiceTest {
     }
 
     @Test
-    void debeSolicitarConfirmacionCorreoSinTotp() {
-        prepararUsuario();
+    void debeSolicitarConfirmacionCorreoSinTotpParaAdmin() {
+        prepararUsuario(RolUsuario.ADMIN);
 
         when(configuracionesTotp.findByUsuarioId(USUARIO_ID))
                 .thenReturn(Optional.empty());
@@ -96,6 +102,52 @@ class InicioAutenticacionMfaServiceTest {
     }
 
     @Test
+    void debeExpedirTokenDirectoSiClienteTieneFactoresInactivos() {
+        prepararUsuario(RolUsuario.CLIENTE);
+        when(usuario.isSegundoFactorTotpHabilitado()).thenReturn(false);
+        when(usuario.getNombre()).thenReturn("Cliente Prueba");
+        when(usuario.getEmail()).thenReturn(CORREO);
+        when(usuario.getImagen()).thenReturn("/imagen.png");
+
+        when(sesionService.iniciarSesion(USUARIO_ID))
+                .thenReturn(new SesionCreada("token-jwt-directo", Instant.now().plusSeconds(3600)));
+
+        ProcesoAutenticacionCreado resultado =
+                servicio.iniciarAutenticacion(CORREO, CONTRASENA, IP_PRUEBA);
+
+        assertNotNull(resultado.tokenAcceso());
+        assertEquals("token-jwt-directo", resultado.tokenAcceso());
+        assertEquals(RolUsuario.CLIENTE.name(), resultado.rol());
+        assertEquals(CORREO, resultado.email());
+        assertNull(resultado.tokenProceso());
+
+        verifyNoInteractions(procesos, configuracionesTotp);
+        verify(sesionService).iniciarSesion(USUARIO_ID);
+    }
+
+    @Test
+    void debeSolicitarSegundoFactorSiClienteTiene2FaActivo() {
+        prepararUsuario(RolUsuario.CLIENTE);
+        when(usuario.isSegundoFactorTotpHabilitado()).thenReturn(true);
+
+        when(configuracionesTotp.findByUsuarioId(USUARIO_ID))
+                .thenReturn(Optional.of(configuracionTotp));
+        when(configuracionTotp.estaActiva()).thenReturn(true);
+
+        EstadoAutenticacion estado = EstadoAutenticacion.SEGUNDO_FACTOR_PENDIENTE;
+        when(procesos.iniciarProceso(USUARIO_ID, estado))
+                .thenReturn(crearRespuesta(estado));
+
+        ProcesoAutenticacionCreado resultado =
+                servicio.iniciarAutenticacion(CORREO, CONTRASENA, IP_PRUEBA);
+
+        assertEquals(estado, resultado.estado());
+        assertNotNull(resultado.tokenProceso());
+        assertNull(resultado.tokenAcceso());
+        verify(procesos).iniciarProceso(USUARIO_ID, estado);
+    }
+
+    @Test
     void debeRechazarCredencialesIncorrectas() {
         when(loginService.validarCredenciales(
                 CORREO, CONTRASENA, IP_PRUEBA))
@@ -107,15 +159,16 @@ class InicioAutenticacionMfaServiceTest {
                 () -> servicio.iniciarAutenticacion(
                         CORREO, CONTRASENA, IP_PRUEBA));
 
-        verifyNoInteractions(configuracionesTotp, procesos);
+        verifyNoInteractions(configuracionesTotp, procesos, sesionService);
     }
 
-    private void prepararUsuario() {
+    private void prepararUsuario(RolUsuario rol) {
         when(loginService.validarCredenciales(
                 CORREO, CONTRASENA, IP_PRUEBA))
                 .thenReturn(usuario);
 
         when(usuario.getId()).thenReturn(USUARIO_ID);
+        when(usuario.getRol()).thenReturn(rol);
     }
 
     private ProcesoAutenticacionCreado crearRespuesta(

@@ -15,14 +15,30 @@ export type EstadoAutenticacionMfa =
   | 'CONSUMIDA';
 
 /**
- * Respuesta del primer factor de autenticación.
- *
- * tokenProceso no es un token de sesión.
+ * Proceso temporal de autenticación cuando se requieren factores adicionales.
  */
 export interface ProcesoAutenticacionMfa {
   tokenProceso: string;
   estado: EstadoAutenticacionMfa;
   fechaExpiracion: string;
+}
+
+/**
+ * Respuesta del backend al iniciar sesión en /api/autenticacion-mfa/iniciar.
+ *
+ * Si el usuario tiene los factores desactivados, devuelve directamente la sesión
+ * autenticada (tokenAcceso, rol, etc.).
+ * Si tiene factores activos, devuelve el proceso temporal (tokenProceso, estado).
+ */
+export interface RespuestaInicioMfa {
+  tokenProceso?: string;
+  estado?: EstadoAutenticacionMfa;
+  fechaExpiracion?: string;
+  tokenAcceso?: string;
+  rol?: string;
+  email?: string;
+  nombre?: string;
+  imagen?: string | null;
 }
 
 /**

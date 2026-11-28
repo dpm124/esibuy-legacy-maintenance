@@ -55,17 +55,21 @@ class PoliticaTercerFactorServiceTest {
     }
 
     @Test
-    void vendedorPuedeActivarTercerFactor() {
-        Usuario usuario = crearUsuario(RolUsuario.VENDEDOR, true);
+    void vendedorSiempreDebeVerificarCorreo() {
+        Usuario usuario = crearUsuario(RolUsuario.VENDEDOR, false);
 
         assertTrue(servicio.requiereTercerFactor(usuario));
     }
 
     @Test
-    void vendedorPuedeNoTenerTercerFactor() {
-        Usuario usuario = crearUsuario(RolUsuario.VENDEDOR, false);
+    void vendedorNoPuedeDesactivarTercerFactor() {
+        Usuario usuario = crearUsuario(RolUsuario.VENDEDOR, true);
 
-        assertFalse(servicio.requiereTercerFactor(usuario));
+        assertTrue(servicio.requiereTercerFactor(usuario));
+
+        usuario.setTercerFactorCorreoHabilitado(false);
+
+        assertTrue(servicio.requiereTercerFactor(usuario));
     }
 
     @Test

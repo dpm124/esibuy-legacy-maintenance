@@ -555,3 +555,197 @@
   cursor: default;
   -webkit-text-fill-color: var(--color-text);
 }
+
+// HDU 367 / Tarea 373: Estilos para el panel de seguridad 2FA y 3FA
+.perfil-seguridad {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+
+  .icono-seguridad-cabecera {
+    font-size: 2rem;
+    color: var(--color-primary);
+  }
+}
+
+.factores-seguridad-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.factor-seguridad-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  transition: all 0.2s ease;
+
+  &.factor-deshabilitado {
+    background: var(--color-background);
+    opacity: 0.85;
+  }
+}
+
+.factor-info {
+  flex: 1 1 auto;
+
+  .factor-titulo-fila {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+
+    h4 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .factor-icono {
+      font-size: 1.25rem;
+      color: var(--color-primary);
+    }
+  }
+
+  .factor-descripcion {
+    margin: var(--space-1) 0 var(--space-2);
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    max-width: 680px;
+  }
+
+  .factor-advertencia {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: var(--space-1) 0;
+    padding: var(--space-1) var(--space-2);
+    background: #FFF8E1;
+    color: #8D6E63;
+    border-radius: 4px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+
+    .material-symbols-outlined {
+      font-size: 1rem;
+    }
+  }
+}
+
+.insignia-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+
+  .material-symbols-outlined {
+    font-size: 0.95rem;
+  }
+
+  &.estado-activo {
+    background: #E8F6F4;
+    color: #13544C;
+  }
+
+  &.estado-inactivo {
+    background: var(--color-surface-muted);
+    color: var(--color-text-muted);
+  }
+}
+
+/* Interruptor tipo switch accesible */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 26px;
+  flex: 0 0 auto;
+
+  input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+
+    &:checked + .slider {
+      background-color: var(--color-primary);
+    }
+
+    &:focus-visible + .slider {
+      box-shadow: 0 0 0 2px var(--color-primary);
+    }
+
+    &:checked + .slider:before {
+      transform: translateX(22px);
+    }
+
+    &:disabled + .slider {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #CBD5E1;
+    transition: 0.25s;
+    border-radius: 34px;
+
+    &:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.25s;
+      border-radius: 50%;
+    }
+  }
+}
+
+.campo-confirmacion-seguridad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+
+  .etiqueta-contrasena {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text-main);
+  }
+
+  .input-confirmar-contrasena {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    font-size: 1rem;
+
+    &:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+  }
+
+  .error-dialogo-factor {
+    margin: var(--space-1) 0 0;
+    color: var(--color-danger);
+    font-size: 0.875rem;
+  }
+}

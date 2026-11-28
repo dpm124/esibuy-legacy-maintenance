@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { DatosPerfil, PerfilCliente } from '../../types/perfil';
+import { DatosPerfil, PerfilCliente, ConfiguracionSeguridad } from '../../types/perfil';
 import { URL_API } from '../comunes/api.config';
 
 export const URL_PERFIL = `${URL_API}/perfil`;
@@ -73,5 +73,32 @@ export class PerfilService {
    */
   actualizarCategoriasFavoritas(categoriasFavoritas: string[]): Observable<string[]> {
     return this.http.put<string[]>(`${URL_PERFIL}/categorias-favoritas`, { categoriasFavoritas });
+  }
+
+  /**
+   * Qué: Obtiene la configuración de seguridad (2FA y 3FA) del cliente autenticado (HDU 367 / Tarea 373).
+   * Para qué: Mostrar el estado de los factores en Mi Cuenta.
+   * Cómo: GET a /api/perfil/seguridad.
+   */
+  obtenerConfiguracionSeguridad(): Observable<ConfiguracionSeguridad> {
+    return this.http.get<ConfiguracionSeguridad>(`${URL_PERFIL}/seguridad`);
+  }
+
+  /**
+   * Qué: Conmuta de forma voluntaria el estado del 2FA (HDU 367 / Tarea 373).
+   * Para qué: Permitir al cliente activar o desactivar el segundo factor.
+   * Cómo: PATCH a /api/perfil/seguridad/2fa con { activo }.
+   */
+  conmutarSegundoFactor(activo: boolean, contrasenaActual?: string): Observable<ConfiguracionSeguridad> {
+    return this.http.patch<ConfiguracionSeguridad>(`${URL_PERFIL}/seguridad/2fa`, { activo, contrasenaActual });
+  }
+
+  /**
+   * Qué: Conmuta de forma voluntaria el estado del 3FA (HDU 367 / Tarea 373 / HM-02).
+   * Para qué: Permitir al cliente activar o desactivar el tercer factor.
+   * Cómo: PATCH a /api/perfil/seguridad/3fa con { activo, contrasenaActual }.
+   */
+  conmutarTercerFactor(activo: boolean, contrasenaActual?: string): Observable<ConfiguracionSeguridad> {
+    return this.http.patch<ConfiguracionSeguridad>(`${URL_PERFIL}/seguridad/3fa`, { activo, contrasenaActual });
   }
 }
