@@ -36,6 +36,7 @@ public class SesionService {
     private static final Duration INACTIVIDAD_GENERAL =
             Duration.ofMinutes(20);
     private static final int BYTES_TOKEN = 32;
+    private static final String CAMPO_FECHA_ULTIMA_ACTIVIDAD = "fechaUltimaActividad";
 
     private final SecureRandom generadorAleatorio = new SecureRandom();
 
@@ -139,9 +140,9 @@ public class SesionService {
 
         // Compatibilidad con sesiones antiguas sin fechaUltimaActividad.
         Criteria actividadVigente = new Criteria().orOperator(
-                Criteria.where("fechaUltimaActividad").gt(umbral),
+                Criteria.where(CAMPO_FECHA_ULTIMA_ACTIVIDAD).gt(umbral),
                 new Criteria().andOperator(
-                        Criteria.where("fechaUltimaActividad").is(null),
+                        Criteria.where(CAMPO_FECHA_ULTIMA_ACTIVIDAD).is(null),
                         Criteria.where("fechaCreacion").gt(umbral)
                 )
         );
@@ -156,7 +157,7 @@ public class SesionService {
 
         // $max evita retroceder la fecha ante peticiones concurrentes.
         Update actualizacion = new Update()
-                .max("fechaUltimaActividad", ahora);
+                .max(CAMPO_FECHA_ULTIMA_ACTIVIDAD, ahora);
 
         Sesion actualizada = mongoTemplate.findAndModify(
                 consulta,
