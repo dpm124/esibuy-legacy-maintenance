@@ -46,6 +46,9 @@ class EnvioCodigoCorreoServiceTest {
     private CorreoService correos;
 
     @Mock
+    private LimiteEnvioCodigoCorreoService limiteEnvios;
+
+    @Mock
     private AutenticacionPendiente proceso;
 
     @Mock
@@ -56,12 +59,13 @@ class EnvioCodigoCorreoServiceTest {
     @BeforeEach
     void preparar() {
         servicio = new EnvioCodigoCorreoService(
-                procesos, usuarios, correos);
+                procesos, usuarios, correos, limiteEnvios);
     }
 
     @Test
     void debeEnviarCodigoAlCorreoRegistrado() {
         prepararProcesoYUsuario();
+        when(usuario.getId()).thenReturn(USUARIO_ID);
 
         when(procesos.prepararCodigoCorreo(TOKEN, FINALIDAD))
                 .thenReturn(Optional.of(CODIGO));
@@ -70,6 +74,7 @@ class EnvioCodigoCorreoServiceTest {
 
         verify(correos).enviarCodigoAutenticacion(
                 EMAIL, CODIGO);
+        verify(limiteEnvios).reservarEnvio(USUARIO_ID);
         
         verify(procesos, never()).anularCodigoCorreoNoEnviado(
             TOKEN, FINALIDAD, CODIGO);
@@ -154,6 +159,25 @@ class EnvioCodigoCorreoServiceTest {
         TOKEN, FINALIDAD, CODIGO);
     }
 
+    @Test
+    void debeAnularCodigoCuandoSeAlcanzaElLimiteDeEnvios() {
+        prepararProcesoYUsuario();
+        when(usuario.getId()).thenReturn(USUARIO_ID);
+
+        when(procesos.prepararCodigoCorreo(TOKEN, FINALIDAD))
+                .thenReturn(Optional.of(CODIGO));
+        doThrow(new LimiteEnvioCodigoCorreoException(
+                java.time.Instant.parse("2026-11-28T16:00:00Z")))
+                .when(limiteEnvios).reservarEnvio(USUARIO_ID);
+
+        assertThrows(LimiteEnvioCodigoCorreoException.class,
+                () -> servicio.enviarCodigo(TOKEN, FINALIDAD));
+
+        verify(procesos).anularCodigoCorreoNoEnviado(
+                TOKEN, FINALIDAD, CODIGO);
+        verifyNoInteractions(correos);
+    }
+
     private void prepararProceso() {
         when(procesos.buscarProcesoVigente(TOKEN))
                 .thenReturn(Optional.of(proceso));
@@ -173,5 +197,6 @@ class EnvioCodigoCorreoServiceTest {
 
         when(usuario.getEmail())
                 .thenReturn(EMAIL);
+
     }
 }

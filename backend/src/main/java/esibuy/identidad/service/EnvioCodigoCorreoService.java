@@ -22,22 +22,26 @@ public class EnvioCodigoCorreoService {
     private final AutenticacionPendienteService procesos;
     private final UsuarioRepository usuarios;
     private final CorreoService correos;
+    private final LimiteEnvioCodigoCorreoService limiteEnvios;
 
     public EnvioCodigoCorreoService(
             AutenticacionPendienteService procesos,
             UsuarioRepository usuarios,
-            CorreoService correos) {
+            CorreoService correos,
+            LimiteEnvioCodigoCorreoService limiteEnvios) {
 
         this.procesos = procesos;
         this.usuarios = usuarios;
         this.correos = correos;
+        this.limiteEnvios = limiteEnvios;
     }
 
     /**
      * Qué: Genera y envía un OTP al correo registrado del usuario.
      * Para qué: Verificar por correo una finalidad autorizada del proceso MFA.
-     * Cómo: Comprueba el proceso y el usuario, reserva un código y lo envía;
-     * si el envío falla, intenta anular la reserva antes de propagar el error.
+     * Cómo: Comprueba el proceso y el usuario, reserva el límite y un código,
+     * y lo envía; si la operación falla, intenta anular el código antes de propagar
+     * el error.
      *
      * @param tokenProceso token temporal del proceso MFA
      * @param finalidad finalidad de la verificación
@@ -79,21 +83,16 @@ public class EnvioCodigoCorreoService {
 
         
         try {
-        correos.enviarCodigoAutenticacion(
-                usuario.getEmail(), codigo);
-
+            limiteEnvios.reservarEnvio(usuario.getId());
+            correos.enviarCodigoAutenticacion(usuario.getEmail(), codigo);
         } catch (RuntimeException errorEnvio) {
-
-        try {
-                procesos.anularCodigoCorreoNoEnviado(
-                        tokenProceso, finalidad, codigo);
-
-        } catch (RuntimeException errorAnulacion) {
+            try {
+                procesos.anularCodigoCorreoNoEnviado(tokenProceso, finalidad, codigo);
+            } catch (RuntimeException errorAnulacion) {
                 errorEnvio.addSuppressed(errorAnulacion);
-        }
+            }
 
-                throw errorEnvio;
+            throw errorEnvio;
         }
-
     }
 }

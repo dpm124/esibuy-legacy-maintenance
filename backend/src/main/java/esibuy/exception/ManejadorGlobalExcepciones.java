@@ -2,6 +2,7 @@ package esibuy.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
+import esibuy.identidad.service.LimiteEnvioCodigoCorreoException;
 import com.mongodb.MongoException;
 
 @RestControllerAdvice
@@ -28,6 +30,28 @@ public class ManejadorGlobalExcepciones {
     @ExceptionHandler(ConflictoException.class)
     public ResponseEntity<RespuestaError> manejarConflicto(ConflictoException excepcion) {
         return construirRespuesta(HttpStatus.CONFLICT, excepcion.getMessage());
+    }
+
+    /**
+     * Qué: Informa que se ha alcanzado el límite de envíos de códigos.
+     * Para qué: Dar al cliente el momento exacto en que podrá volver a solicitarlo.
+     * Cómo: Devuelve HTTP 429, la fecha disponible y la cabecera Retry-After.
+     */
+    @ExceptionHandler(LimiteEnvioCodigoCorreoException.class)
+    public ResponseEntity<RespuestaErrorLimite> manejarLimiteEnvioCodigo(
+            LimiteEnvioCodigoCorreoException excepcion) {
+        HttpHeaders cabeceras = new HttpHeaders();
+        cabeceras.set(HttpHeaders.RETRY_AFTER,
+                java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
+                        .withZone(java.time.ZoneOffset.UTC)
+                        .format(excepcion.getDisponibleDesde()));
+
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .headers(cabeceras)
+                .body(new RespuestaErrorLimite(
+                        HttpStatus.TOO_MANY_REQUESTS.value(),
+                        excepcion.getMessage(),
+                        excepcion.getDisponibleDesde()));
     }
 
     /**
