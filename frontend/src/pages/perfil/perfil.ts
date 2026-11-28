@@ -53,6 +53,9 @@ export class Perfil implements OnInit {
   /** HDU 329 / Tarea 331: Estado de suscripción oficial a Premium. */
   protected readonly confirmandoAltaPremium = signal(false);
   protected readonly procesandoAltaPremium = signal(false);
+  /** TASK 409: Estado de la cancelación de la suscripción Premium. */
+  protected readonly confirmandoBajaPremium = signal(false);
+  protected readonly procesandoBajaPremium = signal(false);
 
   /** HDU 48.1: Estado del selector múltiple de categorías favoritas. */
   protected readonly categoriasDisponibles = signal<CategoriaOpcion[]>([]);
@@ -253,6 +256,40 @@ export class Perfil implements OnInit {
         this.procesandoAltaPremium.set(false);
         this.confirmandoAltaPremium.set(false);
         const mensaje = obtenerMensajeError(error, 'No se ha podido tramitar el alta en Premium.');
+        this.errorGuardado.set(mensaje);
+        this.notificacionService.mostrar(mensaje, 'error');
+      },
+    });
+  }
+
+  /** Abre la confirmación y explica qué ventajas se perderán al cancelar Premium. */
+  protected abrirConfirmacionBajaPremium(): void {
+    this.confirmandoBajaPremium.set(true);
+  }
+
+  /** Cierra el diálogo sin cambiar la suscripción. */
+  protected cancelarBajaPremium(): void {
+    this.confirmandoBajaPremium.set(false);
+  }
+
+  /** Cancela Premium solo después de la confirmación y actualiza el perfil con la respuesta del servidor. */
+  protected confirmarBajaPremium(): void {
+    this.procesandoBajaPremium.set(true);
+    this.errorGuardado.set('');
+    this.perfilService.cancelarPremium().subscribe({
+      next: (perfilActualizado) => {
+        this.procesandoBajaPremium.set(false);
+        this.confirmandoBajaPremium.set(false);
+        this.aplicarPerfil(perfilActualizado);
+        const mensaje =
+          'Tu suscripción Premium se ha cancelado. Tus próximas compras ya no incluirán los descuentos Premium; tus pedidos anteriores no han cambiado.';
+        this.mensajeExito.set(mensaje);
+        this.notificacionService.mostrar(mensaje, 'exito');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.procesandoBajaPremium.set(false);
+        this.confirmandoBajaPremium.set(false);
+        const mensaje = obtenerMensajeError(error, 'No se ha podido cancelar la suscripción Premium.');
         this.errorGuardado.set(mensaje);
         this.notificacionService.mostrar(mensaje, 'error');
       },

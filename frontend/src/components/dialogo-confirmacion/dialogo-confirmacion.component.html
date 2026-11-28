@@ -2,7 +2,7 @@
   <p class="mensaje">{{ mensaje() }}</p>
   <ng-content />
   <div class="acciones">
-    <button type="button" class="secondary-button" (click)="cancelar.emit()">Cancelar</button>
+    <button type="button" class="secondary-button" (click)="cancelar.emit()">{{ textoCancelar() }}</button>
     <button
       type="button"
       class="boton-confirmar"

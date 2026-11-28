@@ -61,6 +61,25 @@
         </aside>
       }
 
+      @if (datos.tipoCliente === 'PREMIUM' && !editando()) {
+        <aside class="perfil-premium perfil-cancelar-premium" aria-labelledby="titulo-cancelar-premium">
+          <span class="material-symbols-outlined perfil-premium-icono" aria-hidden="true">workspace_premium</span>
+          <div class="perfil-premium-texto">
+            <h3 id="titulo-cancelar-premium">Tus ventajas Premium están activas</h3>
+            <p>Conserva tus descuentos exclusivos y el acceso a productos especiales mientras sigas suscrito.</p>
+          </div>
+          <button
+            type="button"
+            class="danger-button boton-cancelar-premium"
+            [disabled]="procesandoBajaPremium()"
+            (click)="abrirConfirmacionBajaPremium()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            {{ procesandoBajaPremium() ? 'Cancelando…' : 'Cancelar Premium' }}
+          </button>
+        </aside>
+      }
+
       @if (mensajeExito()) {
         <output class="aviso aviso-exito aviso-cerrable">
           <span>{{ mensajeExito() }}</span>
@@ -549,6 +568,19 @@
     [ocupado]="procesandoAltaPremium()"
     (confirmar)="confirmarAltaPremium()"
     (cancelar)="cancelarAltaPremium()"
+  />
+}
+
+@if (confirmandoBajaPremium()) {
+  <app-dialogo-confirmacion
+    titulo="¿Seguro que quieres dejar Premium?"
+    mensaje="¡Qué pena que te vayas! Premium te da acceso a descuentos exclusivos y productos especiales. Si cancelas, perderás estos beneficios en tus próximas compras. Tus pedidos ya realizados y sus precios no cambiarán. ¿Prefieres conservar tus ventajas o continuar con la cancelación?"
+    textoCancelar="No, conservar mis ventajas"
+    [textoConfirmar]="procesandoBajaPremium() ? 'Cancelando…' : 'Sí, cancelar Premium'"
+    [peligroso]="true"
+    [ocupado]="procesandoBajaPremium()"
+    (confirmar)="confirmarBajaPremium()"
+    (cancelar)="cancelarBajaPremium()"
   />
 }
 
