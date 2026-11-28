@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import esibuy.identidad.dto.TipoLimiteEnvioCodigo;
 import esibuy.identidad.service.LimiteEnvioCodigoCorreoException;
 import com.mongodb.MongoException;
 
@@ -86,11 +87,16 @@ class ManejadorGlobalExcepcionesTest {
 
         ResponseEntity<RespuestaErrorLimite> respuesta =
                 manejador.manejarLimiteEnvioCodigo(
-                        new LimiteEnvioCodigoCorreoException(disponibleDesde));
+                        new LimiteEnvioCodigoCorreoException(
+                                disponibleDesde,
+                                TipoLimiteEnvioCodigo.POR_HORA));
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, respuesta.getStatusCode());
         assertNotNull(respuesta.getBody());
         assertEquals(disponibleDesde, respuesta.getBody().disponibleDesde());
+        assertEquals(
+                TipoLimiteEnvioCodigo.POR_HORA,
+                respuesta.getBody().tipoLimite());
         assertEquals(
                 DateTimeFormatter.RFC_1123_DATE_TIME
                         .withZone(ZoneOffset.UTC)

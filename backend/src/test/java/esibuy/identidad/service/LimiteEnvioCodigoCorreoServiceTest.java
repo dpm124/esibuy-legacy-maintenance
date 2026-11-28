@@ -29,6 +29,7 @@ import com.mongodb.client.result.UpdateResult;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 
+import esibuy.identidad.dto.TipoLimiteEnvioCodigo;
 import esibuy.identidad.model.RegistroEnviosCodigoCorreo;
 
 @ExtendWith(MockitoExtension.class)
@@ -86,6 +87,7 @@ class LimiteEnvioCodigoCorreoServiceTest {
                 () -> servicio.reservarEnvio("usuario-1"));
 
         assertEquals(AHORA.plusSeconds(60 * 60), error.getDisponibleDesde());
+        assertEquals(TipoLimiteEnvioCodigo.POR_HORA, error.getTipoLimite());
     }
 
     @Test
@@ -105,6 +107,7 @@ class LimiteEnvioCodigoCorreoServiceTest {
         assertEquals(enviosPrevios.get(enviosPrevios.size() - 1)
                         .plus(Duration.ofDays(1)),
                 error.getDisponibleDesde());
+        assertEquals(TipoLimiteEnvioCodigo.POR_DIA, error.getTipoLimite());
     }
 
     @Test

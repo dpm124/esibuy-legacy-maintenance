@@ -215,19 +215,26 @@
             'CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE') {
 
           @if (!codigoCorreoSolicitado) {
+            <div class="acciones-mfa">
+              <button
+                class="boton"
+                type="button"
+                [disabled]="cargando"
+                (click)="solicitarCorreoInicial()"
+              >
+                @if (cargando) {
+                  Enviando código…
+                } @else {
+                  Enviar código de verificación
+                }
+              </button>
 
-            <button
-              class="boton"
-              type="button"
-              [disabled]="cargando"
-              (click)="solicitarCorreoInicial()"
-            >
-              @if (cargando) {
-                Enviando código…
-              } @else {
-                Enviar código de verificación
+              @if (mensajeErrorCodigo) {
+                <p class="aviso aviso--error aviso--mfa" role="alert">
+                  {{ mensajeErrorCodigo }}
+                </p>
               }
-            </button>
+            </div>
 
           } @else {
 
@@ -415,76 +422,74 @@
         } @else if (
           procesoMfa.estado === 'SEGUNDO_FACTOR_VERIFICADO'
         ) {
-        @if (mostrarReintentoTercerFactor) {
-
-          <p class="formulario__nota">
-            No se pudo enviar el código de verificación
-            adicional. Puedes reintentar el envío sin
-            introducir otra vez la contraseña ni el TOTP.
-          </p>
-
-          <button
-            class="boton"
-            type="button"
-            [disabled]="cargando"
-            (click)="reintentarEnvioTercerFactor()"
-          >
-            @if (cargando) {
-              Reintentando envío…
-            } @else {
-              Reintentar envío del código
+        <div class="acciones-mfa">
+          @if (mostrarReintentoTercerFactor) {
+            @if (!limiteEnvioCorreoAlcanzado) {
+              <p class="formulario__nota">
+                No se pudo enviar el código de verificación
+                adicional. Puedes reintentar el envío sin
+                introducir otra vez la contraseña ni el TOTP.
+              </p>
             }
-          </button>
 
-        } @else if (!listoParaFinalizar) {
+            <button
+              class="boton"
+              type="button"
+              [disabled]="cargando"
+              (click)="reintentarEnvioTercerFactor()"
+            >
+              @if (cargando) {
+                Reintentando envío…
+              } @else {
+                Reintentar envío del código
+              }
+            </button>
 
-          <p class="formulario__nota">
-            Has verificado correctamente tu autenticador.
-            Vamos a comprobar si necesitas un factor adicional.
-          </p>
+          } @else if (!listoParaFinalizar) {
+            <p class="formulario__nota">
+              Has verificado correctamente tu autenticador.
+              Vamos a comprobar si necesitas un factor adicional.
+            </p>
 
-          <button
-            class="boton"
-            type="button"
-            [disabled]="cargando"
-            (click)="continuarMfa()"
-          >
-            @if (cargando) {
-              Comprobando seguridad…
-            } @else {
-              Continuar autenticación
-            }
-          </button>
+            <button
+              class="boton"
+              type="button"
+              [disabled]="cargando"
+              (click)="continuarMfa()"
+            >
+              @if (cargando) {
+                Comprobando seguridad…
+              } @else {
+                Continuar autenticación
+              }
+            </button>
 
-        } @else {
+          } @else {
+            <p class="formulario__nota">
+              Todos los factores de autenticación requeridos
+              están verificados.
+            </p>
 
-          <p class="formulario__nota">
-            Todos los factores de autenticación requeridos
-            están verificados.
-          </p>
-
-          <button
-            class="boton"
-            type="button"
-            [disabled]="cargando"
-            (click)="finalizarMfa()"
-          >
-            @if (cargando) {
-              Finalizando autenticación…
-            } @else {
-              Acceder a ESIBuy
-            }
-          </button>
-
-        }
-
+            <button
+              class="boton"
+              type="button"
+              [disabled]="cargando"
+              (click)="finalizarMfa()"
+            >
+              @if (cargando) {
+                Finalizando autenticación…
+              } @else {
+                Acceder a ESIBuy
+              }
+            </button>
+          }
 
           @if (mensajeErrorCodigo) {
-            <p class="aviso aviso--error" role="alert">
+            <p class="aviso aviso--error aviso--mfa" role="alert">
               {{ mensajeErrorCodigo }}
             </p>
           }
-        
+        </div>
         } @else if (
           procesoMfa.estado === 'TERCER_FACTOR_PENDIENTE'
         ) {

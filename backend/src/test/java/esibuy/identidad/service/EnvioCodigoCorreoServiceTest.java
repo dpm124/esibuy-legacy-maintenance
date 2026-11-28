@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.MailSendException;
 
+import esibuy.identidad.dto.TipoLimiteEnvioCodigo;
 import esibuy.identidad.model.AutenticacionPendiente;
 import esibuy.identidad.model.EstadoAutenticacion;
 import esibuy.identidad.model.EstadoUsuario;
@@ -180,7 +181,8 @@ class EnvioCodigoCorreoServiceTest {
         prepararProcesoYUsuario();
 
         doThrow(new LimiteEnvioCodigoCorreoException(
-                java.time.Instant.parse("2026-11-28T16:00:00Z")))
+                java.time.Instant.parse("2026-11-28T16:00:00Z"),
+                TipoLimiteEnvioCodigo.POR_HORA))
                 .when(limiteEnvios).reservarEnvio(USUARIO_ID);
 
         assertThrows(LimiteEnvioCodigoCorreoException.class,

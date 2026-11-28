@@ -14,6 +14,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
+import esibuy.identidad.dto.TipoLimiteEnvioCodigo;
 import esibuy.identidad.model.RegistroEnviosCodigoCorreo;
 
 /**
@@ -73,9 +74,12 @@ public class LimiteEnvioCodigoCorreoService {
                     .sorted()
                     .toList();
 
-            Instant disponibleDesde = calcularDisponibilidad(enviosActivos, ahora);
-            if (disponibleDesde != null) {
-                throw new LimiteEnvioCodigoCorreoException(disponibleDesde);
+            DisponibilidadLimite disponibilidad =
+                    calcularDisponibilidad(enviosActivos, ahora);
+            if (disponibilidad != null) {
+                throw new LimiteEnvioCodigoCorreoException(
+                        disponibilidad.disponibleDesde(),
+                        disponibilidad.tipoLimite());
             }
 
             List<Instant> siguientesEnvios = new ArrayList<>(enviosActivos);
@@ -96,10 +100,10 @@ public class LimiteEnvioCodigoCorreoService {
         }
     }
 
-    static Instant calcularDisponibilidad(
+    static DisponibilidadLimite calcularDisponibilidad(
             List<Instant> enviosActivos,
             Instant ahora) {
-        Instant disponibleDesde = null;
+        Instant disponibleDesdeHora = null;
         Instant inicioHora = ahora.minus(VENTANA_HORA);
         List<Instant> enviosUltimaHora = enviosActivos.stream()
                 .filter(fecha -> fecha.isAfter(inicioHora))
@@ -107,20 +111,43 @@ public class LimiteEnvioCodigoCorreoService {
                 .toList();
 
         if (enviosUltimaHora.size() >= MAXIMO_POR_HORA) {
-            disponibleDesde = enviosUltimaHora
+            disponibleDesdeHora = enviosUltimaHora
                     .get(enviosUltimaHora.size() - MAXIMO_POR_HORA)
                     .plus(VENTANA_HORA);
         }
 
+        Instant disponibleDesdeDia = null;
         if (enviosActivos.size() >= MAXIMO_POR_DIA) {
-            Instant limiteDiario = enviosActivos
+            disponibleDesdeDia = enviosActivos
                     .get(enviosActivos.size() - MAXIMO_POR_DIA)
                     .plus(VENTANA_DIA);
-            if (disponibleDesde == null || limiteDiario.isAfter(disponibleDesde)) {
-                disponibleDesde = limiteDiario;
-            }
         }
 
-        return disponibleDesde;
+        if (disponibleDesdeHora == null && disponibleDesdeDia == null) {
+            return null;
+        }
+        if (disponibleDesdeDia == null) {
+            return new DisponibilidadLimite(
+                    disponibleDesdeHora, TipoLimiteEnvioCodigo.POR_HORA);
+        }
+        if (disponibleDesdeHora == null) {
+            return new DisponibilidadLimite(
+                    disponibleDesdeDia, TipoLimiteEnvioCodigo.POR_DIA);
+        }
+        if (disponibleDesdeHora.isAfter(disponibleDesdeDia)) {
+            return new DisponibilidadLimite(
+                    disponibleDesdeHora, TipoLimiteEnvioCodigo.POR_HORA);
+        }
+        if (disponibleDesdeDia.isAfter(disponibleDesdeHora)) {
+            return new DisponibilidadLimite(
+                    disponibleDesdeDia, TipoLimiteEnvioCodigo.POR_DIA);
+        }
+        return new DisponibilidadLimite(
+                disponibleDesdeHora, TipoLimiteEnvioCodigo.AMBOS);
+    }
+
+    record DisponibilidadLimite(
+            Instant disponibleDesde,
+            TipoLimiteEnvioCodigo tipoLimite) {
     }
 }

@@ -1,7 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import QRCode from 'qrcode';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { AutenticacionService } from '../../services/identidad/autenticacion.service';
 import { SesionService } from '../../services/identidad/sesion.service';
@@ -165,6 +166,76 @@ describe('InicioSesionPage', () => {
     expect(pagina.codigosRespaldo).toEqual([]);
     expect(pagina.mostrarCodigosRespaldo).toBe(false);
     expect(pagina.codigosCopiados).toBe(false);
+  });
+
+  it.each([
+    {
+      tipoLimite: 'POR_HORA',
+      mensajeLimite: 'Has alcanzado el límite de 3 correos por hora.',
+    },
+    {
+      tipoLimite: 'POR_DIA',
+      mensajeLimite: 'Has alcanzado el límite de 10 correos en 24 horas.',
+    },
+    {
+      tipoLimite: 'AMBOS',
+      mensajeLimite: 'Has alcanzado los límites de 3 correos por hora y 10 en 24 horas.',
+    },
+  ])('muestra el límite de correos y permite reintentar ($tipoLimite)', ({
+    tipoLimite,
+    mensajeLimite,
+  }) => {
+    const disponibleDesde = '2030-01-01T01:00:00Z';
+    const continuarMfa = vi.fn().mockReturnValue(throwError(() =>
+      new HttpErrorResponse({
+        status: 429,
+        error: {
+          estado: 429,
+          mensaje: 'Se ha alcanzado el límite de envíos de códigos',
+          disponibleDesde,
+          tipoLimite,
+        },
+      })
+    ));
+
+    TestBed.configureTestingModule({
+      imports: [InicioSesionPage],
+      providers: [
+        provideRouter([]),
+        { provide: AutenticacionService, useValue: { continuarMfa } },
+        { provide: SesionService, useValue: {} },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(InicioSesionPage);
+    const pagina = fixture.componentInstance;
+    pagina.procesoMfa = {
+      tokenProceso: 'token-de-prueba',
+      estado: 'SEGUNDO_FACTOR_VERIFICADO',
+      fechaExpiracion: '2030-01-01T00:00:00Z',
+    };
+
+    pagina.continuarMfa();
+    fixture.detectChanges();
+
+    const alerta = fixture.nativeElement.querySelector(
+      '.acciones-mfa [role="alert"]'
+    ) as HTMLElement;
+    const botonReintento = fixture.nativeElement.querySelector(
+      '.acciones-mfa button'
+    ) as HTMLButtonElement;
+
+    expect(continuarMfa).toHaveBeenCalledWith('token-de-prueba');
+    expect(alerta.textContent).toContain(mensajeLimite);
+    expect(alerta.textContent).toContain(
+      new Date(disponibleDesde).toLocaleString('es-ES', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      })
+    );
+    expect(alerta.textContent).toContain('Podrás volver a intentarlo el');
+    expect(botonReintento.textContent).toContain('Reintentar envío del código');
+    expect(pagina.mostrarReintentoTercerFactor).toBe(true);
   });
 
   it('HDU 367 / Tarea 373: inicia sesión directamente cuando los factores adicionales están desactivados', () => {

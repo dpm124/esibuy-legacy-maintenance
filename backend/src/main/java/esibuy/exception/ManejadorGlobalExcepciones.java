@@ -35,7 +35,8 @@ public class ManejadorGlobalExcepciones {
     /**
      * Qué: Informa que se ha alcanzado el límite de envíos de códigos.
      * Para qué: Dar al cliente el momento exacto en que podrá volver a solicitarlo.
-     * Cómo: Devuelve HTTP 429, la fecha disponible y la cabecera Retry-After.
+     * Cómo: Devuelve HTTP 429, el límite alcanzado, la fecha disponible
+     * y la cabecera Retry-After.
      */
     @ExceptionHandler(LimiteEnvioCodigoCorreoException.class)
     public ResponseEntity<RespuestaErrorLimite> manejarLimiteEnvioCodigo(
@@ -51,7 +52,8 @@ public class ManejadorGlobalExcepciones {
                 .body(new RespuestaErrorLimite(
                         HttpStatus.TOO_MANY_REQUESTS.value(),
                         excepcion.getMessage(),
-                        excepcion.getDisponibleDesde()));
+                        excepcion.getDisponibleDesde(),
+                        excepcion.getTipoLimite()));
     }
 
     /**

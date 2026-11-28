@@ -241,6 +241,23 @@ input[aria-invalid='true'] {
 	border-color: var(--color-warning);
 }
 
+.acciones-mfa {
+	display: grid;
+	gap: 16px;
+}
+
+.acciones-mfa .formulario__nota {
+	margin: 0;
+}
+
+.acciones-mfa .boton {
+	width: 100%;
+}
+
+.aviso--mfa {
+	overflow-wrap: anywhere;
+}
+
 /* Códigos de respaldo MFA */
 .respaldo-contenedor {
 	display: grid;
