@@ -5,16 +5,24 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import esibuy.exception.RecursoNoEncontradoException;
 import esibuy.exception.UsuarioNoEncontradoException;
+import esibuy.identidad.dto.ActualizarFactorDto;
+import esibuy.identidad.dto.ConfiguracionSeguridadDto;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
 import esibuy.identidad.dto.PerfilClienteDto;
 import esibuy.identidad.model.Cliente;
+import esibuy.identidad.model.ConfiguracionTotp;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ClienteRepository;
+import esibuy.identidad.repository.ConfiguracionTotpRepository;
 import esibuy.identidad.repository.UsuarioRepository;
+import esibuy.security.correo.CorreoService;
 import esibuy.tienda.repository.CategoriaRepository;
 
 /** HU-03, HU-35 y HDU 48.1: el cliente consulta y modifica su propio perfil y categorías favoritas. */
@@ -25,13 +33,33 @@ public class PerfilService {
     private final ClienteRepository clienteRepository;
     private final CategoriaRepository categoriaRepository;
     private final ClienteService clienteService;
+    private final ConfiguracionTotpRepository configuracionesTotp;
+    private final PasswordEncoder passwordEncoder;
+    private final CorreoService correoService;
 
     public PerfilService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
             CategoriaRepository categoriaRepository, ClienteService clienteService) {
+        this(usuarioRepository, clienteRepository, categoriaRepository, clienteService, null, null, null);
+    }
+
+    public PerfilService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
+            CategoriaRepository categoriaRepository, ClienteService clienteService,
+            ConfiguracionTotpRepository configuracionesTotp) {
+        this(usuarioRepository, clienteRepository, categoriaRepository, clienteService, configuracionesTotp, null, null);
+    }
+
+    public PerfilService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
+            CategoriaRepository categoriaRepository, ClienteService clienteService,
+            ConfiguracionTotpRepository configuracionesTotp,
+            PasswordEncoder passwordEncoder,
+            CorreoService correoService) {
         this.usuarioRepository = usuarioRepository;
         this.clienteRepository = clienteRepository;
         this.categoriaRepository = categoriaRepository;
         this.clienteService = clienteService;
+        this.configuracionesTotp = configuracionesTotp;
+        this.passwordEncoder = passwordEncoder;
+        this.correoService = correoService;
     }
 
     /**
@@ -199,5 +227,112 @@ public class PerfilService {
         cliente.setCategoriasFavoritas(categoriasValidadas);
         clienteRepository.save(cliente);
         return cliente.getCategoriasFavoritas();
+    }
+
+    /**
+     * Qué: Obtiene la configuración de seguridad (2FA y 3FA) del cliente autenticado.
+     * Para qué: Permitir consultar el estado de activación en "Mi cuenta" (HDU 367 / Tarea 372).
+     */
+    public ConfiguracionSeguridadDto obtenerConfiguracionSeguridad(String idUsuario) {
+        Usuario usuario = buscarUsuario(idUsuario);
+        boolean totpConfigurado = configuracionesTotp != null && configuracionesTotp
+                .findByUsuarioId(idUsuario)
+                .filter(ConfiguracionTotp::estaActiva)
+                .isPresent();
+
+        return new ConfiguracionSeguridadDto(
+                usuario.isSegundoFactorTotpHabilitado(),
+                usuario.isTercerFactorCorreoHabilitado(),
+                totpConfigurado);
+    }
+
+    /**
+     * Qué: Conmuta de forma independiente y persistente el estado de 2FA en el documento de MongoDB (sin borrado físico).
+     * Para qué: Habilitar o deshabilitar voluntariamente el segundo factor (HDU 367 / Tarea 372 / HM-02).
+     * Regla de seguridad (OWASP A01/A02): Rechaza peticiones vacías {} y exige contraseña actual para desactivar.
+     * Nota: Si se desactiva 2FA, se desactiva en cascada el 3FA para preservar la jerarquía de factores.
+     */
+    public ConfiguracionSeguridadDto conmutarSegundoFactor(String idUsuario, ActualizarFactorDto peticion) {
+        if (peticion == null || peticion.activo() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El estado del factor es obligatorio");
+        }
+        Usuario usuario = buscarUsuario(idUsuario);
+        boolean activo = peticion.activo();
+
+        if (!activo) {
+            validarContrasenaActual(usuario, peticion.contrasenaActual());
+            usuario.setSegundoFactorTotpHabilitado(false);
+            usuario.setTercerFactorCorreoHabilitado(false);
+        } else {
+            usuario.setSegundoFactorTotpHabilitado(true);
+        }
+
+        usuarioRepository.save(usuario);
+        notificarCambioSeguridad(usuario, "segundo factor (2FA)", activo);
+        return obtenerConfiguracionSeguridad(idUsuario);
+    }
+
+    public ConfiguracionSeguridadDto conmutarSegundoFactor(String idUsuario, boolean activo) {
+        return conmutarSegundoFactor(idUsuario, new ActualizarFactorDto(activo));
+    }
+
+    /**
+     * Qué: Conmuta de forma independiente y persistente el estado de 3FA en el documento de MongoDB (sin borrado físico).
+     * Para qué: Habilitar o deshabilitar voluntariamente el tercer factor por correo (HDU 367 / Tarea 372 / HM-02).
+     * Regla de negocio: No se puede activar el tercer factor sin tener activo el segundo factor.
+     * Regla de seguridad (OWASP A01/A02): Rechaza peticiones vacías {} y exige contraseña actual para desactivar.
+     */
+    public ConfiguracionSeguridadDto conmutarTercerFactor(String idUsuario, ActualizarFactorDto peticion) {
+        if (peticion == null || peticion.activo() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El estado del factor es obligatorio");
+        }
+        Usuario usuario = buscarUsuario(idUsuario);
+        boolean activo = peticion.activo();
+
+        if (activo && !usuario.isSegundoFactorTotpHabilitado()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "No se puede activar el tercer factor sin tener activo el segundo factor");
+        }
+
+        if (!activo) {
+            validarContrasenaActual(usuario, peticion.contrasenaActual());
+            usuario.setTercerFactorCorreoHabilitado(false);
+        } else {
+            usuario.setTercerFactorCorreoHabilitado(true);
+        }
+
+        usuarioRepository.save(usuario);
+        notificarCambioSeguridad(usuario, "tercer factor (3FA)", activo);
+        return obtenerConfiguracionSeguridad(idUsuario);
+    }
+
+    public ConfiguracionSeguridadDto conmutarTercerFactor(String idUsuario, boolean activo) {
+        return conmutarTercerFactor(idUsuario, new ActualizarFactorDto(activo));
+    }
+
+    private void validarContrasenaActual(Usuario usuario, String contrasenaActual) {
+        if (contrasenaActual == null || contrasenaActual.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Es obligatorio confirmar la contraseña actual para desactivar el factor de autenticación");
+        }
+        if (passwordEncoder != null) {
+            if (usuario.getPasswordHash() == null || !passwordEncoder.matches(contrasenaActual, usuario.getPasswordHash())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "La contraseña actual es incorrecta");
+            }
+        }
+    }
+
+    private void notificarCambioSeguridad(Usuario usuario, String factor, boolean activo) {
+        if (correoService != null && usuario.getEmail() != null) {
+            try {
+                correoService.enviarNotificacionCambioSeguridad(usuario.getEmail(), factor, activo);
+            } catch (Exception e) {
+                // Silencioso para no romper la operación en entornos sin servidor SMTP local
+            }
+        }
     }
 }

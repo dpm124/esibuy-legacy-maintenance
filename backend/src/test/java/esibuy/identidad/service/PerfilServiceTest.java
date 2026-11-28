@@ -17,18 +17,24 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
 import esibuy.exception.RecursoNoEncontradoException;
+import esibuy.identidad.dto.ActualizarFactorDto;
+import esibuy.identidad.dto.ConfiguracionSeguridadDto;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
 import esibuy.identidad.dto.PerfilClienteDto;
 import esibuy.identidad.model.Cliente;
+import esibuy.identidad.model.ConfiguracionTotp;
 import esibuy.identidad.model.EstadoUsuario;
 import esibuy.identidad.model.RolUsuario;
 import esibuy.identidad.model.TipoCliente;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ClienteRepository;
+import esibuy.identidad.repository.ConfiguracionTotpRepository;
 import esibuy.identidad.repository.UsuarioRepository;
+import esibuy.security.correo.CorreoService;
 import esibuy.tienda.repository.CategoriaRepository;
 
 class PerfilServiceTest {
@@ -39,6 +45,9 @@ class PerfilServiceTest {
     private ClienteRepository clienteRepository;
     private CategoriaRepository categoriaRepository;
     private ClienteService clienteService;
+    private ConfiguracionTotpRepository configuracionesTotp;
+    private PasswordEncoder passwordEncoder;
+    private CorreoService correoService;
     private PerfilService servicio;
 
     @BeforeEach
@@ -47,10 +56,21 @@ class PerfilServiceTest {
         clienteRepository = mock(ClienteRepository.class);
         categoriaRepository = mock(CategoriaRepository.class);
         clienteService = new ClienteService(clienteRepository);
-        servicio = new PerfilService(usuarioRepository, clienteRepository, categoriaRepository, clienteService);
-        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(
-                new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
-                        EstadoUsuario.ACTIVO, Instant.parse("2026-01-01T00:00:00Z"))));
+        configuracionesTotp = mock(ConfiguracionTotpRepository.class);
+        passwordEncoder = mock(PasswordEncoder.class);
+        correoService = mock(CorreoService.class);
+        servicio = new PerfilService(
+                usuarioRepository,
+                clienteRepository,
+                categoriaRepository,
+                clienteService,
+                configuracionesTotp,
+                passwordEncoder,
+                correoService);
+        Usuario usuarioPorDefecto = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.parse("2026-01-01T00:00:00Z"));
+        usuarioPorDefecto.setPasswordHash("$2a$10$hashpass");
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(usuarioPorDefecto));
     }
 
     private static Cliente cliente() {
@@ -251,5 +271,166 @@ class PerfilServiceTest {
         Set<String> resultado = servicio.eliminarCategoriaFavorita(ID, "cat-otra");
 
         assertThat(resultado).containsExactly("cat-tecnologia");
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Obtener configuración de seguridad de cliente")
+    void obtenerConfiguracionSeguridad_devuelveEstadoActual() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(true);
+        u.setTercerFactorCorreoHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+        when(configuracionesTotp.findByUsuarioId(ID)).thenReturn(Optional.empty());
+
+        ConfiguracionSeguridadDto dto = servicio.obtenerConfiguracionSeguridad(ID);
+
+        assertThat(dto.segundoFactorHabilitado()).isTrue();
+        assertThat(dto.tercerFactorHabilitado()).isFalse();
+        assertThat(dto.totpConfigurado()).isFalse();
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Conmutar 2FA persiste el cambio en MongoDB sin borrado físico")
+    void conmutarSegundoFactor_persisteEnUsuarioSinBorradoFisico() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        ConfiguracionSeguridadDto dto = servicio.conmutarSegundoFactor(ID, true);
+
+        assertThat(u.isSegundoFactorTotpHabilitado()).isTrue();
+        verify(usuarioRepository).save(u);
+        assertThat(dto.segundoFactorHabilitado()).isTrue();
+    }
+
+    @Test
+    @DisplayName("HDU 367 / HM-02: Rechazar peticiones con activo nulo o vacío {}")
+    void conmutarSegundoFactor_conPeticionVacia_lanzaBadRequest() {
+        ActualizarFactorDto vacia = new ActualizarFactorDto(null, null);
+
+        assertThatThrownBy(() -> servicio.conmutarSegundoFactor(ID, vacia))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST))
+                .hasMessageContaining("El estado del factor es obligatorio");
+    }
+
+    @Test
+    @DisplayName("HDU 367 / HM-02: Desactivar 2FA sin contraseña lanza Bad Request")
+    void desactivarSegundoFactor_sinContrasena_lanzaBadRequest() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        assertThatThrownBy(() -> servicio.conmutarSegundoFactor(ID, false))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST))
+                .hasMessageContaining("contraseña actual");
+    }
+
+    @Test
+    @DisplayName("HDU 367 / HM-02: Desactivar 2FA con contraseña incorrecta lanza Bad Request")
+    void desactivarSegundoFactor_conContrasenaIncorrecta_lanzaBadRequest() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setPasswordHash("$2a$10$hashpass");
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+        when(passwordEncoder.matches("pass-erronea", "$2a$10$hashpass")).thenReturn(false);
+
+        ActualizarFactorDto peticion = new ActualizarFactorDto(false, "pass-erronea");
+
+        assertThatThrownBy(() -> servicio.conmutarSegundoFactor(ID, peticion))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST))
+                .hasMessageContaining("contraseña actual es incorrecta");
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372 / HM-02: Desactivar 2FA con contraseña correcta desactiva en cascada 3FA y notifica por correo")
+    void conmutarSegundoFactor_alDesactivarConContrasena_desactivaTambienTercerFactorYNotifica() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(true);
+        u.setTercerFactorCorreoHabilitado(true);
+        u.setPasswordHash("$2a$10$hashpass");
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+        when(passwordEncoder.matches("ContrasenaValida123!", "$2a$10$hashpass")).thenReturn(true);
+
+        ActualizarFactorDto peticion = new ActualizarFactorDto(false, "ContrasenaValida123!");
+        ConfiguracionSeguridadDto dto = servicio.conmutarSegundoFactor(ID, peticion);
+
+        assertThat(u.isSegundoFactorTotpHabilitado()).isFalse();
+        assertThat(u.isTercerFactorCorreoHabilitado()).isFalse();
+        verify(usuarioRepository).save(u);
+        verify(correoService).enviarNotificacionCambioSeguridad("laura@esibuy.com", "segundo factor (2FA)", false);
+        assertThat(dto.segundoFactorHabilitado()).isFalse();
+        assertThat(dto.tercerFactorHabilitado()).isFalse();
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Conmutar 3FA cuando 2FA está inactivo lanza Bad Request")
+    void conmutarTercerFactor_cuandoSegundoFactorInactivo_lanzaExcepcion() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(false);
+        u.setTercerFactorCorreoHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        assertThatThrownBy(() -> servicio.conmutarTercerFactor(ID, true))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST))
+                .hasMessageContaining("segundo factor");
+    }
+
+    @Test
+    @DisplayName("HDU 367 / Tarea 372: Conmutar 3FA cuando 2FA está activo persiste el cambio sin borrado físico")
+    void conmutarTercerFactor_cuandoSegundoFactorActivo_persisteEnUsuarioSinBorradoFisico() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(true);
+        u.setTercerFactorCorreoHabilitado(false);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        ConfiguracionSeguridadDto dto = servicio.conmutarTercerFactor(ID, true);
+
+        assertThat(u.isTercerFactorCorreoHabilitado()).isTrue();
+        verify(usuarioRepository).save(u);
+        assertThat(dto.tercerFactorHabilitado()).isTrue();
+    }
+
+    @Test
+    @DisplayName("HDU 367 / HM-02: Desactivar 3FA sin contraseña lanza Bad Request")
+    void desactivarTercerFactor_sinContrasena_lanzaBadRequest() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(true);
+        u.setTercerFactorCorreoHabilitado(true);
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+
+        assertThatThrownBy(() -> servicio.conmutarTercerFactor(ID, false))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST))
+                .hasMessageContaining("contraseña actual");
+    }
+
+    @Test
+    @DisplayName("HDU 367 / HM-02: Desactivar 3FA con contraseña correcta desactiva 3FA y notifica")
+    void desactivarTercerFactor_conContrasenaCorrecta_desactivaYNotifica() {
+        Usuario u = new Usuario(ID, "Laura", "García", "laura@esibuy.com", RolUsuario.CLIENTE,
+                EstadoUsuario.ACTIVO, Instant.now());
+        u.setSegundoFactorTotpHabilitado(true);
+        u.setTercerFactorCorreoHabilitado(true);
+        u.setPasswordHash("$2a$10$hashpass");
+        when(usuarioRepository.findById(ID)).thenReturn(Optional.of(u));
+        when(passwordEncoder.matches("ContrasenaValida123!", "$2a$10$hashpass")).thenReturn(true);
+
+        ActualizarFactorDto peticion = new ActualizarFactorDto(false, "ContrasenaValida123!");
+        ConfiguracionSeguridadDto dto = servicio.conmutarTercerFactor(ID, peticion);
+
+        assertThat(u.isTercerFactorCorreoHabilitado()).isFalse();
+        verify(usuarioRepository).save(u);
+        verify(correoService).enviarNotificacionCambioSeguridad("laura@esibuy.com", "tercer factor (3FA)", false);
+        assertThat(dto.tercerFactorHabilitado()).isFalse();
     }
 }

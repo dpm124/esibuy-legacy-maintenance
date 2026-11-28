@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { RolUsuario } from '../../types/usuario';
 import {
   ProcesoAutenticacionMfa,
+  RespuestaInicioMfa,
   VinculacionTotpPreparada,
   ContinuacionMfaRespuesta,
   CodigosRespaldoMfa
@@ -51,9 +52,9 @@ export class AutenticacionService {
    */
   iniciarMfa(
     credenciales: CredencialesInicioSesion
-  ): Observable<ProcesoAutenticacionMfa> {
+  ): Observable<RespuestaInicioMfa> {
 
-    return this.http.post<ProcesoAutenticacionMfa>(
+    return this.http.post<RespuestaInicioMfa>(
       URL_INICIO_MFA,
       credenciales
     );

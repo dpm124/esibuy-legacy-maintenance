@@ -51,6 +51,11 @@ describe('Perfil (HU-03 y HU-35)', () => {
     fixture.detectChanges();
     http.expectOne(URL_PERFIL).flush(PERFIL);
     http.expectOne(`${URL_CATEGORIAS}/publicas`).flush(CATEGORIAS_MOCK);
+    http.expectOne(`${URL_PERFIL}/seguridad`).flush({
+      segundoFactorHabilitado: false,
+      tercerFactorHabilitado: false,
+      totpConfigurado: false,
+    });
     fixture.detectChanges();
   });
 
@@ -367,6 +372,126 @@ describe('Perfil (HU-03 y HU-35)', () => {
 
     expect(elemento.querySelector('.perfil-categorias .aviso-error')?.textContent).toContain(
       'No se pudo conectar con ESIBuy',
+    );
+  });
+
+  it('HDU 367 / Tarea 373: presenta los controles de seguridad de la cuenta con 2FA y 3FA', () => {
+    expect(elemento.querySelector('.perfil-seguridad')).toBeTruthy();
+    expect(elemento.querySelector('#switch-2fa')).toBeTruthy();
+    expect(elemento.querySelector('#switch-3fa')).toBeTruthy();
+
+    const switch3fa = elemento.querySelector('#switch-3fa') as HTMLInputElement;
+    expect(switch3fa.disabled).toBe(true);
+    expect(elemento.querySelector('.factor-advertencia')?.textContent).toContain(
+      'Debes activar el segundo factor (2FA)',
+    );
+  });
+
+  it('HDU 367 / Tarea 373: conmutar 2FA realiza petición PATCH y actualiza la vista', () => {
+    const switch2fa = elemento.querySelector('#switch-2fa') as HTMLInputElement;
+    switch2fa.click();
+    fixture.detectChanges();
+
+    const peticion = http.expectOne(`${URL_PERFIL}/seguridad/2fa`);
+    expect(peticion.request.method).toBe('PATCH');
+    expect(peticion.request.body).toEqual({ activo: true });
+
+    peticion.flush({
+      segundoFactorHabilitado: true,
+      tercerFactorHabilitado: false,
+      totpConfigurado: true,
+    });
+    fixture.detectChanges();
+
+    expect(switch2fa.checked).toBe(true);
+    expect(elemento.querySelector('.perfil-seguridad .aviso-exito')?.textContent).toContain(
+      'Segundo factor (2FA) activado correctamente.',
+    );
+
+    const switch3fa = elemento.querySelector('#switch-3fa') as HTMLInputElement;
+    expect(switch3fa.disabled).toBe(false);
+  });
+
+  it('HDU 367 / Tarea 373: conmutar 3FA cuando 2FA está activo realiza petición PATCH', () => {
+    const componente = fixture.componentInstance;
+    (componente as any).configuracionSeguridad.set({
+      segundoFactorHabilitado: true,
+      tercerFactorHabilitado: false,
+      totpConfigurado: true,
+    });
+    fixture.detectChanges();
+
+    const switch3fa = elemento.querySelector('#switch-3fa') as HTMLInputElement;
+    expect(switch3fa.disabled).toBe(false);
+
+    switch3fa.click();
+    fixture.detectChanges();
+
+    const peticion = http.expectOne(`${URL_PERFIL}/seguridad/3fa`);
+    expect(peticion.request.method).toBe('PATCH');
+    expect(peticion.request.body).toEqual({ activo: true });
+
+    peticion.flush({
+      segundoFactorHabilitado: true,
+      tercerFactorHabilitado: true,
+      totpConfigurado: true,
+    });
+    fixture.detectChanges();
+
+    expect(switch3fa.checked).toBe(true);
+    expect(elemento.querySelector('.perfil-seguridad .aviso-exito')?.textContent).toContain(
+      'Tercer factor (3FA) por correo electrónico activado correctamente.',
+    );
+  });
+
+  it('HDU 367 / HM-02: al desactivar 2FA abre diálogo pidiendo contraseña actual para confirmar', () => {
+    const componente = fixture.componentInstance;
+    (componente as any).configuracionSeguridad.set({
+      segundoFactorHabilitado: true,
+      tercerFactorHabilitado: false,
+      totpConfigurado: true,
+    });
+    fixture.detectChanges();
+
+    const switch2fa = elemento.querySelector('#switch-2fa') as HTMLInputElement;
+    expect(switch2fa.checked).toBe(true);
+
+    // Usuario desmarca el switch
+    switch2fa.click();
+    fixture.detectChanges();
+
+    // El switch permanece visualmente activo mientras no se confirme
+    expect(switch2fa.checked).toBe(true);
+    // Aparece el modal de confirmación con el campo de contraseña
+    const inputPass = elemento.querySelector('#input-contrasena-factor') as HTMLInputElement;
+    expect(inputPass).toBeTruthy();
+
+    // Escribir la contraseña
+    inputPass.value = 'MiClave123!';
+    inputPass.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    // Confirmar en el modal
+    const botonConfirmar = elemento.querySelector('.campo-confirmacion-seguridad')
+      ?.closest('app-dialogo-confirmacion')
+      ?.querySelector('.boton-confirmar') as HTMLButtonElement;
+    botonConfirmar.click();
+    fixture.detectChanges();
+
+    const peticion = http.expectOne(`${URL_PERFIL}/seguridad/2fa`);
+    expect(peticion.request.method).toBe('PATCH');
+    expect(peticion.request.body).toEqual({ activo: false, contrasenaActual: 'MiClave123!' });
+
+    peticion.flush({
+      segundoFactorHabilitado: false,
+      tercerFactorHabilitado: false,
+      totpConfigurado: true,
+    });
+    fixture.detectChanges();
+
+    expect(switch2fa.checked).toBe(false);
+    expect(elemento.querySelector('.perfil-seguridad .aviso-exito')?.textContent).toContain(
+      'Segundo factor (2FA) desactivado.',
     );
   });
 });

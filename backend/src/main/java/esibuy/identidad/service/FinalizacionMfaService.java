@@ -3,6 +3,7 @@ package esibuy.identidad.service;
 
 import java.time.Instant;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -34,6 +35,7 @@ public class FinalizacionMfaService {
     private final PoliticaTercerFactorService politica;
     private final SesionService sesiones;
     private final MongoTemplate mongoTemplate;
+    private final ControlIntentosAutenticacionService controlIntentos;
 
     public FinalizacionMfaService(
             AutenticacionPendienteService procesos,
@@ -41,12 +43,24 @@ public class FinalizacionMfaService {
             PoliticaTercerFactorService politica,
             SesionService sesiones,
             MongoTemplate mongoTemplate) {
+        this(procesos, usuarios, politica, sesiones, mongoTemplate, null);
+    }
+
+    @Autowired
+    public FinalizacionMfaService(
+            AutenticacionPendienteService procesos,
+            UsuarioRepository usuarios,
+            PoliticaTercerFactorService politica,
+            SesionService sesiones,
+            MongoTemplate mongoTemplate,
+            @Autowired(required = false) ControlIntentosAutenticacionService controlIntentos) {
 
         this.procesos = procesos;
         this.usuarios = usuarios;
         this.politica = politica;
         this.sesiones = sesiones;
         this.mongoTemplate = mongoTemplate;
+        this.controlIntentos = controlIntentos;
     }
 
     /**
@@ -99,6 +113,10 @@ public class FinalizacionMfaService {
         }
 
         consumirProceso(proceso);
+
+        if (controlIntentos != null) {
+            controlIntentos.reiniciarIntentosCuenta(usuario.getEmail(), usuario.getId());
+        }
 
         // Solo se llega aquí después de consumir
         // correctamente el proceso temporal.

@@ -27,6 +27,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import esibuy.identidad.dto.ActualizarFactorDto;
+import esibuy.identidad.dto.ConfiguracionSeguridadDto;
 import esibuy.identidad.dto.ModificarPerfilPeticion;
 import esibuy.identidad.dto.PerfilClienteDto;
 import esibuy.identidad.model.TipoCliente;
@@ -253,5 +255,66 @@ class PerfilControllerTest {
                         """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void obtenerConfiguracionSeguridad_devuelveEstadoFactores() throws Exception {
+        when(perfilService.obtenerConfiguracionSeguridad("cliente-1"))
+                .thenReturn(new ConfiguracionSeguridadDto(true, false, true));
+
+        mockMvc.perform(get("/api/perfil/seguridad")
+                .principal(() -> "cliente-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.segundoFactorHabilitado").value(true))
+                .andExpect(jsonPath("$.tercerFactorHabilitado").value(false))
+                .andExpect(jsonPath("$.totpConfigurado").value(true));
+    }
+
+    @Test
+    void conmutarSegundoFactorPatch_devuelveNuevoEstado() throws Exception {
+        when(perfilService.conmutarSegundoFactor(eq("cliente-1"), any(ActualizarFactorDto.class)))
+                .thenReturn(new ConfiguracionSeguridadDto(true, false, true));
+
+        mockMvc.perform(patch("/api/perfil/seguridad/2fa")
+                .principal(() -> "cliente-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"activo": true}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.segundoFactorHabilitado").value(true));
+    }
+
+    @Test
+    void conmutarSegundoFactorPatch_conPeticionVacia_devuelve400() throws Exception {
+        mockMvc.perform(patch("/api/perfil/seguridad/2fa")
+                .principal(() -> "cliente-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void conmutarTercerFactorPatch_devuelveNuevoEstado() throws Exception {
+        when(perfilService.conmutarTercerFactor(eq("cliente-1"), any(ActualizarFactorDto.class)))
+                .thenReturn(new ConfiguracionSeguridadDto(false, true, false));
+
+        mockMvc.perform(patch("/api/perfil/seguridad/3fa")
+                .principal(() -> "cliente-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"activo": true}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tercerFactorHabilitado").value(true));
+    }
+
+    @Test
+    void conmutarTercerFactorPatch_conPeticionVacia_devuelve400() throws Exception {
+        mockMvc.perform(patch("/api/perfil/seguridad/3fa")
+                .principal(() -> "cliente-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+                .andExpect(status().isBadRequest());
     }
 }

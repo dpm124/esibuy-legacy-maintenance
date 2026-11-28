@@ -16,6 +16,7 @@ import {
 } from '../../services/identidad/sesion.service';
 
 import { ProcesoAutenticacionMfa } from '../../types/autenticacion-mfa';
+import { RolUsuario } from '../../types/usuario';
 
 @Component({
   selector: 'app-inicio-sesion',
@@ -109,12 +110,30 @@ export class InicioSesionPage {
       })
       .pipe(finalize(() => (this.cargando = false)))
       .subscribe({
-        next: (proceso) => {
-          this.procesoMfa = proceso;
+        next: (respuesta) => {
+          if (respuesta.tokenAcceso && respuesta.rol && respuesta.email) {
+            // HDU 367 / Tarea 373: Acceso directo cuando los factores están desactivados
+            this.contrasena = '';
+            this.mensajeError = '';
+            this.entrar({
+              tokenAcceso: respuesta.tokenAcceso,
+              rol: respuesta.rol as RolUsuario,
+              email: respuesta.email,
+              nombre: respuesta.nombre ?? '',
+              imagen: respuesta.imagen ?? null,
+            });
+            return;
+          }
 
-          // La contraseña ya no es necesaria.
-          this.contrasena = '';
-          this.mensajeError = '';
+          if (respuesta.tokenProceso && respuesta.estado) {
+            this.procesoMfa = {
+              tokenProceso: respuesta.tokenProceso,
+              estado: respuesta.estado,
+              fechaExpiracion: respuesta.fechaExpiracion ?? '',
+            };
+            this.contrasena = '';
+            this.mensajeError = '';
+          }
         },
         error: (error: unknown) =>
           this.gestionarErrorDeAcceso(error)
@@ -202,6 +221,13 @@ export class InicioSesionPage {
       if (error.status === 401) {
         this.mensajeError =
           'El correo electrónico o la contraseña no son correctos.';
+        return;
+      }
+
+      if (error.status === 429) {
+        this.mensajeError =
+          error.error?.mensaje ??
+          'Demasiados intentos. Inténtalo de nuevo más tarde.';
         return;
       }
 
@@ -304,6 +330,10 @@ export class InicioSesionPage {
         case 409:
           return 'No se puede continuar con este proceso. '
             + 'Inicia la autenticación de nuevo.';
+
+        case 429:
+          return error.error?.mensaje
+            ?? 'Has superado el número de intentos permitidos. Inténtalo más tarde.';
 
         case 503:
           return 'No se pudo enviar el correo. '
@@ -488,9 +518,10 @@ export class InicioSesionPage {
             + 'Inicia la autenticación de nuevo.';
 
         case 429:
-          return 'Has superado el número de intentos '
+          return error.error?.mensaje
+            ?? ('Has superado el número de intentos '
             + 'permitidos. Espera unos minutos antes '
-            + 'de volver a intentarlo.';
+            + 'de volver a intentarlo.');
 
         case 0:
           return 'No se pudo conectar con el servidor.';
@@ -797,6 +828,10 @@ export class InicioSesionPage {
         case 409:
           return 'El proceso ya no permite verificar '
             + 'este código. Inicia sesión de nuevo.';
+
+        case 429:
+          return error.error?.mensaje
+            ?? 'Has superado el número de intentos permitidos. Inténtalo más tarde.';
 
         case 0:
           return 'No se pudo conectar con el servidor.';
