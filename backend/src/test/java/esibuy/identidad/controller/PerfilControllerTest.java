@@ -159,6 +159,15 @@ class PerfilControllerTest {
     }
 
     @Test
+    void cancelarPremiumUsaElClienteAutenticadoYDevuelvePerfilNormal() throws Exception {
+        when(perfilService.cancelarPremium("cliente-1")).thenReturn(perfil(TipoCliente.NORMAL));
+
+        mockMvc.perform(delete(URL_PERFIL + "/suscripcion").principal(() -> "cliente-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipoCliente").value("NORMAL"));
+    }
+
+    @Test
     void modificarPerfilDeUnMenorDevuelve400() throws Exception {
         String nacimientoReciente = LocalDate.now().minusYears(10).toString();
 

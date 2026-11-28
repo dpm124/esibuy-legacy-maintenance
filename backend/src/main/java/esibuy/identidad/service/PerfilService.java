@@ -19,6 +19,7 @@ import esibuy.identidad.dto.ModificarPerfilPeticion;
 import esibuy.identidad.dto.PerfilClienteDto;
 import esibuy.identidad.model.Cliente;
 import esibuy.identidad.model.ConfiguracionTotp;
+import esibuy.identidad.model.TipoCliente;
 import esibuy.identidad.model.Usuario;
 import esibuy.identidad.repository.ClienteRepository;
 import esibuy.identidad.repository.ConfiguracionTotpRepository;
@@ -112,6 +113,24 @@ public class PerfilService {
     public PerfilClienteDto suscribirPremium(String idUsuario) {
         Usuario usuario = buscarUsuario(idUsuario);
         Cliente cliente = clienteService.darDeAltaPremium(idUsuario);
+        return aPerfil(usuario, cliente);
+    }
+
+    /**
+     * Qué: Cancela la suscripción Premium del cliente autenticado.
+     * Para qué: Devolver su cuenta al estado normal sin alterar los pedidos ya realizados.
+     * Cómo: Comprueba que sea Premium, cambia solo su ficha de cliente y devuelve el perfil actualizado.
+     */
+    public PerfilClienteDto cancelarPremium(String idUsuario) {
+        Usuario usuario = buscarUsuario(idUsuario);
+        Cliente cliente = buscarCliente(idUsuario);
+        if (cliente.getTipoCliente() != TipoCliente.PREMIUM) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Solo los clientes Premium pueden cancelar esta suscripción.");
+        }
+
+        cliente.setTipoCliente(TipoCliente.NORMAL);
+        clienteRepository.save(cliente);
         return aPerfil(usuario, cliente);
     }
 

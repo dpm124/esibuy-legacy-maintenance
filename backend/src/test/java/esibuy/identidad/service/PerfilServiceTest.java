@@ -4,14 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.Set;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,6 +38,9 @@ import esibuy.identidad.repository.ClienteRepository;
 import esibuy.identidad.repository.ConfiguracionTotpRepository;
 import esibuy.identidad.repository.UsuarioRepository;
 import esibuy.security.correo.CorreoService;
+import esibuy.tienda.model.LineaPedido;
+import esibuy.tienda.model.Producto;
+import esibuy.tienda.service.CrearLineasPedidoService;
 import esibuy.tienda.repository.CategoriaRepository;
 
 class PerfilServiceTest {
@@ -180,6 +186,49 @@ class PerfilServiceTest {
         assertThat(perfil.tipoCliente()).isEqualTo(TipoCliente.PREMIUM);
         assertThat(clienteNormal.getTipoCliente()).isEqualTo(TipoCliente.PREMIUM);
         verify(clienteRepository).save(clienteNormal);
+    }
+
+    @Test
+    @DisplayName("TASK 409: Cancelar Premium devuelve el perfil como normal y deja de habilitar sus descuentos")
+    void cancelarPremium_actualizaAPerfilNormal() {
+        Cliente clientePremium = cliente();
+        clientePremium.setTipoCliente(TipoCliente.PREMIUM);
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(clientePremium));
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PerfilClienteDto perfil = servicio.cancelarPremium(ID);
+
+        assertThat(perfil.tipoCliente()).isEqualTo(TipoCliente.NORMAL);
+        assertThat(clientePremium.getTipoCliente()).isEqualTo(TipoCliente.NORMAL);
+        assertThat(clienteService.esPremium(ID)).isFalse();
+        Producto producto = new Producto();
+        producto.setId(new ObjectId());
+        producto.setVendedorId(new ObjectId());
+        producto.setNombre("Teclado");
+        producto.setPrecio(new BigDecimal("40.00"));
+        producto.setDescuento(new BigDecimal("5"));
+        producto.setDescuentoPremium(new BigDecimal("20"));
+        LineaPedido lineaCompraPosterior = new CrearLineasPedidoService()
+                .crear(producto, 1, clienteService.esPremium(ID));
+        assertThat(lineaCompraPosterior.getDescuentoAplicado()).isEqualByComparingTo("5");
+        verify(clienteRepository).save(clientePremium);
+    }
+
+    @Test
+    @DisplayName("TASK 409: Un cliente normal no puede cancelar Premium")
+    void cancelarPremium_clienteNormal_lanza403SinGuardar() {
+        Cliente clienteNormal = cliente();
+        when(clienteRepository.findByUsuarioId(ID)).thenReturn(Optional.of(clienteNormal));
+
+        assertThatThrownBy(() -> servicio.cancelarPremium(ID))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> {
+                    ResponseStatusException rse = (ResponseStatusException) ex;
+                    assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                });
+
+        assertThat(clienteNormal.getTipoCliente()).isEqualTo(TipoCliente.NORMAL);
+        verify(clienteRepository, never()).save(any(Cliente.class));
     }
 
     @Test
