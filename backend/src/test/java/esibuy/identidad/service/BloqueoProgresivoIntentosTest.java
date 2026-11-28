@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import com.mongodb.client.result.UpdateResult;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.UpdateDefinition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -318,6 +321,8 @@ class BloqueoProgresivoIntentosTest {
         // Simulamos que el usuario estuvo inactivo más de 10 minutos (ej. 15 minutos)
         ContadorIntentosAutenticacion contador = baseDatosEnMemoria.values().iterator().next();
         contador.setUltimoIntento(Instant.now().minusSeconds(900));
+        // Con ese tiempo de inactividad el bloqueo de 30 segundos ya habria vencido
+        contador.setBloqueadoHasta(Instant.now().minusSeconds(870));
 
         // Al intentar tras 15 minutos, debe iniciar una ventana limpia desde cero (Nivel 0)
         assertTrue(controlIntentos.permitirIntento(Factor.CONTRASENA, correo));
@@ -341,6 +346,10 @@ class BloqueoProgresivoIntentosTest {
 
         AutenticacionPendienteService servicio = new AutenticacionPendienteService(
                 mongoTemplate, codigoCorreoService, pendienteRepository, mockControl);
+
+        // La transicion en MongoDB modifica un documento (updateFirst devuelve un resultado)
+        when(mongoTemplate.updateFirst(any(Query.class), any(UpdateDefinition.class), eq(AutenticacionPendiente.class)))
+                .thenReturn(UpdateResult.acknowledged(1L, 1L, null));
 
         servicio.iniciarTercerFactor(tokenProceso);
 
