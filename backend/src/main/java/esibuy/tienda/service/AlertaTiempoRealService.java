@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -45,7 +46,7 @@ public class AlertaTiempoRealService {
         hilo.setDaemon(true);
         return hilo;
     });
-    private volatile Thread hiloChangeStream;
+    private final AtomicReference<Thread> hiloChangeStream = new AtomicReference<>();
     private volatile BsonDocument tokenReanudacion;
 
     public AlertaTiempoRealService(MongoTemplate mongoTemplate) {
@@ -62,7 +63,8 @@ public class AlertaTiempoRealService {
             // Otro nodo puede crearla a la vez; el Change Stream reintentará si Mongo aún no está disponible.
             LOGGER.debug("No se pudo preparar la colección de alertas antes de abrir el Change Stream", error);
         }
-        hiloChangeStream = Thread.ofVirtual().name("alertas-mongo-change-stream").start(this::escucharCambios);
+        hiloChangeStream.set(
+                Thread.ofVirtual().name("alertas-mongo-change-stream").start(this::escucharCambios));
         latidos.scheduleAtFixedRate(this::enviarLatidos, INTERVALO_LATIDO_SEGUNDOS,
                 INTERVALO_LATIDO_SEGUNDOS, TimeUnit.SECONDS);
     }
@@ -84,7 +86,7 @@ public class AlertaTiempoRealService {
 
     @PreDestroy
     void detener() {
-        Thread hilo = hiloChangeStream;
+        Thread hilo = hiloChangeStream.getAndSet(null);
         if (hilo != null) {
             hilo.interrupt();
         }
@@ -98,33 +100,42 @@ public class AlertaTiempoRealService {
                 Aggregates.match(Filters.eq("operationType", "insert")));
         while (!Thread.currentThread().isInterrupted()) {
             try {
-                ChangeStreamIterable<Document> flujo = mongoTemplate.getCollection(COLECCION_ALERTAS)
-                        .watch(filtroInserciones, Document.class)
-                        .maxAwaitTime(1, TimeUnit.SECONDS);
-                BsonDocument token = tokenReanudacion;
-                if (token != null) {
-                    flujo = flujo.resumeAfter(token);
-                }
-                try (MongoChangeStreamCursor<ChangeStreamDocument<Document>> cursor = flujo.cursor()) {
-                    while (!Thread.currentThread().isInterrupted() && cursor.hasNext()) {
-                        ChangeStreamDocument<Document> cambio = cursor.next();
-                        tokenReanudacion = cambio.getResumeToken();
-                        Document alerta = cambio.getFullDocument();
-                        if (alerta != null) {
-                            notificar(alerta.getString("usuarioId"));
-                        }
-                    }
-                }
+                consumirChangeStream(filtroInserciones);
             } catch (Exception error) {
-                if (!Thread.currentThread().isInterrupted()) {
-                    LOGGER.warn("Se ha interrumpido el Change Stream de alertas; se reintentará", error);
-                    try {
-                        Thread.sleep(1_000L);
-                    } catch (InterruptedException interrumpido) {
-                        Thread.currentThread().interrupt();
-                    }
+                manejarErrorChangeStream(error);
+            }
+        }
+    }
+
+    private void consumirChangeStream(List<Bson> filtroInserciones) {
+        ChangeStreamIterable<Document> flujo = mongoTemplate.getCollection(COLECCION_ALERTAS)
+                .watch(filtroInserciones, Document.class)
+                .maxAwaitTime(1, TimeUnit.SECONDS);
+        BsonDocument token = tokenReanudacion;
+        if (token != null) {
+            flujo = flujo.resumeAfter(token);
+        }
+        try (MongoChangeStreamCursor<ChangeStreamDocument<Document>> cursor = flujo.cursor()) {
+            while (!Thread.currentThread().isInterrupted() && cursor.hasNext()) {
+                ChangeStreamDocument<Document> cambio = cursor.next();
+                tokenReanudacion = cambio.getResumeToken();
+                Document alerta = cambio.getFullDocument();
+                if (alerta != null) {
+                    notificar(alerta.getString("usuarioId"));
                 }
             }
+        }
+    }
+
+    private void manejarErrorChangeStream(Exception error) {
+        if (Thread.currentThread().isInterrupted()) {
+            return;
+        }
+        LOGGER.warn("Se ha interrumpido el Change Stream de alertas; se reintentará", error);
+        try {
+            Thread.sleep(1_000L);
+        } catch (InterruptedException interrumpido) {
+            Thread.currentThread().interrupt();
         }
     }
 
