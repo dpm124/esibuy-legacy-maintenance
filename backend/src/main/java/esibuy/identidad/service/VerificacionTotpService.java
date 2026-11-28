@@ -10,6 +10,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -94,10 +95,26 @@ public class VerificacionTotpService {
                 ControlIntentosAutenticacionService.Factor.TOTP,
                 proceso.getUsuarioId())) {
 
-                throw new ResponseStatusException(
-                        HttpStatus.TOO_MANY_REQUESTS,
-                        "Demasiados intentos de verificación. "
-                                + "Inténtalo más tarde");
+            long segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
+                    ControlIntentosAutenticacionService.Factor.TOTP,
+                    proceso.getUsuarioId());
+            if (segundosRestantes <= 0) {
+                segundosRestantes = 30;
+            }
+            final long finalSegundos = segundosRestantes;
+
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Demasiados intentos de verificación. Inténtalo de nuevo en " + finalSegundos + " segundos") {
+                @Override
+                public HttpHeaders getHeaders() {
+                    HttpHeaders headers = new HttpHeaders();
+                    headers.set(
+                            HttpHeaders.RETRY_AFTER,
+                            String.valueOf(finalSegundos));
+                    return headers;
+                }
+            };
         }
 
         if (codigo == null || (!codigo.matches("\\d{6}") && !codigo.matches("\\d{8}"))) {
@@ -138,6 +155,9 @@ public class VerificacionTotpService {
         if (periodoValido.isPresent()) {
             long periodo = periodoValido.getAsLong();
             if (reservarPeriodoTotp(proceso, periodo)) {
+                controlIntentos.reiniciarIntentos(
+                        ControlIntentosAutenticacionService.Factor.TOTP,
+                        proceso.getUsuarioId());
                 return avanzarProcesoASegundoFactorVerificado(proceso);
             }
         }
@@ -195,6 +215,9 @@ public class VerificacionTotpService {
             return false;
         }
 
+        controlIntentos.reiniciarIntentos(
+                ControlIntentosAutenticacionService.Factor.TOTP,
+                proceso.getUsuarioId());
         return avanzarProcesoASegundoFactorVerificado(proceso);
     }
 

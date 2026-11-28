@@ -205,6 +205,13 @@ export class InicioSesionPage {
         return;
       }
 
+      if (error.status === 429) {
+        this.mensajeError =
+          error.error?.mensaje ??
+          'Demasiados intentos. Inténtalo de nuevo más tarde.';
+        return;
+      }
+
       if (error.status === 0) {
         this.mensajeError =
           'No se pudo conectar con ESIBuy. '
@@ -304,6 +311,10 @@ export class InicioSesionPage {
         case 409:
           return 'No se puede continuar con este proceso. '
             + 'Inicia la autenticación de nuevo.';
+
+        case 429:
+          return error.error?.mensaje
+            ?? 'Has superado el número de intentos permitidos. Inténtalo más tarde.';
 
         case 503:
           return 'No se pudo enviar el correo. '
@@ -488,9 +499,10 @@ export class InicioSesionPage {
             + 'Inicia la autenticación de nuevo.';
 
         case 429:
-          return 'Has superado el número de intentos '
+          return error.error?.mensaje
+            ?? ('Has superado el número de intentos '
             + 'permitidos. Espera unos minutos antes '
-            + 'de volver a intentarlo.';
+            + 'de volver a intentarlo.');
 
         case 0:
           return 'No se pudo conectar con el servidor.';
@@ -797,6 +809,10 @@ export class InicioSesionPage {
         case 409:
           return 'El proceso ya no permite verificar '
             + 'este código. Inicia sesión de nuevo.';
+
+        case 429:
+          return error.error?.mensaje
+            ?? 'Has superado el número de intentos permitidos. Inténtalo más tarde.';
 
         case 0:
           return 'No se pudo conectar con el servidor.';
