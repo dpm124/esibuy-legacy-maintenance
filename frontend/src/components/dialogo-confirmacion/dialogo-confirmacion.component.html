@@ -1,5 +1,7 @@
 <app-ventana-modal [titulo]="titulo()" (cerrar)="cancelar.emit()">
-  <p class="mensaje">{{ mensaje() }}</p>
+  @if (mensaje()) {
+    <p class="mensaje">{{ mensaje() }}</p>
+  }
   <ng-content />
   <div class="acciones">
     <button type="button" class="secondary-button" (click)="cancelar.emit()">{{ textoCancelar() }}</button>

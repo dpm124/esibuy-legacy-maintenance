@@ -574,14 +574,22 @@
 @if (confirmandoBajaPremium()) {
   <app-dialogo-confirmacion
     titulo="¿Seguro que quieres dejar Premium?"
-    mensaje="¡Qué pena que te vayas! Premium te da acceso a descuentos exclusivos y productos especiales. Si cancelas, perderás estos beneficios en tus próximas compras. Tus pedidos ya realizados y sus precios no cambiarán. ¿Prefieres conservar tus ventajas o continuar con la cancelación?"
+    mensaje=""
     textoCancelar="No, conservar mis ventajas"
     [textoConfirmar]="procesandoBajaPremium() ? 'Cancelando…' : 'Sí, cancelar Premium'"
     [peligroso]="true"
     [ocupado]="procesandoBajaPremium()"
     (confirmar)="confirmarBajaPremium()"
     (cancelar)="cancelarBajaPremium()"
-  />
+  >
+    <div class="mensaje-cancelacion-premium">
+      <p>
+        Nos gustaría que siguieras disfrutando de todas las ventajas de tu suscripción Premium, como los
+        <strong>descuentos exclusivos</strong> y los beneficios especiales en tus compras.
+      </p>
+      <p>Si cancelas, perderás estas ventajas y tu cuenta volverá a ser una cuenta estándar.</p>
+    </div>
+  </app-dialogo-confirmacion>
 }
 
 @if (faseBaja() === 'primer-aviso') {
