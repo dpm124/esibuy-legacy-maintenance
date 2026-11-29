@@ -456,10 +456,9 @@ public class AutenticacionPendienteService {
                 return false;
         }
 
-        if (controlIntentos != null) {
-            if (!controlIntentos.permitirIntento(
-                    ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
-                    proceso.getUsuarioId())) {
+        if (controlIntentos != null && !controlIntentos.permitirIntento(
+                ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
+                proceso.getUsuarioId())) {
 
             long segundosRestantes = controlIntentos.obtenerSegundosRestantesBloqueo(
                     ControlIntentosAutenticacionService.Factor.CODIGO_CORREO,
@@ -481,7 +480,6 @@ public class AutenticacionPendienteService {
                     return headers;
                 }
             };
-            }
         }
 
         Instant ahora = Instant.now();

@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -47,6 +48,7 @@ public class PerfilService {
             ConfiguracionTotpRepository configuracionesTotp) {
         this(usuarioRepository, clienteRepository, categoriaRepository, clienteService, configuracionesTotp, null, null);
     }
+
     @Autowired
     public PerfilService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
             CategoriaRepository categoriaRepository, ClienteService clienteService,
