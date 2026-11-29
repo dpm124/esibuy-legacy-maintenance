@@ -320,4 +320,43 @@ describe('InicioSesionPage', () => {
       fechaExpiracion: '2030-01-01T00:00:00Z',
     });
   });
+
+  it('muestra la verificación por correo tras aceptar el segundo factor', () => {
+    const tokenProceso = 'token-vendedor';
+    const verificarSegundoFactor = vi.fn().mockReturnValue(of(void 0));
+    const continuarMfa = vi.fn().mockReturnValue(of({
+      resultado: 'TERCER_FACTOR_REQUERIDO',
+    }));
+    const guardarSesion = vi.fn();
+
+    TestBed.configureTestingModule({
+      imports: [InicioSesionPage],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AutenticacionService,
+          useValue: { verificarSegundoFactor, continuarMfa },
+        },
+        { provide: SesionService, useValue: { guardarSesion } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(InicioSesionPage);
+    const pagina = fixture.componentInstance;
+    pagina.procesoMfa = {
+      tokenProceso,
+      estado: 'SEGUNDO_FACTOR_PENDIENTE',
+      fechaExpiracion: '2030-01-01T00:00:00Z',
+    };
+    pagina.codigoTotp = '123456';
+
+    pagina.verificarSegundoFactor();
+    fixture.detectChanges();
+
+    expect(verificarSegundoFactor).toHaveBeenCalledWith(tokenProceso, '123456');
+    expect(continuarMfa).toHaveBeenCalledWith(tokenProceso);
+    expect(pagina.procesoMfa?.estado).toBe('TERCER_FACTOR_PENDIENTE');
+    expect(fixture.nativeElement.querySelector('#codigo-tercer-factor')).not.toBeNull();
+    expect(guardarSesion).not.toHaveBeenCalled();
+  });
 });

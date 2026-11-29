@@ -102,6 +102,30 @@ class InicioAutenticacionMfaServiceTest {
     }
 
     @Test
+    void debeSolicitarConfiguracionTotpParaVendedorSinTotp() {
+        prepararUsuario(RolUsuario.VENDEDOR);
+
+        when(configuracionesTotp.findByUsuarioId(USUARIO_ID))
+                .thenReturn(Optional.empty());
+
+        EstadoAutenticacion estado = EstadoAutenticacion
+                .CONFIRMACION_CORREO_CONFIGURACION_PENDIENTE;
+
+        when(procesos.iniciarProceso(USUARIO_ID, estado))
+                .thenReturn(crearRespuesta(estado));
+
+        ProcesoAutenticacionCreado resultado =
+                servicio.iniciarAutenticacion(CORREO, CONTRASENA, IP_PRUEBA);
+
+        assertEquals(estado, resultado.estado());
+        assertNull(resultado.tokenAcceso());
+        assertNotNull(resultado.tokenProceso());
+
+        verify(procesos).iniciarProceso(USUARIO_ID, estado);
+        verifyNoInteractions(sesionService);
+    }
+
+    @Test
     void debeExpedirTokenDirectoSiClienteTieneFactoresInactivos() {
         prepararUsuario(RolUsuario.CLIENTE);
         when(usuario.isSegundoFactorTotpHabilitado()).thenReturn(false);
