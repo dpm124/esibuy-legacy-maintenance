@@ -573,7 +573,7 @@
 
 @if (confirmandoBajaPremium()) {
   <app-dialogo-confirmacion
-    titulo="¿Seguro que quieres dejar Premium?"
+    titulo="¿Seguro que quieres renunciar a tus ventajas Premium?"
     mensaje=""
     textoCancelar="No, conservar mis ventajas"
     [textoConfirmar]="procesandoBajaPremium() ? 'Cancelando…' : 'Sí, cancelar Premium'"
@@ -583,11 +583,7 @@
     (cancelar)="cancelarBajaPremium()"
   >
     <div class="mensaje-cancelacion-premium">
-      <p>
-        Nos gustaría que siguieras disfrutando de todas las ventajas de tu suscripción Premium, como los
-        <strong>descuentos exclusivos</strong> y los beneficios especiales en tus compras.
-      </p>
-      <p>Si cancelas, perderás estas ventajas y tu cuenta volverá a ser una cuenta estándar.</p>
+      <p>Estás a un paso de perder tus descuentos exclusivos.</p>
     </div>
   </app-dialogo-confirmacion>
 }

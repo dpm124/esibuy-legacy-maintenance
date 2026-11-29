@@ -242,11 +242,10 @@ describe('Perfil (HU-03 y HU-35)', () => {
     expect(elemento.querySelector('.boton-cancelar-premium')).not.toBeNull();
     pulsar('.boton-cancelar-premium');
     const dialogo = elemento.querySelector('app-dialogo-confirmacion');
-    expect(dialogo?.textContent).toContain('Nos gustaría que siguieras disfrutando de todas las ventajas de tu suscripción Premium');
-    expect(dialogo?.textContent).toContain('Si cancelas, perderás estas ventajas y tu cuenta volverá a ser una cuenta estándar.');
+    expect(dialogo?.textContent).toContain('¿Seguro que quieres renunciar a tus ventajas Premium?');
+    expect(dialogo?.textContent).toContain('Estás a un paso de perder tus descuentos exclusivos.');
     expect(dialogo?.textContent).toContain('No, conservar mis ventajas');
-    expect(dialogo?.querySelectorAll('.mensaje-cancelacion-premium p')).toHaveLength(2);
-    expect(dialogo?.querySelector('.mensaje-cancelacion-premium strong')?.textContent).toBe('descuentos exclusivos');
+    expect(dialogo?.querySelectorAll('.mensaje-cancelacion-premium p')).toHaveLength(1);
     http.expectNone(`${URL_PERFIL}/suscripcion`);
 
     pulsar('app-dialogo-confirmacion .secondary-button');
