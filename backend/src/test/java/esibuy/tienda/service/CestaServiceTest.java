@@ -124,6 +124,48 @@ class CestaServiceTest {
     }
 
     @Test
+    void obtenerCestaAlSuscribirseActualizaElDescuentoPremiumDeUnaCestaAbierta() {
+        Pedido cestaAbierta = crearCestaConLinea(ID_VENDEDOR, ID_PRODUCTO, 1);
+        cestaAbierta.establecerLinea(new LineaPedido(ID_PRODUCTO, ID_VENDEDOR, "Teclado", null,
+                new BigDecimal("100.00"), new BigDecimal("10"), 1));
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        when(pedidoRepository.findByClienteIdAndEstado(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(cestaAbierta));
+        when(productoRepository.findAllById(List.of(ID_PRODUCTO))).thenReturn(List.of(producto));
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(true);
+        when(tiendaRepository.obtenerNombresComerciales(any())).thenReturn(Map.of(ID_VENDEDOR, NOMBRE_TIENDA));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        CestaRespuestaDto cesta = cestaService.obtenerCesta(ID_CLIENTE_TEXTO);
+
+        assertEquals(new BigDecimal("30"), cesta.tiendas().get(0).lineas().get(0).descuentoAplicado());
+        assertEquals(new BigDecimal("70.00"), cesta.tiendas().get(0).total());
+        assertEquals(new BigDecimal("30"), cestaAbierta.getLineas().get(0).getDescuentoAplicado());
+        verify(pedidoRepository).save(cestaAbierta);
+    }
+
+    @Test
+    void obtenerCestaAlCancelarPremiumRetiraElDescuentoPremiumDeUnaCestaAbierta() {
+        Pedido cestaAbierta = crearCestaConLinea(ID_VENDEDOR, ID_PRODUCTO, 1);
+        cestaAbierta.establecerLinea(new LineaPedido(ID_PRODUCTO, ID_VENDEDOR, "Teclado", null,
+                new BigDecimal("100.00"), new BigDecimal("30"), 1));
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        when(pedidoRepository.findByClienteIdAndEstado(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(cestaAbierta));
+        when(productoRepository.findAllById(List.of(ID_PRODUCTO))).thenReturn(List.of(producto));
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(false);
+        when(tiendaRepository.obtenerNombresComerciales(any())).thenReturn(Map.of(ID_VENDEDOR, NOMBRE_TIENDA));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        CestaRespuestaDto cesta = cestaService.obtenerCesta(ID_CLIENTE_TEXTO);
+
+        assertEquals(new BigDecimal("10"), cesta.tiendas().get(0).lineas().get(0).descuentoAplicado());
+        assertEquals(new BigDecimal("90.00"), cesta.tiendas().get(0).total());
+        assertEquals(new BigDecimal("10"), cestaAbierta.getLineas().get(0).getDescuentoAplicado());
+        verify(pedidoRepository).save(cestaAbierta);
+    }
+
+    @Test
     void anadirProductoDeOtraTiendaCreaOtraCestaSinMezclarlas() {
         prepararProducto(ID_OTRO_VENDEDOR, "10.00", "0", "0", 5, true);
         Pedido cestaDeLaPrimeraTienda = crearCestaConLinea(ID_VENDEDOR, new ObjectId(), 1);
@@ -233,16 +275,25 @@ class CestaServiceTest {
 
     private void prepararProducto(ObjectId vendedorId, String precio, String descuento,
             String descuentoPremium, int stock, boolean disponible) {
+        Producto producto = crearProductoConDescuentos(precio, descuento, descuentoPremium);
+        producto.setVendedorId(vendedorId);
+        producto.setStock(stock);
+        producto.setDisponible(disponible);
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+    }
+
+    private Producto crearProductoConDescuentos(String precio, String descuento, String descuentoPremium) {
         Producto producto = new Producto();
         producto.setId(ID_PRODUCTO);
-        producto.setVendedorId(vendedorId);
+        producto.setVendedorId(ID_VENDEDOR);
         producto.setNombre("Teclado");
         producto.setPrecio(new BigDecimal(precio));
         producto.setDescuento(new BigDecimal(descuento));
         producto.setDescuentoPremium(new BigDecimal(descuentoPremium));
-        producto.setStock(stock);
-        producto.setDisponible(disponible);
-        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+        producto.setStock(10);
+        producto.setDisponible(true);
+
+        return producto;
     }
 
     private void prepararGuardadoDeCestaNueva(ObjectId vendedorId) {
