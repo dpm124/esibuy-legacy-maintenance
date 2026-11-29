@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -258,6 +259,25 @@ class PedidoServiceTest {
         assertEquals(2, pedidos.size());
         assertTrue(pedidos.stream().anyMatch(pedido -> pedido.estado().equals("FINALIZADO")));
         assertTrue(pedidos.stream().anyMatch(pedido -> pedido.estado().equals("CANCELADO")));
+    }
+
+    @Test
+    void listarPedidoFinalizadoConservaElPrecioPremiumGuardadoEnElPedido() {
+        Pedido finalizado = crearCesta();
+        finalizado.establecerLinea(new LineaPedido(ID_PRODUCTO, ID_VENDEDOR, "Teclado", null,
+                new BigDecimal("50.00"), new BigDecimal("20.00"), 2));
+        ReflectionTestUtils.setField(finalizado, "estado", EstadoPedido.FINALIZADO);
+        when(pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(finalizado));
+
+        List<PedidoRespuestaDto> pedidos = pedidoService.listarPedidos(ID_CLIENTE_TEXTO);
+
+        assertEquals(EstadoPedido.FINALIZADO.name(), pedidos.get(0).estado());
+        assertEquals(new BigDecimal("50.00"), pedidos.get(0).lineas().get(0).precioUnitario());
+        assertEquals(new BigDecimal("20.00"), pedidos.get(0).lineas().get(0).descuentoAplicado());
+        assertEquals(new BigDecimal("80.00"), pedidos.get(0).lineas().get(0).subtotal());
+        assertEquals(new BigDecimal("80.00"), pedidos.get(0).total());
+        verifyNoInteractions(clienteService);
     }
 
     @Test
