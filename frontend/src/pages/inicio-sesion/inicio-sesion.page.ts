@@ -15,7 +15,10 @@ import {
   SesionService
 } from '../../services/identidad/sesion.service';
 
-import { ProcesoAutenticacionMfa } from '../../types/autenticacion-mfa';
+import {
+  ProcesoAutenticacionMfa,
+  TipoLimiteEnvioCodigo
+} from '../../types/autenticacion-mfa';
 import { RolUsuario } from '../../types/usuario';
 
 @Component({
@@ -51,6 +54,7 @@ export class InicioSesionPage {
 
   listoParaFinalizar = false;
   mostrarReintentoTercerFactor = false;
+  limiteEnvioCorreoAlcanzado = false;
 
   codigoTercerFactor = '';
 
@@ -204,6 +208,7 @@ export class InicioSesionPage {
     this.listoParaFinalizar = false;
     this.codigoTercerFactor = '';
     this.mostrarReintentoTercerFactor = false;
+    this.limiteEnvioCorreoAlcanzado = false;
   }
 
   private gestionarErrorDeAcceso(error: unknown): void {
@@ -332,6 +337,10 @@ export class InicioSesionPage {
             + 'Inicia la autenticación de nuevo.';
 
         case 429:
+          if (this.esLimiteEnvioCorreo(error)) {
+            return this.mensajeLimiteEnvioCorreo(error);
+          }
+
           return error.error?.mensaje
             ?? 'Has superado el número de intentos permitidos. Inténtalo más tarde.';
 
@@ -588,14 +597,62 @@ export class InicioSesionPage {
 
         error: (error: unknown) => {
           this.cargando = false;
+          this.limiteEnvioCorreoAlcanzado =
+            this.esLimiteEnvioCorreo(error);
           this.mostrarReintentoTercerFactor =
-            error instanceof HttpErrorResponse &&
-            error.status === 503;
+            this.limiteEnvioCorreoAlcanzado ||
+            (error instanceof HttpErrorResponse &&
+              error.status === 503);
 
           this.mensajeErrorCodigo =
             this.obtenerErrorCorreo(error);
         }
       });
+  }
+
+  private esLimiteEnvioCorreo(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 429) {
+      return false;
+    }
+
+    const cuerpo = error.error as { disponibleDesde?: unknown } | null;
+    return typeof cuerpo?.disponibleDesde === 'string'
+      && Number.isFinite(Date.parse(cuerpo.disponibleDesde));
+  }
+
+  private mensajeLimiteEnvioCorreo(error: HttpErrorResponse): string {
+    const cuerpo = error.error as {
+      disponibleDesde?: unknown;
+      tipoLimite?: TipoLimiteEnvioCodigo;
+    } | null;
+
+    if (typeof cuerpo?.disponibleDesde !== 'string') {
+      return 'Has alcanzado el límite de envíos de correos. '
+        + 'Inténtalo de nuevo más tarde.';
+    }
+
+    const disponibleDesde = new Date(cuerpo.disponibleDesde);
+    if (!Number.isFinite(disponibleDesde.getTime())) {
+      return 'Has alcanzado el límite de envíos de correos. '
+        + 'Inténtalo de nuevo más tarde.';
+    }
+
+    const fechaHora = disponibleDesde.toLocaleString('es-ES', {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    });
+    const reintento = `Podrás volver a intentarlo el ${fechaHora}.`;
+
+    switch (cuerpo.tipoLimite) {
+      case 'POR_HORA':
+        return `Has alcanzado el límite de 3 correos por hora. ${reintento}`;
+      case 'POR_DIA':
+        return `Has alcanzado el límite de 10 correos en 24 horas. ${reintento}`;
+      case 'AMBOS':
+        return `Has alcanzado los límites de 3 correos por hora y 10 en 24 horas. ${reintento}`;
+      default:
+        return `Has alcanzado el límite de envíos de correos. ${reintento}`;
+    }
   }
 
   
@@ -876,6 +933,7 @@ export class InicioSesionPage {
           };
 
           this.mostrarReintentoTercerFactor = false;
+          this.limiteEnvioCorreoAlcanzado = false;
           this.codigoTercerFactor = '';
           this.mensajeErrorCodigo = '';
         },
@@ -886,6 +944,7 @@ export class InicioSesionPage {
             error.status === 409
           ) {
             this.mostrarReintentoTercerFactor = false;
+            this.limiteEnvioCorreoAlcanzado = false;
 
             this.mensajeErrorCodigo =
               'No se puede recuperar el envío de este '
@@ -893,6 +952,8 @@ export class InicioSesionPage {
             return;
           }
 
+          this.limiteEnvioCorreoAlcanzado =
+            this.esLimiteEnvioCorreo(error);
           this.mensajeErrorCodigo =
             this.obtenerErrorCorreo(error);
         }

@@ -7,7 +7,9 @@ import static org.mockito.Mockito.*;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +20,8 @@ import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+
+import com.mongodb.client.result.UpdateResult;
 
 import esibuy.identidad.model.AutenticacionPendiente;
 import esibuy.identidad.model.EstadoAutenticacion;
@@ -82,6 +86,104 @@ class AutenticacionPendienteCorreoTest {
                 FinalidadCodigoCorreo.TERCER_FACTOR);
 
         assertEquals(Optional.of(CODIGO), resultado);
+    }
+
+    @Test
+    void debePermitirPrepararUnCodigoNuevoParaElMismoProceso() {
+        prepararProceso(EstadoAutenticacion.TERCER_FACTOR_PENDIENTE);
+
+        when(codigoCorreoService.generarCodigo())
+                .thenReturn(CODIGO, "654321");
+        when(codigoCorreoService.generarVerificador(
+                HASH_PROCESO,
+                FinalidadCodigoCorreo.TERCER_FACTOR,
+                CODIGO))
+                .thenReturn("verificador-anterior");
+        when(codigoCorreoService.generarVerificador(
+                HASH_PROCESO,
+                FinalidadCodigoCorreo.TERCER_FACTOR,
+                "654321"))
+                .thenReturn("verificador-nuevo");
+        when(mongoTemplate.findAndModify(
+                any(Query.class),
+                any(Update.class),
+                any(FindAndModifyOptions.class),
+                eq(AutenticacionPendiente.class)))
+                .thenReturn(crearProceso(
+                                EstadoAutenticacion.TERCER_FACTOR_PENDIENTE),
+                        crearProceso(
+                                EstadoAutenticacion.TERCER_FACTOR_PENDIENTE));
+
+        assertEquals(Optional.of(CODIGO), servicio.prepararCodigoCorreo(
+                TOKEN, FinalidadCodigoCorreo.TERCER_FACTOR));
+        assertEquals(Optional.of("654321"), servicio.prepararCodigoCorreo(
+                TOKEN, FinalidadCodigoCorreo.TERCER_FACTOR));
+
+        verify(mongoTemplate, times(2)).findAndModify(
+                any(Query.class),
+                any(Update.class),
+                any(FindAndModifyOptions.class),
+                eq(AutenticacionPendiente.class));
+    }
+
+    @Test
+    void codigoNuevoInvalidaElAnterior() {
+        prepararProceso(EstadoAutenticacion.TERCER_FACTOR_PENDIENTE);
+
+        AtomicReference<String> verificadorGuardado = new AtomicReference<>();
+        when(codigoCorreoService.generarCodigo())
+                .thenReturn(CODIGO, "654321");
+        when(codigoCorreoService.generarVerificador(
+                anyString(),
+                eq(FinalidadCodigoCorreo.TERCER_FACTOR),
+                anyString()))
+                .thenAnswer(invocacion ->
+                        "verificador-" + invocacion.getArgument(2));
+        when(mongoTemplate.findAndModify(
+                any(Query.class),
+                any(Update.class),
+                any(FindAndModifyOptions.class),
+                eq(AutenticacionPendiente.class)))
+                .thenAnswer(invocacion -> {
+                    Query consulta = invocacion.getArgument(0);
+                    Update actualizacion = invocacion.getArgument(1);
+                    Document cambios = actualizacion.getUpdateObject();
+                    Document nuevosValores = (Document) cambios.get("$set");
+
+                    if (nuevosValores != null
+                            && nuevosValores.containsKey(
+                                    "verificadorCodigoCorreo")) {
+                        verificadorGuardado.set(
+                                nuevosValores.getString(
+                                        "verificadorCodigoCorreo"));
+                        return crearProceso(
+                                EstadoAutenticacion.TERCER_FACTOR_PENDIENTE);
+                    }
+
+                    String verificadorSolicitado = consulta.getQueryObject()
+                            .getString("verificadorCodigoCorreo");
+                    return verificadorGuardado.get() != null
+                            && verificadorGuardado.get()
+                                    .equals(verificadorSolicitado)
+                            ? crearProceso(
+                                    EstadoAutenticacion.TERCER_FACTOR_PENDIENTE)
+                            : null;
+                });
+        when(mongoTemplate.updateFirst(
+                any(Query.class),
+                any(Update.class),
+                eq(AutenticacionPendiente.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
+        assertEquals(Optional.of(CODIGO), servicio.prepararCodigoCorreo(
+                TOKEN, FinalidadCodigoCorreo.TERCER_FACTOR));
+        assertEquals(Optional.of("654321"), servicio.prepararCodigoCorreo(
+                TOKEN, FinalidadCodigoCorreo.TERCER_FACTOR));
+
+        assertFalse(servicio.validarYConsumirCodigoCorreo(
+                TOKEN, FinalidadCodigoCorreo.TERCER_FACTOR, CODIGO));
+        assertTrue(servicio.validarYConsumirCodigoCorreo(
+                TOKEN, FinalidadCodigoCorreo.TERCER_FACTOR, "654321"));
     }
 
     @Test

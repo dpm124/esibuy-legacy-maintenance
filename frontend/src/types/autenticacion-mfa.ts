@@ -70,3 +70,8 @@ export interface CodigosRespaldoMfa {
   backupCodes: string[];
   mensaje: string;
 }
+
+export type TipoLimiteEnvioCodigo =
+  | 'POR_HORA'
+  | 'POR_DIA'
+  | 'AMBOS';
