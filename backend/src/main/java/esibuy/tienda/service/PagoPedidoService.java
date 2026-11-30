@@ -1,5 +1,7 @@
 package esibuy.tienda.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,14 +11,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import esibuy.exception.RecursoNoEncontradoException;
+import esibuy.identidad.service.ClienteService;
 import esibuy.tienda.dto.PedidoRespuestaDto;
 import esibuy.tienda.mapper.ConversorObjectId;
 import esibuy.tienda.mapper.PedidoMapper;
 import esibuy.tienda.model.EstadoPedido;
 import esibuy.tienda.model.LineaPedido;
 import esibuy.tienda.model.Pedido;
+import esibuy.tienda.model.Producto;
 import esibuy.tienda.repository.PedidoEstadoRepository;
 import esibuy.tienda.repository.PedidoRepository;
+import esibuy.tienda.repository.ProductoRepository;
 import esibuy.tienda.repository.ProductoStockRepository;
 
 /*
@@ -34,24 +39,38 @@ public class PagoPedidoService {
     private static final String MENSAJE_PEDIDO_SIN_PRODUCTOS = "El pedido no tiene productos";
     private static final String MENSAJE_SIN_DATOS_ENTREGA = "Confirma antes la dirección y el método de pago";
     private static final String MENSAJE_STOCK_INSUFICIENTE = "Ya no queda stock suficiente de: ";
+    private static final String MENSAJE_SOLO_PREMIUM = "Este producto es exclusivo para clientes Premium";
+    private static final String MENSAJE_PRODUCTO_RETIRADO = "Producto retirado de la tienda: ";
+    private static final BigDecimal DESCUENTO_MAXIMO = BigDecimal.valueOf(100);
+    private static final int ESCALA_IMPORTE = 2;
 
     private final PedidoRepository pedidoRepository;
     private final PedidoEstadoRepository pedidoEstadoRepository;
     private final ProductoStockRepository productoStockRepository;
+    private final ProductoRepository productoRepository;
+    private final ClienteService clienteService;
+    private final CrearLineasPedidoService crearLineasPedidoService;
 
     /**
      * Qué: Paga un pedido del cliente.
      * Para qué: Completar la compra y dejar el pedido pendiente de tramitar por el vendedor (HU-41).
-     * Cómo: Valida el pedido, lo reclama atómicamente como PAGADO y descuenta el stock una sola vez.
-     *     Si no se puede reservar todo el inventario, revierte las reservas y libera el pedido.
+     * Cómo: Revalida el acceso Premium y los precios, los guarda junto al cambio atómico a PAGADO y
+     *     descuenta el stock una sola vez. Si no se puede reservar todo el inventario, revierte las
+     *     reservas y libera el pedido.
      */
     public PagoPedidoService(
             PedidoRepository pedidoRepository,
             PedidoEstadoRepository pedidoEstadoRepository,
-            ProductoStockRepository productoStockRepository) {
+            ProductoStockRepository productoStockRepository,
+            ProductoRepository productoRepository,
+            ClienteService clienteService,
+            CrearLineasPedidoService crearLineasPedidoService) {
         this.pedidoRepository = pedidoRepository;
         this.pedidoEstadoRepository = pedidoEstadoRepository;
         this.productoStockRepository = productoStockRepository;
+        this.productoRepository = productoRepository;
+        this.clienteService = clienteService;
+        this.crearLineasPedidoService = crearLineasPedidoService;
     }
 
     /**
@@ -60,10 +79,13 @@ public class PagoPedidoService {
      * Cómo: Lo busca por id y cliente, y delega la comprobación del estado en validarPagable.
      */
     public PedidoRespuestaDto pagarPedido(String idCliente, String idPedido) {
-        buscarPedidoPagable(idCliente, idPedido);
+        Pedido pedidoPendiente = buscarPedidoPagable(idCliente, idPedido);
         ObjectId pedidoId = ConversorObjectId.aObjectId(idPedido);
         ObjectId clienteId = ConversorObjectId.aObjectId(idCliente);
-        Pedido pedido = pedidoEstadoRepository.marcarComoPagadoSiEstaEnProceso(pedidoId, clienteId)
+        List<LineaPedido> lineasActualizadas = recalcularLineas(pedidoPendiente, clienteService.esPremium(idCliente));
+        BigDecimal totalActualizado = calcularTotal(lineasActualizadas);
+        Pedido pedido = pedidoEstadoRepository.marcarComoPagadoSiEstaEnProceso(
+                        pedidoId, clienteId, lineasActualizadas, totalActualizado)
                 .orElseThrow(() -> conflictoTrasReclamarPago(idPedido, idCliente));
 
         try {
@@ -124,6 +146,28 @@ public class PagoPedidoService {
         if (!pedido.tieneDatosDeEntrega()) {
             throw crearConflicto(MENSAJE_SIN_DATOS_ENTREGA);
         }
+    }
+
+    private List<LineaPedido> recalcularLineas(Pedido pedido, boolean clientePremium) {
+        return pedido.getLineas().stream()
+                .map(linea -> {
+                    Producto producto = productoRepository.findById(linea.getProductoId())
+                            .orElseThrow(() -> new ResponseStatusException(
+                                    HttpStatus.CONFLICT, MENSAJE_PRODUCTO_RETIRADO + linea.getNombre()));
+                    if (producto.isSoloPremium() && !clientePremium) {
+                        throw new ResponseStatusException(HttpStatus.FORBIDDEN, MENSAJE_SOLO_PREMIUM);
+                    }
+                    crearLineasPedidoService.validarDisponibilidad(producto, linea.getCantidad());
+                    return crearLineasPedidoService.crear(producto, linea.getCantidad(), clientePremium);
+                })
+                .toList();
+    }
+
+    private BigDecimal calcularTotal(List<LineaPedido> lineas) {
+        return lineas.stream()
+                .map(LineaPedido::calcularSubtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(ESCALA_IMPORTE, RoundingMode.HALF_UP);
     }
 
     /**

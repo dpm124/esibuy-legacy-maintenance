@@ -1,6 +1,8 @@
 package esibuy.tienda.repository;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.bson.types.ObjectId;
@@ -12,6 +14,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 import esibuy.tienda.model.EstadoPedido;
+import esibuy.tienda.model.LineaPedido;
 import esibuy.tienda.model.Pedido;
 
 /*
@@ -39,15 +42,18 @@ public class PedidoEstadoRepository {
 
     /**
      * Reclama el pago de un pedido solo si continúa pendiente y pertenece al cliente autenticado.
-     * La comprobación y el cambio a PAGADO ocurren en una única operación atómica.
+     * La comprobación, el cambio a PAGADO y la actualización final de líneas y total ocurren en una única operación atómica.
      */
-    public Optional<Pedido> marcarComoPagadoSiEstaEnProceso(ObjectId pedidoId, ObjectId clienteId) {
+    public Optional<Pedido> marcarComoPagadoSiEstaEnProceso(
+            ObjectId pedidoId, ObjectId clienteId, List<LineaPedido> lineas, BigDecimal total) {
         Query consulta = Query.query(Criteria.where(CAMPO_ID).is(pedidoId)
                 .and(CAMPO_CLIENTE_ID).is(clienteId)
                 .and(CAMPO_ESTADO).is(EstadoPedido.EN_PROCESO.name()));
         Update cambio = new Update()
                 .set(CAMPO_ESTADO, EstadoPedido.PAGADO.name())
-                .set("fechaPago", Instant.now());
+                .set("fechaPago", Instant.now())
+                .set("lineas", lineas)
+                .set("total", total);
 
         return Optional.ofNullable(mongoTemplate.findAndModify(
                 consulta, cambio, FindAndModifyOptions.options().returnNew(true), Pedido.class));

@@ -107,6 +107,22 @@ class PedidoServiceTest {
     }
 
     @Test
+    void realizarPedidoRechazaProductoSoloPremiumSiElClienteCanceloLaSuscripcion() {
+        prepararPedido(crearCestaConUnaLinea());
+        prepararDatosDeEntrega();
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(false);
+        Producto productoPremium = crearProducto("25.00", 10);
+        productoPremium.setSoloPremium(true);
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(productoPremium));
+
+        ResponseStatusException excepcion = assertThrows(ResponseStatusException.class,
+                () -> pedidoService.realizarPedido(ID_CLIENTE_TEXTO, ID_PEDIDO_TEXTO, PETICION));
+
+        assertEquals(HttpStatus.FORBIDDEN, excepcion.getStatusCode());
+        verify(pedidoRepository, never()).save(any(Pedido.class));
+    }
+
+    @Test
     void realizarPedidoConElPedidoVacioLanzaConflicto() {
         prepararPedido(crearCesta());
 

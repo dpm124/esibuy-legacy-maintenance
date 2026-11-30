@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import org.bson.Document;
@@ -22,6 +24,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 
+import esibuy.tienda.model.LineaPedido;
 import esibuy.tienda.model.Pedido;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,13 +40,17 @@ class PedidoEstadoRepositoryTest {
     void reclamarPagoFiltraPorPedidoClienteYEstadoYActualizaEnUnaOperacion() {
         ObjectId pedidoId = new ObjectId();
         ObjectId clienteId = new ObjectId();
+        List<LineaPedido> lineas = List.of(new LineaPedido(
+                new ObjectId(), new ObjectId(), "Teclado", null,
+                new BigDecimal("20.00"), new BigDecimal("10"), 2));
+        BigDecimal total = new BigDecimal("36.00");
         Pedido pedidoActualizado = org.mockito.Mockito.mock(Pedido.class);
         when(mongoTemplate.findAndModify(
                 any(Query.class), any(Update.class), any(FindAndModifyOptions.class), eq(Pedido.class)))
                 .thenReturn(pedidoActualizado);
 
         Optional<Pedido> resultado =
-                pedidoEstadoRepository.marcarComoPagadoSiEstaEnProceso(pedidoId, clienteId);
+                pedidoEstadoRepository.marcarComoPagadoSiEstaEnProceso(pedidoId, clienteId, lineas, total);
 
         assertTrue(resultado.isPresent());
         assertEquals(pedidoActualizado, resultado.get());
@@ -57,7 +64,10 @@ class PedidoEstadoRepositoryTest {
         assertEquals(pedidoId, criterios.getObjectId("_id"));
         assertEquals(clienteId, criterios.getObjectId("clienteId"));
         assertEquals("EN_PROCESO", criterios.getString("estado"));
-        assertEquals("PAGADO", cambio.getValue().getUpdateObject().get("$set", Document.class).getString("estado"));
+        Document campos = cambio.getValue().getUpdateObject().get("$set", Document.class);
+        assertEquals("PAGADO", campos.getString("estado"));
+        assertEquals(lineas, campos.get("lineas"));
+        assertEquals(total, campos.get("total"));
         assertTrue(opciones.getValue().isReturnNew());
     }
 
