@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -103,6 +104,22 @@ class PedidoServiceTest {
         assertEquals(new BigDecimal("50.00"), pedido.total());
         assertEquals("Madrid", pedido.direccionEnvio().get("ciudad"));
         assertEquals("Visa terminada en 4242", pedido.metodoPago());
+    }
+
+    @Test
+    void realizarPedidoRechazaProductoSoloPremiumSiElClienteCanceloLaSuscripcion() {
+        prepararPedido(crearCestaConUnaLinea());
+        prepararDatosDeEntrega();
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(false);
+        Producto productoPremium = crearProducto("25.00", 10);
+        productoPremium.setSoloPremium(true);
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(productoPremium));
+
+        ResponseStatusException excepcion = assertThrows(ResponseStatusException.class,
+                () -> pedidoService.realizarPedido(ID_CLIENTE_TEXTO, ID_PEDIDO_TEXTO, PETICION));
+
+        assertEquals(HttpStatus.FORBIDDEN, excepcion.getStatusCode());
+        verify(pedidoRepository, never()).save(any(Pedido.class));
     }
 
     @Test
@@ -258,6 +275,25 @@ class PedidoServiceTest {
         assertEquals(2, pedidos.size());
         assertTrue(pedidos.stream().anyMatch(pedido -> pedido.estado().equals("FINALIZADO")));
         assertTrue(pedidos.stream().anyMatch(pedido -> pedido.estado().equals("CANCELADO")));
+    }
+
+    @Test
+    void listarPedidoFinalizadoConservaElPrecioPremiumGuardadoEnElPedido() {
+        Pedido finalizado = crearCesta();
+        finalizado.establecerLinea(new LineaPedido(ID_PRODUCTO, ID_VENDEDOR, "Teclado", null,
+                new BigDecimal("50.00"), new BigDecimal("20.00"), 2));
+        ReflectionTestUtils.setField(finalizado, "estado", EstadoPedido.FINALIZADO);
+        when(pedidoRepository.findByClienteIdAndEstadoNotOrderByFechaCreacionDesc(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(finalizado));
+
+        List<PedidoRespuestaDto> pedidos = pedidoService.listarPedidos(ID_CLIENTE_TEXTO);
+
+        assertEquals(EstadoPedido.FINALIZADO.name(), pedidos.get(0).estado());
+        assertEquals(new BigDecimal("50.00"), pedidos.get(0).lineas().get(0).precioUnitario());
+        assertEquals(new BigDecimal("20.00"), pedidos.get(0).lineas().get(0).descuentoAplicado());
+        assertEquals(new BigDecimal("80.00"), pedidos.get(0).lineas().get(0).subtotal());
+        assertEquals(new BigDecimal("80.00"), pedidos.get(0).total());
+        verifyNoInteractions(clienteService);
     }
 
     @Test

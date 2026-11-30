@@ -11,7 +11,9 @@ import { urlDelLogo } from '../../services/identidad/metodo-pago.service';
 import { EnlaceVolverComponent } from '../../components/enlace-volver/enlace-volver.component';
 
 const ESTADO_CONFLICTO = 409;
+const ESTADO_SIN_PERMISOS = 403;
 const MENSAJE_CONFLICTO_POR_DEFECTO = 'Revisa tu cesta: algún producto ya no está disponible.';
+const MENSAJE_PREMIUM = 'No puedes confirmar este pedido: contiene productos exclusivos para clientes Premium.';
 const CESTA_VACIA: CestaRespuesta = { tiendas: [], numeroArticulos: 0 };
 const OPCIONES_VACIAS: OpcionesPedido = { direcciones: [], metodosPago: [] };
 
@@ -46,9 +48,14 @@ export class PedidoNuevo implements OnInit {
     (this.tienda()?.lineas ?? []).some((linea) => linea.cantidad > linea.stockDisponible)
   );
 
+  hayProductosBloqueadosPorPremium = computed(() =>
+    (this.tienda()?.lineas ?? []).some((linea) => linea.bloqueadoPorPremium)
+  );
+
   puedeConfirmar = computed(() =>
     (this.tienda()?.lineas.length ?? 0) > 0
     && !this.hayProblemasDeStock()
+    && !this.hayProductosBloqueadosPorPremium()
     && this.direccionSeleccionada() !== ''
     && this.metodoPagoSeleccionado() !== ''
     && !this.enviando()
@@ -113,6 +120,10 @@ export class PedidoNuevo implements OnInit {
   }
 
   confirmarPedido(): void {
+    if (!this.puedeConfirmar()) {
+      return;
+    }
+
     this.enviando.set(true);
     this.mensajeAviso.set(null);
 
@@ -125,9 +136,11 @@ export class PedidoNuevo implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.mensajeAviso.set(
-            error.status === ESTADO_CONFLICTO
-              ? error.error?.message || MENSAJE_CONFLICTO_POR_DEFECTO
-              : 'No se pudo crear el pedido.'
+            error.status === ESTADO_SIN_PERMISOS
+              ? error.error?.message || MENSAJE_PREMIUM
+              : error.status === ESTADO_CONFLICTO
+                ? error.error?.message || MENSAJE_CONFLICTO_POR_DEFECTO
+                : 'No se pudo crear el pedido.'
           );
           this.enviando.set(false);
         },

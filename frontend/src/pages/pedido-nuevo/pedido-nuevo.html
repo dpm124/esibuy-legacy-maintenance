@@ -103,6 +103,11 @@
                   @if (linea.cantidad > linea.stockDisponible) {
                     <p class="aviso">Stock insuficiente: quedan {{ linea.stockDisponible }}.</p>
                   }
+                  @if (linea.bloqueadoPorPremium) {
+                    <p class="aviso" role="alert">
+                      No puedes comprar este producto: es exclusivo para clientes Premium.
+                    </p>
+                  }
                 </div>
 
                 <p class="linea-subtotal">
@@ -114,6 +119,9 @@
 
           @if (hayProblemasDeStock()) {
             <p class="aviso">Ajusta las cantidades en tu cesta para poder continuar.</p>
+          }
+          @if (hayProductosBloqueadosPorPremium()) {
+            <p class="aviso">Hazte Premium o quita los productos exclusivos para continuar.</p>
           }
         </section>
 

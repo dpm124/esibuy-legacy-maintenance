@@ -45,6 +45,7 @@ describe('Cesta', () => {
               descuentoAplicado: 0,
               cantidad: 1,
               stockDisponible,
+              bloqueadoPorPremium: false,
               subtotal: 10,
             },
           ],

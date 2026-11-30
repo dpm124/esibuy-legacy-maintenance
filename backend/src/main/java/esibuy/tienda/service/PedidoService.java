@@ -39,6 +39,7 @@ public class PedidoService {
     private static final String MENSAJE_PRODUCTO_RETIRADO = "Producto retirado de la tienda: ";
     private static final String MENSAJE_DIRECCION_NO_ENCONTRADA = "La dirección de envío no existe";
     private static final String MENSAJE_METODO_PAGO_NO_ENCONTRADO = "El método de pago no existe";
+    private static final String MENSAJE_SOLO_PREMIUM = "Este producto es exclusivo para clientes Premium";
 
     private final PedidoRepository pedidoRepository;
     private final ProductoRepository productoRepository;
@@ -187,6 +188,9 @@ public class PedidoService {
                         HttpStatus.CONFLICT, MENSAJE_PRODUCTO_RETIRADO + linea.getNombre()));
 
         crearLineasPedidoService.validarDisponibilidad(producto, linea.getCantidad());
+        if (producto.isSoloPremium() && !clientePremium) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, MENSAJE_SOLO_PREMIUM);
+        }
 
         return crearLineasPedidoService.crear(producto, linea.getCantidad(), clientePremium);
     }

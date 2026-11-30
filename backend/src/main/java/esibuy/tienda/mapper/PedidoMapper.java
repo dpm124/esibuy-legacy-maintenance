@@ -52,7 +52,8 @@ public final class PedidoMapper {
             Pedido pedido, String logoMetodoPago, Predicate<ObjectId> productoValorado) {
         List<LineaPedidoDto> lineas = pedido.getLineas().stream()
                 .map(linea -> aLineaDto(linea, null,
-                        productoValorado == null ? null : productoValorado.test(linea.getProductoId())))
+                        productoValorado == null ? null : productoValorado.test(linea.getProductoId()),
+                        null))
                 .toList();
 
         return new PedidoRespuestaDto(
@@ -74,10 +75,16 @@ public final class PedidoMapper {
      * Cómo: Copia los campos de la línea, calcula el subtotal y añade el stock solo si se indica.
      */
     public static LineaPedidoDto aLineaDto(LineaPedido linea, Integer stockDisponible) {
-        return aLineaDto(linea, stockDisponible, null);
+        return aLineaDto(linea, stockDisponible, null, null);
     }
 
-    private static LineaPedidoDto aLineaDto(LineaPedido linea, Integer stockDisponible, Boolean yaValorado) {
+    public static LineaPedidoDto aLineaCestaDto(
+            LineaPedido linea, Integer stockDisponible, boolean bloqueadoPorPremium) {
+        return aLineaDto(linea, stockDisponible, null, bloqueadoPorPremium);
+    }
+
+    private static LineaPedidoDto aLineaDto(
+            LineaPedido linea, Integer stockDisponible, Boolean yaValorado, Boolean bloqueadoPorPremium) {
         return new LineaPedidoDto(
                 linea.getProductoId().toHexString(),
                 linea.getNombre(),
@@ -87,7 +94,8 @@ public final class PedidoMapper {
                 linea.getCantidad(),
                 stockDisponible,
                 linea.calcularSubtotal(),
-                yaValorado);
+                yaValorado,
+                bloqueadoPorPremium);
     }
 
     /**

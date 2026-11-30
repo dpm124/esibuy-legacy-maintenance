@@ -11,6 +11,7 @@ import { VentanaModalComponent } from '../ventana-modal/ventana-modal.component'
 export class DialogoConfirmacionComponent {
   readonly titulo = input.required<string>();
   readonly mensaje = input.required<string>();
+  readonly textoCancelar = input('Cancelar');
   readonly textoConfirmar = input('Confirmar');
   readonly peligroso = input(false);
   readonly ocupado = input(false);

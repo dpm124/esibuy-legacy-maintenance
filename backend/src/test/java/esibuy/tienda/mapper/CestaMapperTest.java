@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ class CestaMapperTest {
         Pedido cesta = crearCesta(ID_VENDEDOR, 3);
 
         CestaRespuestaDto respuesta = CestaMapper.aRespuesta(
-                List.of(cesta), Map.of(ID_VENDEDOR, "TechStore"), Map.of(ID_PRODUCTO, 10));
+                List.of(cesta), Map.of(ID_VENDEDOR, "TechStore"), Map.of(ID_PRODUCTO, 10), Set.of());
 
         assertEquals(1, respuesta.tiendas().size());
         assertEquals("TechStore", respuesta.tiendas().get(0).nombreTienda());
@@ -44,7 +45,7 @@ class CestaMapperTest {
     @Test
     void unaTiendaSinNombreSeLlamaTiendaDesconocidaYSuProductoSinStockTieneCero() {
         CestaRespuestaDto respuesta = CestaMapper.aRespuesta(
-                List.of(crearCesta(ID_VENDEDOR, 1)), Map.of(), Map.of());
+                List.of(crearCesta(ID_VENDEDOR, 1)), Map.of(), Map.of(), Set.of());
 
         assertEquals("Tienda desconocida", respuesta.tiendas().get(0).nombreTienda());
         assertEquals(0, respuesta.tiendas().get(0).lineas().get(0).stockDisponible());
@@ -55,10 +56,18 @@ class CestaMapperTest {
         ObjectId otroVendedor = new ObjectId();
 
         CestaRespuestaDto respuesta = CestaMapper.aRespuesta(
-                List.of(crearCesta(ID_VENDEDOR, 2), crearCesta(otroVendedor, 4)), Map.of(), Map.of());
+                List.of(crearCesta(ID_VENDEDOR, 2), crearCesta(otroVendedor, 4)), Map.of(), Map.of(), Set.of());
 
         assertEquals(2, respuesta.tiendas().size());
         assertEquals(6, respuesta.numeroArticulos());
+    }
+
+    @Test
+    void marcaComoBloqueadoElProductoExclusivoParaUnClienteNormal() {
+        CestaRespuestaDto respuesta = CestaMapper.aRespuesta(
+                List.of(crearCesta(ID_VENDEDOR, 1)), Map.of(), Map.of(), Set.of(ID_PRODUCTO));
+
+        assertTrue(respuesta.tiendas().get(0).lineas().get(0).bloqueadoPorPremium());
     }
 
     private Pedido crearCesta(ObjectId vendedorId, int cantidad) {

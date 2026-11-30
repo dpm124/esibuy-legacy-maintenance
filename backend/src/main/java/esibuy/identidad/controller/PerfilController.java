@@ -87,6 +87,17 @@ public class PerfilController {
     }
 
     /**
+     * Qué: Endpoint DELETE /api/perfil/suscripcion: cancela Premium del cliente autenticado.
+     * Para qué: Permitir al propietario volver a ser cliente normal sin modificar sus pedidos.
+     * Cómo: Exige rol CLIENTE y usa el id de la sesión para delegar en PerfilService.
+     */
+    @DeleteMapping("/suscripcion")
+    @PreAuthorize("hasRole('CLIENTE')")
+    public PerfilClienteDto cancelarPremium(Principal cliente) {
+        return perfilService.cancelarPremium(cliente.getName());
+    }
+
+    /**
      * Qué: Endpoint GET /api/perfil/categorias-favoritas: consulta las categorías favoritas activas (HDU 288 / Tarea 308).
      * Para qué: Permitir al cliente autenticado visualizar sus categorías favoritas activas.
      * Cómo: Exige rol CLIENTE mediante @PreAuthorize("hasRole('CLIENTE')"), extrae el id del cliente del token

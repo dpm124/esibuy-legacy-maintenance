@@ -125,6 +125,11 @@
                         Stock insuficiente: quedan {{ linea.stockDisponible }}. Reduce la cantidad o quita el producto.
                       </p>
                     }
+                    @if (linea.bloqueadoPorPremium) {
+                      <p class="linea-aviso" role="alert">
+                        No puedes comprar este producto: es exclusivo para clientes Premium.
+                      </p>
+                    }
                   </div>
 
                   <div class="selector-cantidad">
@@ -133,7 +138,7 @@
                       class="icon-button"
                       title="Reducir cantidad"
                       [attr.aria-label]="'Reducir la cantidad de ' + linea.nombre"
-                      [disabled]="linea.cantidad <= 1"
+                      [disabled]="linea.cantidad <= 1 || linea.bloqueadoPorPremium"
                       (click)="disminuirCantidad(linea)">
                       −
                     </button>
@@ -145,7 +150,7 @@
                       class="icon-button"
                       title="Aumentar cantidad"
                       [attr.aria-label]="'Aumentar la cantidad de ' + linea.nombre"
-                      [disabled]="linea.cantidad >= linea.stockDisponible"
+                      [disabled]="linea.cantidad >= linea.stockDisponible || linea.bloqueadoPorPremium"
                       (click)="aumentarCantidad(linea)">
                       +
                     </button>
@@ -202,6 +207,9 @@
 
           @if (tieneProblemasDeStock(tienda)) {
             <p class="linea-aviso">Ajusta las cantidades marcadas para poder comprar.</p>
+          }
+          @if (tieneProductosBloqueadosPorPremium(tienda)) {
+            <p class="linea-aviso">Hazte Premium o quita los productos exclusivos para continuar.</p>
           }
         } @else {
           <p class="resumen-ayuda">Marca la tienda con la que quieres comprar para ver su resumen.</p>

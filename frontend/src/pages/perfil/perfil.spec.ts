@@ -233,6 +233,40 @@ describe('Perfil (HU-03 y HU-35)', () => {
     expect(elemento.querySelector('.perfil-tipo-premium')).not.toBeNull();
   });
 
+  it('TASK 409: Premium puede cancelar tras confirmar y su perfil pasa a cliente normal', () => {
+    pulsar('.boton-alta-premium');
+    pulsar('.boton-confirmar');
+    http.expectOne(`${URL_PERFIL}/suscripcion`).flush({ ...PERFIL, tipoCliente: 'PREMIUM' });
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.boton-cancelar-premium')).not.toBeNull();
+    pulsar('.boton-cancelar-premium');
+    const dialogo = elemento.querySelector('app-dialogo-confirmacion');
+    expect(dialogo?.textContent).toContain('¿Seguro que quieres renunciar a tus ventajas Premium?');
+    expect(dialogo?.textContent).toContain('Estás a un paso de perder tus descuentos exclusivos.');
+    expect(dialogo?.textContent).toContain('No, conservar mis ventajas');
+    expect(dialogo?.querySelectorAll('.mensaje-cancelacion-premium p')).toHaveLength(1);
+    http.expectNone(`${URL_PERFIL}/suscripcion`);
+
+    pulsar('app-dialogo-confirmacion .secondary-button');
+    http.expectNone(`${URL_PERFIL}/suscripcion`);
+    pulsar('.boton-cancelar-premium');
+    pulsar('.boton-confirmar');
+
+    const peticion = http.expectOne(`${URL_PERFIL}/suscripcion`);
+    expect(peticion.request.method).toBe('DELETE');
+    peticion.flush({ ...PERFIL, tipoCliente: 'NORMAL' });
+    fixture.detectChanges();
+
+    expect(elemento.querySelector('.perfil-tipo')?.textContent).toContain('Cliente Normal');
+    expect(elemento.querySelector('.boton-cancelar-premium')).toBeNull();
+    expect(elemento.querySelector('.boton-alta-premium')).not.toBeNull();
+  });
+
+  it('TASK 409: el perfil normal no muestra la opción de cancelar Premium', () => {
+    expect(elemento.querySelector('.boton-cancelar-premium')).toBeNull();
+  });
+
   it('HDU 329 / Tarea 331: muestra aviso amigable si el servidor rechaza con 403 y mantiene visible el estado normal', () => {
     pulsar('.boton-modificar');
     escribir('#perfil-nombre', 'Intento Invalido');

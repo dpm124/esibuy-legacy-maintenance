@@ -1,6 +1,7 @@
 package esibuy.tienda.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -112,15 +113,79 @@ class CestaServiceTest {
     }
 
     @Test
-    void elClientePremiumAcumulaSuDescuentoAlDelProducto() {
-        prepararProducto(ID_VENDEDOR, "100.00", "10", "20", 10, true);
+    void elClientePremiumPuedeAnadirProductoExclusivoYAcumulaSuDescuento() {
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        producto.setSoloPremium(true);
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+        when(productoRepository.findAllById(List.of(ID_PRODUCTO))).thenReturn(List.of(producto));
         prepararGuardadoDeCestaNueva(ID_VENDEDOR);
         when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(true);
 
         CestaRespuestaDto cesta = cestaService.anadirProducto(ID_CLIENTE_TEXTO,
                 new AnadirProductoDto(ID_PRODUCTO_TEXTO, 1));
 
+        assertFalse(cesta.tiendas().get(0).lineas().get(0).bloqueadoPorPremium());
+        assertEquals(new BigDecimal("30"), cesta.tiendas().get(0).lineas().get(0).descuentoAplicado());
         assertEquals(new BigDecimal("70.00"), cesta.tiendas().get(0).total());
+    }
+
+    @Test
+    void anadirProductoExclusivoRechazaAlClienteNormal() {
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        producto.setSoloPremium(true);
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(false);
+
+        ResponseStatusException excepcion = assertThrows(ResponseStatusException.class,
+                () -> cestaService.anadirProducto(ID_CLIENTE_TEXTO,
+                        new AnadirProductoDto(ID_PRODUCTO_TEXTO, 1)));
+
+        assertEquals(HttpStatus.FORBIDDEN, excepcion.getStatusCode());
+        verify(pedidoRepository, never()).save(any(Pedido.class));
+    }
+
+    @Test
+    void obtenerCestaAlSuscribirseActualizaElDescuentoPremiumDeUnaCestaAbierta() {
+        Pedido cestaAbierta = crearCestaConLinea(ID_VENDEDOR, ID_PRODUCTO, 1);
+        cestaAbierta.establecerLinea(new LineaPedido(ID_PRODUCTO, ID_VENDEDOR, "Teclado", null,
+                new BigDecimal("100.00"), new BigDecimal("10"), 1));
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        when(pedidoRepository.findByClienteIdAndEstado(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(cestaAbierta));
+        when(productoRepository.findAllById(List.of(ID_PRODUCTO))).thenReturn(List.of(producto));
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(true);
+        when(tiendaRepository.obtenerNombresComerciales(any())).thenReturn(Map.of(ID_VENDEDOR, NOMBRE_TIENDA));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        CestaRespuestaDto cesta = cestaService.obtenerCesta(ID_CLIENTE_TEXTO);
+
+        assertEquals(new BigDecimal("30"), cesta.tiendas().get(0).lineas().get(0).descuentoAplicado());
+        assertEquals(new BigDecimal("70.00"), cesta.tiendas().get(0).total());
+        assertEquals(new BigDecimal("30"), cestaAbierta.getLineas().get(0).getDescuentoAplicado());
+        verify(pedidoRepository).save(cestaAbierta);
+    }
+
+    @Test
+    void obtenerCestaAlCancelarPremiumRetiraElDescuentoPremiumDeUnaCestaAbierta() {
+        Pedido cestaAbierta = crearCestaConLinea(ID_VENDEDOR, ID_PRODUCTO, 1);
+        cestaAbierta.establecerLinea(new LineaPedido(ID_PRODUCTO, ID_VENDEDOR, "Teclado", null,
+                new BigDecimal("100.00"), new BigDecimal("30"), 1));
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        when(pedidoRepository.findByClienteIdAndEstado(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(cestaAbierta));
+        when(productoRepository.findAllById(List.of(ID_PRODUCTO))).thenReturn(List.of(producto));
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(false);
+        producto.setSoloPremium(true);
+        when(tiendaRepository.obtenerNombresComerciales(any())).thenReturn(Map.of(ID_VENDEDOR, NOMBRE_TIENDA));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        CestaRespuestaDto cesta = cestaService.obtenerCesta(ID_CLIENTE_TEXTO);
+
+        assertTrue(cesta.tiendas().get(0).lineas().get(0).bloqueadoPorPremium());
+        assertEquals(new BigDecimal("10"), cesta.tiendas().get(0).lineas().get(0).descuentoAplicado());
+        assertEquals(new BigDecimal("90.00"), cesta.tiendas().get(0).total());
+        assertEquals(new BigDecimal("10"), cestaAbierta.getLineas().get(0).getDescuentoAplicado());
+        verify(pedidoRepository).save(cestaAbierta);
     }
 
     @Test
@@ -204,6 +269,23 @@ class CestaServiceTest {
     }
 
     @Test
+    void modificarCantidadDeProductoExclusivoRechazaAlClienteNormal() {
+        Pedido cestaAbierta = crearCestaConLinea(ID_VENDEDOR, ID_PRODUCTO, 1);
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        producto.setSoloPremium(true);
+        when(pedidoRepository.findByClienteIdAndEstado(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(cestaAbierta));
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(false);
+
+        ResponseStatusException excepcion = assertThrows(ResponseStatusException.class,
+                () -> cestaService.modificarCantidad(ID_CLIENTE_TEXTO, ID_PRODUCTO_TEXTO, 2));
+
+        assertEquals(HttpStatus.FORBIDDEN, excepcion.getStatusCode());
+        verify(pedidoRepository, never()).save(any(Pedido.class));
+    }
+
+    @Test
     void eliminarUnProductoQuedandoOtrosGuardaLaCesta() {
         Pedido cesta = crearCestaConLinea(ID_VENDEDOR, ID_PRODUCTO, 2);
         cesta.establecerLinea(new LineaPedido(new ObjectId(), ID_VENDEDOR, "Otro", null,
@@ -233,16 +315,25 @@ class CestaServiceTest {
 
     private void prepararProducto(ObjectId vendedorId, String precio, String descuento,
             String descuentoPremium, int stock, boolean disponible) {
+        Producto producto = crearProductoConDescuentos(precio, descuento, descuentoPremium);
+        producto.setVendedorId(vendedorId);
+        producto.setStock(stock);
+        producto.setDisponible(disponible);
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+    }
+
+    private Producto crearProductoConDescuentos(String precio, String descuento, String descuentoPremium) {
         Producto producto = new Producto();
         producto.setId(ID_PRODUCTO);
-        producto.setVendedorId(vendedorId);
+        producto.setVendedorId(ID_VENDEDOR);
         producto.setNombre("Teclado");
         producto.setPrecio(new BigDecimal(precio));
         producto.setDescuento(new BigDecimal(descuento));
         producto.setDescuentoPremium(new BigDecimal(descuentoPremium));
-        producto.setStock(stock);
-        producto.setDisponible(disponible);
-        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+        producto.setStock(10);
+        producto.setDisponible(true);
+
+        return producto;
     }
 
     private void prepararGuardadoDeCestaNueva(ObjectId vendedorId) {

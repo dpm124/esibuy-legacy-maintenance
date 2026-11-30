@@ -39,7 +39,9 @@ export class Cesta implements OnInit {
   puedeComprar = computed(() => {
     const tienda = this.tiendaSeleccionada();
 
-    return tienda !== undefined && !this.tieneProblemasDeStock(tienda);
+    return tienda !== undefined
+      && !this.tieneProblemasDeStock(tienda)
+      && !this.tieneProductosBloqueadosPorPremium(tienda);
   });
 
   ngOnInit(): void {
@@ -90,6 +92,10 @@ export class Cesta implements OnInit {
 
   tieneProblemasDeStock(tienda: CestaTienda): boolean {
     return tienda.lineas.some((linea) => this.superaStock(linea));
+  }
+
+  tieneProductosBloqueadosPorPremium(tienda: CestaTienda): boolean {
+    return tienda.lineas.some((linea) => linea.bloqueadoPorPremium);
   }
 
   private aplicarCesta(cesta: CestaRespuesta): void {

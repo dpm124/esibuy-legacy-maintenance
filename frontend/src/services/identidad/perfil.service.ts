@@ -39,6 +39,15 @@ export class PerfilService {
   }
 
   /**
+   * Qué: Cancela la suscripción Premium del cliente autenticado.
+   * Para qué: Volver a una cuenta normal sin modificar los pedidos anteriores.
+   * Cómo: DELETE a /api/perfil/suscripcion y devuelve el perfil actualizado.
+   */
+  cancelarPremium(): Observable<PerfilCliente> {
+    return this.http.delete<PerfilCliente>(`${URL_PERFIL}/suscripcion`);
+  }
+
+  /**
    * Qué: Da de baja la cuenta del cliente con sesión.
    * Para qué: Eliminar su cuenta y sus datos personales (HU-36).
    * Cómo: DELETE a /api/perfil; el backend responde 204 si la baja se completa y 409 si tiene pedidos en

@@ -1,5 +1,6 @@
 package esibuy.tienda.service;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -76,7 +77,20 @@ public class CestaService {
             return CestaMapper.cestaVacia();
         }
 
-        return CestaMapper.aRespuesta(cestas, obtenerNombresTiendas(cestas), obtenerStockVendible(cestas));
+        List<Producto> productos = obtenerProductos(cestas);
+        boolean clientePremium = clienteService.esPremium(idCliente);
+        actualizarPrecios(cestas, productos, clientePremium);
+        Set<ObjectId> productosBloqueadosPorPremium = productos.stream()
+                .filter(Producto::isSoloPremium)
+                .filter(producto -> !clientePremium)
+                .map(Producto::getId)
+                .collect(Collectors.toSet());
+
+        return CestaMapper.aRespuesta(
+                cestas,
+                obtenerNombresTiendas(cestas),
+                obtenerStockVendible(productos),
+                productosBloqueadosPorPremium);
     }
 
     /**
@@ -88,7 +102,6 @@ public class CestaService {
     public CestaRespuestaDto anadirProducto(String idCliente, AnadirProductoDto peticion) {
         ObjectId clienteId = ConversorObjectId.aObjectId(idCliente);
         Producto producto = buscarProductoDisponible(ConversorObjectId.aObjectId(peticion.productoId()));
-        validarAccesoPremium(producto, idCliente);
         Pedido cesta = pedidoRepository
                 .findByClienteIdAndVendedorIdAndEstado(clienteId, producto.getVendedorId(), EstadoPedido.EN_PROCESO)
                 .orElseGet(() -> Pedido.nuevaCesta(clienteId, producto.getVendedorId()));
@@ -151,9 +164,10 @@ public class CestaService {
     /**
      * Qué: Guarda una línea con la cantidad indicada en la cesta.
      * Para qué: Aplicar el precio y el descuento correctos según el tipo de cliente (HU-39).
-     * Cómo: Valida el stock, averigua si el cliente es Premium, crea la línea y guarda la cesta.
+     * Cómo: Valida el acceso Premium y el stock, crea la línea con el descuento correspondiente y guarda la cesta.
      */
     private void guardarLinea(Pedido cesta, Producto producto, int cantidad, String idCliente) {
+        validarAccesoPremium(producto, idCliente);
         validarStock(producto, cantidad);
         boolean clientePremium = clienteService.esPremium(idCliente);
         cesta.establecerLinea(crearLineasPedidoService.crear(producto, cantidad, clientePremium));
@@ -235,17 +249,64 @@ public class CestaService {
     }
 
     /**
-     * Qué: Obtiene el stock vendible actual de los productos de las cestas.
-     * Para qué: Avisar en la cesta de los productos que se han quedado sin stock suficiente.
-     * Cómo: Consulta los productos de todas las líneas y calcula su stock vendible.
+     * Qué: Actualiza los precios guardados en las cestas abiertas con el tipo de cliente actual.
+     * Para qué: Reflejar inmediatamente los descuentos vigentes al volver a consultar la cesta tras cambiar
+     *     la suscripción Premium, sin alterar pedidos ya confirmados.
+     * Cómo: Recalcula cada línea usando los productos actuales y persiste solo las cestas cuyo precio o
+     *     descuento haya cambiado.
      */
-    private Map<ObjectId, Integer> obtenerStockVendible(List<Pedido> cestas) {
+    private void actualizarPrecios(List<Pedido> cestas, List<Producto> productos, boolean clientePremium) {
+        Map<ObjectId, Producto> productosPorId = productos.stream()
+                .collect(Collectors.toMap(Producto::getId, producto -> producto));
+
+        for (Pedido cesta : cestas) {
+            boolean modificada = false;
+            for (LineaPedido linea : List.copyOf(cesta.getLineas())) {
+                Producto producto = productosPorId.get(linea.getProductoId());
+                if (producto == null) {
+                    continue;
+                }
+
+                LineaPedido lineaActualizada = crearLineasPedidoService.crear(
+                        producto, linea.getCantidad(), clientePremium);
+                if (difiereElPrecio(linea, lineaActualizada)) {
+                    cesta.establecerLinea(lineaActualizada);
+                    modificada = true;
+                }
+            }
+            if (modificada) {
+                pedidoRepository.save(cesta);
+            }
+        }
+    }
+
+    private boolean difiereElPrecio(LineaPedido lineaActual, LineaPedido lineaActualizada) {
+        return difiereValor(lineaActual.getPrecioUnitario(), lineaActualizada.getPrecioUnitario())
+                || difiereValor(lineaActual.getDescuentoAplicado(), lineaActualizada.getDescuentoAplicado());
+    }
+
+    private boolean difiereValor(BigDecimal valorActual, BigDecimal valorActualizado) {
+        return valorActual == null
+                ? valorActualizado != null
+                : valorActualizado == null || valorActual.compareTo(valorActualizado) != 0;
+    }
+
+    private List<Producto> obtenerProductos(List<Pedido> cestas) {
         List<ObjectId> idsProductos = cestas.stream()
                 .flatMap(cesta -> cesta.getLineas().stream())
                 .map(LineaPedido::getProductoId)
                 .toList();
 
-        return productoRepository.findAllById(idsProductos).stream()
+        return productoRepository.findAllById(idsProductos);
+    }
+
+    /**
+     * Qué: Obtiene el stock vendible actual de los productos de las cestas.
+     * Para qué: Avisar en la cesta de los productos que se han quedado sin stock suficiente.
+     * Cómo: Consulta los productos de todas las líneas y calcula su stock vendible.
+     */
+    private Map<ObjectId, Integer> obtenerStockVendible(List<Producto> productos) {
+        return productos.stream()
                 .collect(Collectors.toMap(Producto::getId, this::calcularStockVendible));
     }
 
