@@ -2,6 +2,7 @@ package esibuy.tienda.mapper;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.bson.types.ObjectId;
 
@@ -30,9 +31,10 @@ public final class CestaMapper {
     public static CestaRespuestaDto aRespuesta(
             List<Pedido> cestas,
             Map<ObjectId, String> nombresTiendas,
-            Map<ObjectId, Integer> stockPorProducto) {
+            Map<ObjectId, Integer> stockPorProducto,
+            Set<ObjectId> productosBloqueadosPorPremium) {
         List<CestaTiendaDto> tiendas = cestas.stream()
-                .map(cesta -> aTienda(cesta, nombresTiendas, stockPorProducto))
+                .map(cesta -> aTienda(cesta, nombresTiendas, stockPorProducto, productosBloqueadosPorPremium))
                 .toList();
         int numeroArticulos = tiendas.stream().mapToInt(CestaTiendaDto::numeroArticulos).sum();
 
@@ -56,10 +58,13 @@ public final class CestaMapper {
     private static CestaTiendaDto aTienda(
             Pedido cesta,
             Map<ObjectId, String> nombresTiendas,
-            Map<ObjectId, Integer> stockPorProducto) {
+            Map<ObjectId, Integer> stockPorProducto,
+            Set<ObjectId> productosBloqueadosPorPremium) {
         List<LineaPedidoDto> lineas = cesta.getLineas().stream()
-                .map(linea -> PedidoMapper.aLineaDto(
-                        linea, stockPorProducto.getOrDefault(linea.getProductoId(), SIN_STOCK)))
+                .map(linea -> PedidoMapper.aLineaCestaDto(
+                        linea,
+                        stockPorProducto.getOrDefault(linea.getProductoId(), SIN_STOCK),
+                        productosBloqueadosPorPremium.contains(linea.getProductoId())))
                 .toList();
 
         return new CestaTiendaDto(

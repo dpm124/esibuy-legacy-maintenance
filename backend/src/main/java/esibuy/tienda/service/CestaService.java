@@ -78,9 +78,19 @@ public class CestaService {
         }
 
         List<Producto> productos = obtenerProductos(cestas);
-        actualizarPrecios(cestas, productos, clienteService.esPremium(idCliente));
+        boolean clientePremium = clienteService.esPremium(idCliente);
+        actualizarPrecios(cestas, productos, clientePremium);
+        Set<ObjectId> productosBloqueadosPorPremium = productos.stream()
+                .filter(Producto::isSoloPremium)
+                .filter(producto -> !clientePremium)
+                .map(Producto::getId)
+                .collect(Collectors.toSet());
 
-        return CestaMapper.aRespuesta(cestas, obtenerNombresTiendas(cestas), obtenerStockVendible(productos));
+        return CestaMapper.aRespuesta(
+                cestas,
+                obtenerNombresTiendas(cestas),
+                obtenerStockVendible(productos),
+                productosBloqueadosPorPremium);
     }
 
     /**

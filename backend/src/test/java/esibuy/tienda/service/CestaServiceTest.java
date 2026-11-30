@@ -154,11 +154,13 @@ class CestaServiceTest {
                 .thenReturn(List.of(cestaAbierta));
         when(productoRepository.findAllById(List.of(ID_PRODUCTO))).thenReturn(List.of(producto));
         when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(false);
+        producto.setSoloPremium(true);
         when(tiendaRepository.obtenerNombresComerciales(any())).thenReturn(Map.of(ID_VENDEDOR, NOMBRE_TIENDA));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
 
         CestaRespuestaDto cesta = cestaService.obtenerCesta(ID_CLIENTE_TEXTO);
 
+        assertTrue(cesta.tiendas().get(0).lineas().get(0).bloqueadoPorPremium());
         assertEquals(new BigDecimal("10"), cesta.tiendas().get(0).lineas().get(0).descuentoAplicado());
         assertEquals(new BigDecimal("90.00"), cesta.tiendas().get(0).total());
         assertEquals(new BigDecimal("10"), cestaAbierta.getLineas().get(0).getDescuentoAplicado());
