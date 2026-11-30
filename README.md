@@ -1,6 +1,6 @@
 # 🔄 esiBuy · Mantenimiento de Software Heredado y Auditoría de Seguridad
 
-[![Java](https://img.shields.io/badge/Java-17%2B-orange.svg)](https://www.oracle.com/java/)
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Angular](https://img.shields.io/badge/Angular-18%2B-DD0031.svg)](https://angular.dev/)
 [![Security](https://img.shields.io/badge/Security-OWASP%20%7C%202FA%20%7C%20AES--256-red.svg)](https://owasp.org/)
