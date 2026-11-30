@@ -1,6 +1,7 @@
 package esibuy.tienda.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -112,15 +113,35 @@ class CestaServiceTest {
     }
 
     @Test
-    void elClientePremiumAcumulaSuDescuentoAlDelProducto() {
-        prepararProducto(ID_VENDEDOR, "100.00", "10", "20", 10, true);
+    void elClientePremiumPuedeAnadirProductoExclusivoYAcumulaSuDescuento() {
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        producto.setSoloPremium(true);
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+        when(productoRepository.findAllById(List.of(ID_PRODUCTO))).thenReturn(List.of(producto));
         prepararGuardadoDeCestaNueva(ID_VENDEDOR);
         when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(true);
 
         CestaRespuestaDto cesta = cestaService.anadirProducto(ID_CLIENTE_TEXTO,
                 new AnadirProductoDto(ID_PRODUCTO_TEXTO, 1));
 
+        assertFalse(cesta.tiendas().get(0).lineas().get(0).bloqueadoPorPremium());
+        assertEquals(new BigDecimal("30"), cesta.tiendas().get(0).lineas().get(0).descuentoAplicado());
         assertEquals(new BigDecimal("70.00"), cesta.tiendas().get(0).total());
+    }
+
+    @Test
+    void anadirProductoExclusivoRechazaAlClienteNormal() {
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        producto.setSoloPremium(true);
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(false);
+
+        ResponseStatusException excepcion = assertThrows(ResponseStatusException.class,
+                () -> cestaService.anadirProducto(ID_CLIENTE_TEXTO,
+                        new AnadirProductoDto(ID_PRODUCTO_TEXTO, 1)));
+
+        assertEquals(HttpStatus.FORBIDDEN, excepcion.getStatusCode());
+        verify(pedidoRepository, never()).save(any(Pedido.class));
     }
 
     @Test
@@ -245,6 +266,23 @@ class CestaServiceTest {
 
         assertEquals(4, cesta.tiendas().get(0).lineas().get(0).cantidad());
         assertEquals(new BigDecimal("80.00"), cesta.tiendas().get(0).total());
+    }
+
+    @Test
+    void modificarCantidadDeProductoExclusivoRechazaAlClienteNormal() {
+        Pedido cestaAbierta = crearCestaConLinea(ID_VENDEDOR, ID_PRODUCTO, 1);
+        Producto producto = crearProductoConDescuentos("100.00", "10", "20");
+        producto.setSoloPremium(true);
+        when(pedidoRepository.findByClienteIdAndEstado(ID_CLIENTE, EstadoPedido.EN_PROCESO))
+                .thenReturn(List.of(cestaAbierta));
+        when(productoRepository.findById(ID_PRODUCTO)).thenReturn(Optional.of(producto));
+        when(clienteService.esPremium(ID_CLIENTE_TEXTO)).thenReturn(false);
+
+        ResponseStatusException excepcion = assertThrows(ResponseStatusException.class,
+                () -> cestaService.modificarCantidad(ID_CLIENTE_TEXTO, ID_PRODUCTO_TEXTO, 2));
+
+        assertEquals(HttpStatus.FORBIDDEN, excepcion.getStatusCode());
+        verify(pedidoRepository, never()).save(any(Pedido.class));
     }
 
     @Test

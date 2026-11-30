@@ -102,7 +102,6 @@ public class CestaService {
     public CestaRespuestaDto anadirProducto(String idCliente, AnadirProductoDto peticion) {
         ObjectId clienteId = ConversorObjectId.aObjectId(idCliente);
         Producto producto = buscarProductoDisponible(ConversorObjectId.aObjectId(peticion.productoId()));
-        validarAccesoPremium(producto, idCliente);
         Pedido cesta = pedidoRepository
                 .findByClienteIdAndVendedorIdAndEstado(clienteId, producto.getVendedorId(), EstadoPedido.EN_PROCESO)
                 .orElseGet(() -> Pedido.nuevaCesta(clienteId, producto.getVendedorId()));
@@ -165,9 +164,10 @@ public class CestaService {
     /**
      * Qué: Guarda una línea con la cantidad indicada en la cesta.
      * Para qué: Aplicar el precio y el descuento correctos según el tipo de cliente (HU-39).
-     * Cómo: Valida el stock, averigua si el cliente es Premium, crea la línea y guarda la cesta.
+     * Cómo: Valida el acceso Premium y el stock, crea la línea con el descuento correspondiente y guarda la cesta.
      */
     private void guardarLinea(Pedido cesta, Producto producto, int cantidad, String idCliente) {
+        validarAccesoPremium(producto, idCliente);
         validarStock(producto, cantidad);
         boolean clientePremium = clienteService.esPremium(idCliente);
         cesta.establecerLinea(crearLineasPedidoService.crear(producto, cantidad, clientePremium));
