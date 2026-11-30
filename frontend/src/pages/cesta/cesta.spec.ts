@@ -45,6 +45,7 @@ describe('Cesta', () => {
               descuentoAplicado: 0,
               cantidad: 1,
               stockDisponible,
+              bloqueadoPorPremium: false,
               subtotal: 10,
             },
           ],
@@ -66,6 +67,23 @@ describe('Cesta', () => {
 
     const pagina = fixture.nativeElement as HTMLElement;
     expect(pagina.querySelector('.linea-aviso')?.textContent).toContain('se ha agotado');
+    expect((pagina.querySelector('.resumen > button') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('avisa y bloquea la compra cuando hay un producto exclusivo para Premium', () => {
+    fixture.detectChanges();
+    http.expectOne(URL_CESTA).flush({
+      ...respuestaCesta(5),
+      tiendas: respuestaCesta(5).tiendas.map((tienda) => ({
+        ...tienda,
+        lineas: tienda.lineas.map((linea) => ({ ...linea, bloqueadoPorPremium: true })),
+      })),
+    });
+    fixture.detectChanges();
+
+    const pagina = fixture.nativeElement as HTMLElement;
+    expect(pagina.querySelector('.linea-aviso')?.textContent)
+      .toContain('exclusivo para clientes Premium');
     expect((pagina.querySelector('.resumen > button') as HTMLButtonElement).disabled).toBe(true);
   });
 

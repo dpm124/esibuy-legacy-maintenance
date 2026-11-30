@@ -11,6 +11,7 @@ export interface LineaCesta {
   descuentoAplicado: number;
   cantidad: number;
   stockDisponible: number;
+  bloqueadoPorPremium: boolean;
   subtotal: number;
 }
 
