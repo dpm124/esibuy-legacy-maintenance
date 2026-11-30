@@ -29,8 +29,28 @@ Este proyecto representa la fase culminante de integración entre 4 asignaturas 
 
 * **Sprint 3 (Mantenimiento de Software Heredado - Este Repositorio):**
   Para reproducir la dinámica real de la industria del software —donde los ingenieros asumen bases de código preexistentes (*Legacy Code*)—, se realizó una permuta de proyectos entre equipos de desarrollo.
-  
-  **Reconocimiento de autoría:** La base de código inicial de este repositorio fue desarrollada por los compañeros del equipo original. Nuestro equipo asumió la custodia del proyecto durante el Sprint 3 con la misión de ejecutar **mantenimiento correctivo, preventivo, evolutivo y mitigación exhaustiva de vulnerabilidades y deuda técnica**.
+
+---
+
+## 👥 Autoría y Reconocimiento de Equipos
+
+### 🔹 Equipo Desarrollador Original (Sprints 1 y 2 · Base de Código Inicial)
+Base de código creada y desarrollada originalmente por:
+* `@lugs72`
+* `@monicarcs-uclm`
+* `@Jose-Antonio-Estevez-Lopez`
+* `@LozanoL9`
+* `@CUSCUSLLUELA`
+* `@ManuelGrilloNavas`
+
+### 🔹 Equipo de Mantenimiento, Ciberseguridad y Calidad (Sprint 3 · Auditoría y Evolución)
+Equipo receptor encargado de la auditoría de seguridad, refactorización, resolución de SonarQube, mitigación de vulnerabilidades y extensión móvil:
+* Diego Palomino Moreno ([@dpm124](https://github.com/dpm124))
+* Alberto Rosa Ramírez ([@Berto845](https://github.com/Berto845))
+* Vanesa García López ([@vanesaagl04](https://github.com/vanesaagl04))
+* Inés de la Granja ([@iinees8](https://github.com/iinees8))
+* Jorge Rodríguez Turrillo ([@jorgeRT00](https://github.com/jorgeRT00))
+* Gonzalo López ([@ByGurixD095](https://github.com/ByGurixD095))
 
 ---
 
