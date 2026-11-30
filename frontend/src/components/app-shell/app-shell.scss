@@ -13,8 +13,8 @@
   padding: var(--space-6) var(--space-8) var(--space-8);
 }
 
-@media (max-width: 639px) {
+@media (max-width: 768px) {
   .page-content {
-    padding: var(--space-4);
+    padding: var(--space-3) var(--space-3) var(--space-8);
   }
 }
