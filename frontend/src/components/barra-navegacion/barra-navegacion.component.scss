@@ -187,3 +187,30 @@
   font-weight: 800;
   line-height: 1;
 }
+
+/* --- Adaptación para pantallas móviles (TASK 327) --- */
+@media (max-width: 768px) {
+  .header-content {
+    gap: var(--space-3);
+    padding: 0 var(--space-4);
+  }
+
+  .estado-navegacion {
+    display: none; /* En móvil las migas de pan roban demasiado espacio horizontal */
+  }
+
+  .header-actions {
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  .texto-listas {
+    display: none; /* En móvil dejamos solo el icono para ahorrar espacio */
+  }
+
+  .header-action {
+    padding: 0 var(--space-2);
+    min-height: 36px;
+  }
+}
+
