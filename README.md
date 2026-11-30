@@ -9,6 +9,12 @@
 
 Repositorio monorepo que recoge el **caso de estudio de mantenimiento de software legado, refactorización y auditoría de ciberseguridad** de la plataforma **esiBuy**, desarrollado en la **Escuela Superior de Informática (UCLM)**.
 
+> [!IMPORTANT]
+> ### ⚠️ Estado del Proyecto: Sprint 3 en Curso (Fase Activa de Mantenimiento)
+> Este proyecto se encuentra actualmente en **fase activa de mantenimiento**. Por criterio metodológico estricto de **GitFlow**:
+> * La rama **`main`** se mantiene intencionadamente en su estado base a la espera del **cierre oficial del Sprint 3**, pruebas de aceptación finales y release definitiva.
+> * **Todo el trabajo activo de desarrollo y mantenimiento** (resolución de vulnerabilidades OWASP, 2FA/3FA, cifrado AES-256, corrección de SonarQube, integración móvil con Capacitor y resolución de HDUs) se encuentra integrado en la rama 👉 **[`develop`](https://github.com/dpm124/esibuy-legacy-maintenance/tree/develop)** y en las más de 35 ramas de funcionalidad asociadas.
+
 ---
 
 ## 🏛️ Contexto Académico y Metodología (Scrum · Sprint 3)
